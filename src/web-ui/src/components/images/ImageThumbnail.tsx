@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { getImageBlob } from '../../services/images';
+import { Icon } from '../ui/Icon';
 
 /**
  * Props for the ImageThumbnail component.
@@ -48,5 +49,9 @@ export const ImageThumbnail: React.FC<ImageThumbnailProps> = ({ imageId, classNa
   if (src && !failed) {
     return <img src={src} alt={alt ?? imageId} className={className} />;
   }
-  return <span className={`image-thumbnail--placeholder${className ? ` ${className}` : ''}`} aria-label={alt ?? imageId} />;
+  return (
+    <span className={`image-thumbnail--placeholder${className ? ` ${className}` : ''}`} aria-label={alt ?? imageId}>
+      <Icon name="image" size={18} />
+    </span>
+  );
 };

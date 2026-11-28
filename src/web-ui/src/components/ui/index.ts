@@ -19,3 +19,7 @@ export { Toggle } from './Toggle';
 export { SectionHeader } from './SectionHeader';
 export { SubTabs } from './SubTabs';
 export type { SubTabsProps } from './SubTabs';
+export { SegmentedControl } from './SegmentedControl';
+export type { SegmentedControlProps, SegmentedOption } from './SegmentedControl';
+export { CheckboxList } from './CheckboxList';
+export type { CheckboxListProps, CheckboxItem } from './CheckboxList';

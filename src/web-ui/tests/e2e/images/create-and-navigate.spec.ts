@@ -36,15 +36,16 @@ test('uploads and navigates to detail', async ({ page }) => {
   });
 
   await page.goto('/?tab=Images');
+  await page.getByRole('button', { name: 'Upload image' }).click();
 
   const fileChooserPromise = page.waitForEvent('filechooser');
-  await page.getByLabel('File (PNG/JPEG, ≤10 MB)').click();
+  await page.getByLabel(/File \(PNG/).click();
   const chooser = await fileChooserPromise;
   const tmp = await page.context().storageState({});
   const blob = Buffer.from('89504E470D0A1A0A', 'hex');
   await chooser.setFiles({ name: 'tiny.png', mimeType: 'image/png', buffer: blob });
   await page.getByLabel('Image ID').fill('fresh-id');
-  await page.getByRole('button', { name: 'Upload' }).click();
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
 
   await expect(page.getByTestId('selected-image-id')).toHaveText('fresh-id');
 });

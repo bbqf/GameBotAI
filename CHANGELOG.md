@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Move the Images and Backup & Restore pages to the shared UI components (209-images-backup-shared-ui)
+  - **Change**: the Images list uses the shared list with a filter bar, a 40 px thumbnail column, Open, and a menu with Delete. "Upload image" opens a "New image" form page with the cards "Upload a file" and "Capture from emulator". The image detail page has a grid with the cards Preview, Details, Replace image, and Detect, and Delete uses the shared dialog. Backup & Restore has the modes Backup and Restore, checkbox lists with "Select all", footer bars, and the shared restore dialog.
+  - **Web UI**: the new parts are `SegmentedControl` and `CheckboxList`, the row thumbnail style `.ui-thumb`, and the page `NewImagePage`. `ImageThumbnail` shows the `image` icon in its placeholder. The capture component uses the shared buttons. `window.confirm`, the old table, and the inline restore dialog are removed.
+  - **Not changed**: the API, the stored data, and the payloads.
+  - **Version**: the patch version is now 1.12.42.
 - Add the new step editor for Sequences and the command form (208-step-editor-shared-ui)
   - **Change**: each step is one 56 px row with a handle, a number, a type icon, a title, a detail line, and the icon buttons Edit and Duplicate and a menu (Move up, Move down, Delete). A loop or an if is a block with a colored left border and indented child steps. Edit opens a 480 px side panel with a draft, Cancel, and Apply. Delete asks first with the shared dialog. The command form uses the same rows and opens its step panels in the side panel.
   - **Web UI**: the new parts are `StepRow`, `StepBlock`, `StepEditorPanel`, the tree helper `stepTree`, and the step summaries. The block color tokens and the icons `loop`, `branch`, `tap`, `timer`, and `image` are new. The inline step editors, the text buttons in rows, and `window.confirm` are removed.

@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-11-28 (features 203, 204, 205, 206, 207, and 208)
+Last reviewed: 2026-11-28 (features 203, 204, 205, 206, 207, 208, and 209)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -248,6 +248,9 @@ only the tokens of section 1, and each hover rule is inside `@media (hover: hove
 - **Form page card style** (`ui-form`): a form page puts its form in `ui-form`: 720 px wide, centered, with each `FormSection` as a card, labels above the fields, and a red border and text for an invalid field. The Games and Commands pages use it with `PageHeader` (back arrow) and `FooterBar` (Delete on the left, Cancel and Save on the right). A form with the step editor (the Sequences page) adds `ui-form--wide` (maximum 880 px); the other rules are the same.
 - **List page classes**: `ui-filter-bar` (the filter input above the list), `ui-message-area` (the success and error messages above the list), `ui-num` (a number cell), and `ui-references` (the "Referenced by:" list in a delete dialog).
 - **Authoring helpers** (`components/authoring/`): `useDeleteFlow` holds the state of a delete dialog (target, busy, and the 409 conflict with its references). `DeleteReferences` shows the conflict in the dialog `details`. The Games and Commands pages use both.
+- **SegmentedControl**: a radio group of equal-width options, 40 px high. The selected option has the primary-soft background and primary text. Props: `ariaLabel`, `options`, `value`, `onChange`, and `disabled`. The arrow keys move the focus and select (with wrap). Backup & Restore uses it for the modes (feature 209).
+- **CheckboxList**: a titled list of checkboxes with 56 px rows (rule F8). The first row is "Select all" with the count "<n> of <m>" and a checked, unchecked, or mixed state. Props: `ariaLabel`, `title`, `items`, `selected`, `onChange`, and `disabled`. Backup & Restore uses it (feature 209).
+- **Row thumbnail** (`.ui-thumb`): a 40 x 40 px image with radius 6 and `object-fit: contain`, in a 64 px list column. `ImageThumbnail` shows a box with the `image` icon while the image loads or when it fails. The Images list uses it (feature 209). The image detail page uses `ui-detail-grid` with the cards Preview, Details, Replace image, and Detect; below 900 px the grid has one column.
 - **Form field classes**: `ui-form-card`, `ui-field`, `ui-field__label`, `ui-field__input`, `ui-field--error`,
   `ui-field__error`, and `ui-field__help`. A field has its label above it, and an error text under it. Rules: F1, F5.
 

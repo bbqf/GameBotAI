@@ -43,8 +43,8 @@ test('detect runs with defaults and shows table + cap note', async ({ page }) =>
   });
 
   await page.goto('/?tab=Images');
-  await page.getByRole('button', { name: 'tpl' }).click();
-  await page.getByRole('button', { name: 'Run Detect' }).click();
+  await page.getByTestId('image-row-tpl').click();
+  await page.getByRole('button', { name: 'Run detect' }).click();
 
   expect(detectBody).toEqual({ referenceImageId: 'tpl', threshold: 0.86, maxResults: 1, overlap: 0.1 });
 

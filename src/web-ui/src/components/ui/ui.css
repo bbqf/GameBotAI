@@ -1179,3 +1179,259 @@ tr.ui-list__row.ui-list__row--selected {
   border: 0;
   box-shadow: none;
 }
+
+/* ---- Feature 209: segmented control, checkbox list, row thumbnail, image detail ---- */
+.ui-segmented {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 720px;
+  height: 40px;
+  margin: 0 auto 16px;
+  padding: 2px;
+  border: 1px solid var(--gb-color-border-strong);
+  border-radius: var(--gb-radius-md);
+  background: var(--gb-color-surface);
+}
+
+.ui-segmented__option {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gb-color-text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-segmented__option[aria-checked="true"] {
+  background: var(--gb-color-primary-soft);
+  color: var(--gb-color-primary);
+}
+
+.ui-segmented__option:focus-visible {
+  outline: 3px solid var(--gb-color-focus);
+  outline-offset: 1px;
+}
+
+.ui-segmented__option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (hover: hover) {
+  .ui-segmented__option:hover:not([aria-checked="true"]):not(:disabled) {
+    background: var(--gb-color-surface-alt);
+    color: var(--gb-color-text);
+  }
+}
+
+@media (max-width: 768px), (max-height: 500px) {
+  .ui-segmented {
+    height: 48px;
+  }
+
+  .ui-segmented__option {
+    min-height: 44px;
+  }
+}
+
+.ui-checklist {
+  margin: 0 0 var(--gb-space-3);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.ui-checklist__title {
+  padding: 0;
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gb-color-text-muted);
+}
+
+.ui-form .ui-checklist__row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 12px;
+  height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--gb-color-border);
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.ui-form .ui-checklist__row--all {
+  font-weight: 600;
+}
+
+.ui-form .ui-checklist__row input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+.ui-checklist__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-checklist__count {
+  color: var(--gb-color-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px), (max-height: 500px) {
+  .ui-form .ui-checklist__row {
+    min-height: 44px;
+  }
+}
+
+.ui-thumb {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--gb-color-surface-alt);
+  object-fit: contain;
+}
+
+.ui-thumb.image-thumbnail--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: var(--gb-color-text-muted);
+}
+
+.image-detail__preview {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--gb-color-border);
+  border-radius: 6px;
+}
+
+.ui-card-block {
+  padding: var(--gb-space-4) 20px;
+  border: 1px solid var(--gb-color-border);
+  border-radius: 10px;
+  background: var(--gb-color-surface);
+}
+
+.ui-card-block h3 {
+  margin: 0 0 var(--gb-space-3);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ui-card-block .ui-kv {
+  border: 0;
+  padding: 0;
+}
+
+.ui-detail-grid > div {
+  min-width: 0;
+}
+
+.ui-detail-grid__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-3);
+}
+
+.image-detail .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+
+.image-detail label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.image-detail input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--gb-color-border-strong);
+  border-radius: var(--gb-radius-md);
+  background: var(--gb-color-surface);
+}
+
+.image-detail .detect-results {
+  margin-top: 12px;
+  overflow-x: auto;
+  font-size: 13px;
+}
+
+.image-detail .detect-results table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.image-detail .detect-results th,
+.image-detail .detect-results td {
+  padding: 4px 6px;
+  text-align: left;
+}
+
+@media (max-width: 900px) {
+  .ui-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ui-capture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gb-space-2);
+}
+
+/* The capture panel sits inside a card of the New image page. It has no card of its own. */
+.ui-form .capture-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.ui-card-block .form-hint {
+  margin: 0 0 12px;
+  color: var(--gb-color-text-muted);
+  font-size: 13px;
+}
+
+.ui-form .form-section__body p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.ui-form .form-section__body ul {
+  margin: 4px 0 12px;
+  font-size: 14px;
+}
+
+/* The thumbnail column is 64 px wide, so its cells need 12 px padding to hold a 40 px thumbnail. */
+.images-list th:first-child,
+.images-list td:first-child {
+  padding-right: 12px;
+  padding-left: 12px;
+}
