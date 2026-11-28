@@ -167,7 +167,7 @@ export const BackupRestorePage: React.FC = () => {
             )}
           </FormSection>
           <FooterBar
-            left={<span className="ui-muted">{selectedCount} items selected</span>}
+            left={<span className="ui-muted">{selectedCount === 1 ? '1 item selected' : `${selectedCount} items selected`}</span>}
             right={(
               <Button
                 variant="primary"

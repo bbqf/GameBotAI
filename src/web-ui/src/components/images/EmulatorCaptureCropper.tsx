@@ -291,7 +291,7 @@ export const EmulatorCaptureCropper: React.FC<EmulatorCaptureCropperProps> = ({ 
           </div>
         </div>
       )}
-      <div className="row">
+      <div className="field">
         <label htmlFor="crop-name">Image name *</label>
         <input
           id="crop-name"

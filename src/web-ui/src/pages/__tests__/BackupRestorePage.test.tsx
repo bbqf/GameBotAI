@@ -104,7 +104,7 @@ describe('BackupRestorePage', () => {
     await screen.findByText('Attack');
     fireEvent.click(screen.getByLabelText(/Attack/));
     expect(screen.getByRole('button', { name: 'Download backup' })).not.toBeDisabled();
-    expect(screen.getByText('1 items selected')).toBeInTheDocument();
+    expect(screen.getByText('1 item selected')).toBeInTheDocument();
   });
 
   it('Select all selects all commands and shows the count', async () => {
@@ -154,7 +154,7 @@ describe('BackupRestorePage', () => {
     expect(screen.getByText('1. Select a backup file')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Backup' }));
     expect((screen.getByLabelText(/Attack/i) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText('1 items selected')).toBeInTheDocument();
+    expect(screen.getByText('1 item selected')).toBeInTheDocument();
   });
 
   it('shows the file name and the checking text after a file choice', async () => {
