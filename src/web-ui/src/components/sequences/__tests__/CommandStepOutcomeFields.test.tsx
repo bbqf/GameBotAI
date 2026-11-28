@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ConditionFields } from '../ConditionFields';
-import { BreakStepRow } from '../BreakStepRow';
+import { BreakConditionFields } from '../BreakConditionFields';
 import type { SequenceStepCondition } from '../../../types/sequenceFlow';
 
 jest.mock('../../images/ImageSelectorDropdown', () => ({
@@ -51,9 +51,9 @@ describe('ConditionFields - commandStepOutcome (feature 167)', () => {
   });
 });
 
-describe('BreakStepRow - commandStepOutcome (feature 167)', () => {
+describe('BreakConditionFields - commandStepOutcome (feature 167)', () => {
   it('shows the condition fields of a break step', () => {
-    render(<BreakStepRow breakCondition={saved} onChange={jest.fn()} onRemove={jest.fn()} />);
+    render(<BreakConditionFields breakCondition={saved} onChange={jest.fn()} />);
     expect((screen.getByTestId('break-condition-type') as HTMLSelectElement).value).toBe('commandStepOutcome');
     expect((screen.getByTestId('break-step-ref') as HTMLInputElement).value).toBe('send');
     expect((screen.getByTestId('break-command-step-order') as HTMLInputElement).value).toBe('12');
@@ -62,7 +62,7 @@ describe('BreakStepRow - commandStepOutcome (feature 167)', () => {
 
   it('creates an empty condition when the type changes', () => {
     const onChange = jest.fn();
-    render(<BreakStepRow breakCondition={{ type: 'imageVisible', imageId: 'a' }} onChange={onChange} onRemove={jest.fn()} />);
+    render(<BreakConditionFields breakCondition={{ type: 'imageVisible', imageId: 'a' }} onChange={onChange} />);
     fireEvent.change(screen.getByTestId('break-condition-type'), { target: { value: 'commandStepOutcome' } });
     expect(onChange).toHaveBeenCalledWith({ type: 'commandStepOutcome', stepRef: '', commandStepOrder: 0, expectedState: '' });
   });

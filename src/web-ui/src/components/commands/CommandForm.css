@@ -108,51 +108,6 @@
   padding: 8px 12px;
 }
 
-.command-form .reorderable-list {
-  display: grid;
-  gap: var(--gb-space-3);
-  padding: var(--gb-space-3);
-  border: 1px dashed var(--gb-color-border-strong);
-  border-radius: var(--gb-radius-md);
-  background: var(--gb-color-surface-alt);
-}
-
-.command-form .reorderable-list__item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gb-space-3);
-  align-items: flex-start;
-  border: 1px solid var(--gb-color-border);
-  border-radius: var(--gb-radius-md);
-  padding: var(--gb-space-3) var(--gb-space-4);
-  background: var(--gb-color-surface);
-}
-
-.command-form .reorderable-list__content {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.command-form .reorderable-list__label {
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  letter-spacing: 0.005em;
-}
-
-.command-form .reorderable-list__description {
-  color: var(--gb-color-muted);
-  overflow-wrap: anywhere;
-}
-
-.command-form .reorderable-list__controls {
-  display: flex;
-  gap: var(--gb-space-2);
-  flex-shrink: 0;
-  justify-content: flex-end;
-}
-
 .command-form .form-actions {
   display: flex;
   justify-content: flex-end;

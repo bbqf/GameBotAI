@@ -13,7 +13,6 @@ import { buildEditorScope } from '../components/parameters/types';
 import { FormError } from '../components/Form';
 import { FormSection } from '../components/unified/FormLayout';
 import { SearchableDropdown, SearchableOption } from '../components/SearchableDropdown';
-import type { ReorderableListItem } from '../components/ReorderableList';
 import { SortableSequenceStepList } from '../components/SortableSequenceStepList';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
 import { useResetSignal } from '../hooks/useResetSignal';
@@ -21,78 +20,27 @@ import { validatePerStepConditions, parseParameterErrors, parameterErrorSummary 
 import { isLinearStepArray, toCommandStepIds, toInterStepDelayRange, toLinearSteps } from '../lib/sequenceMapping';
 import { LoopBlock } from '../components/sequences/LoopBlock';
 import { IfBlock } from '../components/sequences/IfBlock';
-import { PrimitiveActionFields, summarizePrimitiveAction } from '../components/sequences/PrimitiveActionFields';
+import { LoopBlockHeader } from '../components/sequences/LoopBlockHeader';
+import { IfBlockHeader } from '../components/sequences/IfBlockHeader';
+import { BreakConditionFields } from '../components/sequences/BreakConditionFields';
+import type { StepTreeActions } from '../components/sequences/StepChildList';
+import { StepEditorPanel } from '../components/steps/StepEditorPanel';
+import { stepMenu } from '../components/steps/StepRow';
+import type { StepListItem } from '../components/steps/stepListTypes';
+import { countChildren, duplicateStep, findStep, moveStep, numberSteps, removeStep, replaceStep, type StepBranch } from '../components/steps/stepTree';
+import { createChildEntry, type ChildBranchName, type NewChildKind } from '../components/steps/stepFactories';
+import { getUnresolvedCommandLabel, summarizeEntry, summarizeSequenceStep } from '../components/steps/sequenceStepSummary';
+import { PrimitiveActionFields } from '../components/sequences/PrimitiveActionFields';
 import { QUIZ_LEARN_TYPE, QUIZ_LOOKUP_TYPE, createDefaultQuizAction } from '../components/sequences/QuizActionFields';
 import { createDefaultWaitForStillAction } from '../components/sequences/WaitForStillFields';
 import type { ActionStepEntry, LoopStepEntry, BreakStepEntry, IfStepEntry, StepEntry } from '../types/stepEntry';
-import type { SequenceLinearStep, LoopConfigDto, IfConfigDto, SequencePrimitiveActionPayload, SequenceCommandReference, CommandStepOutcomeExpectedState, CommandOutcomeExpectedState, ParameterConditionOperator, ParameterStepCondition, SequenceStepCondition } from '../types/sequenceFlow';
+import type { SequenceLinearStep, LoopConfigDto, IfConfigDto, SequencePrimitiveActionPayload, SequenceCommandReference, CommandStepOutcomeExpectedState, ParameterConditionOperator, ParameterStepCondition, SequenceStepCondition } from '../types/sequenceFlow';
 import { COMMAND_STEP_OUTCOME_STATES, PARAMETER_CONDITION_OPERATORS } from '../types/sequenceFlow';
 import { ConditionParametersContext, toParameterConditionValue } from '../components/sequences/ConditionFields';
 import type { ConditionParameter } from '../components/sequences/ConditionFields';
 import { ImageSelectorDropdown } from '../components/images/ImageSelectorDropdown';
 import { StepThroughPanel } from '../components/stepthrough/StepThroughPanel';
-
-type RescheduleOption = 'AtQueueStart' | 'OncePerRun' | 'Timer' | 'EveryStep' | 'Cancel';
-
-type SequenceStep = {
-  id: string;
-  stepId: string;
-  /** Authored display name; preserved verbatim so editing a step here does not strip other labels. */
-  label?: string;
-  stepType: 'Action' | 'Loop' | 'Break' | 'If';
-  actionType: 'command' | 'WaitForImage' | 'reschedule-self' | 'primitive';
-  commandId: string;
-  commandReference?: SequenceCommandReference;
-  /**
-   * The action dispatched inline, for a step that is not a command invocation and has no dedicated
-   * editor of its own (feature 078). Carried through untouched apart from the slots edited here.
-   */
-  primitiveAction?: SequencePrimitiveActionPayload;
-  waitReferenceImageId: string;
-  waitConfidence: string;
-  waitTimeoutMs: string;
-  /** Feature 175: what ends the wait. `absent` waits until the image is gone. Default `present`. */
-  waitUntil?: 'present' | 'absent';
-  /** Feature 175: consecutive captures without the image, as typed. Empty means the default (2). */
-  waitAbsentCaptures?: string;
-  conditionType: 'none' | 'imageVisible' | 'commandOutcome' | 'commandStepOutcome' | 'matchedImage' | 'parameter';
-  conditionNegate: boolean;
-  /** Feature 193: the name of the sequence parameter (conditionType parameter). */
-  parameterName?: string;
-  /** Feature 193: the operator of the parameter condition. */
-  parameterOperator?: ParameterConditionOperator;
-  /** Feature 193: the value as typed. The save sends a number for a number parameter and a whole number. */
-  parameterValue?: string;
-  imageId: string;
-  minSimilarity: string;
-  outcomeStepRef: string;
-  expectedState: CommandOutcomeExpectedState;
-  /** Feature 167: the order of the step inside the command, as typed (conditionType commandStepOutcome). */
-  stepOutcomeOrder?: string;
-  /** Feature 167: the state of the step inside the command; empty means no state is chosen. */
-  stepOutcomeState?: CommandStepOutcomeExpectedState | '';
-  loopEntry?: LoopStepEntry;
-  ifEntry?: IfStepEntry;
-  /**
-   * Values bound for the invoked command's parameters (feature 078); meaningful only when
-   * `actionType === 'command'`. A binding with a null value means "inherit", which is the default
-   * for every row, so the common case needs no configuration at all.
-   */
-  parameterBindings?: ParameterBinding[];
-  // Self-reschedule action fields (feature 065); only meaningful when actionType === 'reschedule-self'.
-  rescheduleOption?: RescheduleOption;
-  rescheduleTimerMode?: 'relative' | 'timeOfDay';
-  rescheduleTimerRelativeOffset?: string;
-  rescheduleTimerTimeOfDay?: string;
-};
-
-const RESCHEDULE_OPTIONS: ReadonlyArray<{ value: RescheduleOption; label: string }> = [
-  { value: 'AtQueueStart', label: 'At Queue Start' },
-  { value: 'OncePerRun', label: 'Once Per Run' },
-  { value: 'Timer', label: 'Timer' },
-  { value: 'EveryStep', label: 'After Every Step' },
-  { value: 'Cancel', label: 'Cancel pending booking' }
-];
+import { RESCHEDULE_OPTIONS, type RescheduleOption, type SequenceStep } from '../components/steps/sequenceStepTypes';
 
 const createDefaultRescheduleStep = (stepId: string): SequenceStep => ({
   id: makeId(),
@@ -129,6 +77,20 @@ const createDefaultWaitForStillStep = (stepId: string): SequenceStep => ({
   actionType: 'primitive',
   primitiveAction: createDefaultWaitForStillAction(),
 });
+
+/** The open side panel (feature 208): a draft copy of one step and the original it came from. */
+type StepEditState = {
+  id: string;
+  isTop: boolean;
+  branch: StepBranch;
+  draft: SequenceStep | StepEntry;
+  original: SequenceStep | StepEntry;
+};
+
+type StepConfirm = { kind: 'delete' | 'removeElse'; id: string; title: string; childCount: number };
+
+const countEntries = (entries: StepEntry[]): number =>
+  entries.reduce((total, entry) => total + 1 + (entry.type === 'If' ? countEntries(entry.body) + countEntries(entry.elseBody ?? []) : entry.type === 'Loop' ? countEntries(entry.body) : 0), 0);
 
 type SequenceFormValue = {
   name: string;
@@ -283,20 +245,6 @@ const createDefaultWaitStep = (stepId: string): SequenceStep => ({
 
 const toStepEntries = (ids?: string[]): SequenceStep[] => (ids ?? []).map((cmdId, index) => createDefaultStep(cmdId, `step-${index + 1}`));
 
-const getUnresolvedCommandLabel = (reference: SequenceCommandReference | undefined, commandId: string): string => {
-  const commandName = reference?.commandName?.trim();
-  return commandName ? `${commandName} (unresolved)` : `${commandId} (unresolved)`;
-};
-
-const getDisplayCommandLabel = (
-  commandId: string,
-  commandReference: SequenceCommandReference | undefined,
-  commandLookup: Map<string, string>
-): string => {
-  const liveLabel = commandLookup.get(commandId);
-  return liveLabel ?? getUnresolvedCommandLabel(commandReference, commandId);
-};
-
 const appendUnresolvedCommandOption = (
   optionsByValue: Map<string, SearchableOption>,
   commandId: string,
@@ -357,11 +305,6 @@ const mergeCommandOptionsWithUnresolved = (liveOptions: SearchableOption[], step
 
   return Array.from(optionsByValue.values());
 };
-
-// Collects draggable ids in a loop/if body, including steps inside nested if branches, so
-// drag indicators reach nested branches (feature 067).
-const collectBodyStepIds = (body: StepEntry[]): string[] =>
-  body.flatMap((b) => (b.type === 'If' ? [b.id, ...collectBodyStepIds(b.body), ...collectBodyStepIds(b.elseBody ?? [])] : [b.id]));
 
 const nextGeneratedStepId = (steps: SequenceStep[]): string => {
   const highest = steps.reduce((max, step) => {
@@ -570,9 +513,11 @@ const withCommandStepOutcomeFields = (formStep: SequenceStep, step: SequenceLine
 const linearStepToFormStep = (step: SequenceLinearStep): SequenceStep => {
   {
     if (step.stepType === 'Loop' && step.loop) {
-      const loopEntry = loopDtoToEntry(step);
+      // The entry and the step share one id, so the step tree and the drag scopes find the block by that id.
+      const stepKey = makeId();
+      const loopEntry = { ...loopDtoToEntry(step), id: stepKey };
       return {
-        id: makeId(),
+        id: stepKey,
         stepId: step.stepId,
         stepType: 'Loop' as const,
         actionType: 'command' as const,
@@ -611,9 +556,10 @@ const linearStepToFormStep = (step: SequenceLinearStep): SequenceStep => {
     }
 
     if (step.stepType === 'If') {
-      const ifEntry = ifDtoToEntry(step);
+      const stepKey = makeId();
+      const ifEntry = { ...ifDtoToEntry(step), id: stepKey };
       return {
-        id: makeId(),
+        id: stepKey,
         stepId: step.stepId,
         stepType: 'If' as const,
         actionType: 'command' as const,
@@ -1106,6 +1052,10 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
   const [activeStepId, setActiveStepId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [isDragInvalid, setIsDragInvalid] = useState(false);
+  // Feature 208: the open step panel, the edit that waits for the "drop changes" answer, and the delete dialog.
+  const [editing, setEditing] = useState<StepEditState | null>(null);
+  const [pendingEditId, setPendingEditId] = useState<string | null>(null);
+  const [stepConfirm, setStepConfirm] = useState<StepConfirm | null>(null);
 
   /**
    * What the `{ }` picker offers inside this editor: the sequence's own declarations plus the queue
@@ -1291,6 +1241,8 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
     const hasPerStep = isLinearStepArray(s.steps) && linearSteps.length > 0;
     const delayRange = toInterStepDelayRange(s.interStepDelayRangeMs);
     setStepThroughOpen(false);
+    setEditing(null);
+    setPendingEditId(null);
     setEditingId(id);
     setCreating(false);
     setPendingStepId(undefined);
@@ -1312,6 +1264,8 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
 
   const resetForm = () => {
     setStepThroughOpen(false);
+    setEditing(null);
+    setPendingEditId(null);
     setForm(emptyForm);
     setPendingStepId(undefined);
     setLoadedVersion(1);
@@ -1330,7 +1284,11 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
 
   useResetSignal(navResetSignal, () => { if (editorOpen) backToList(); });
 
-  const renderStepConditionEditor = useCallback((step: SequenceStep, index: number): React.ReactNode => (
+  const renderActionStepFields = useCallback((
+    step: SequenceStep,
+    index: number,
+    update: (fn: (candidate: SequenceStep) => SequenceStep) => void
+  ): React.ReactNode => (
     <div className="sequence-step-condition-editor">
       {/*
         Feature 078: the invoked command's parameters, every row defaulting to "inherit" so a value
@@ -1346,13 +1304,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
             sequenceDeclarations={form.parameters}
             disabled={submitting || loading}
             onChange={(bindings) => {
-              setForm((prev) => ({
-                ...prev,
-                steps: prev.steps.map((candidate) => candidate.id === step.id
-                  ? { ...candidate, parameterBindings: bindings }
-                  : candidate)
-              }));
-              setDirty(true);
+              update((candidate) => ({ ...candidate, parameterBindings: bindings }));
             }}
           />
         </div>
@@ -1366,13 +1318,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
             scope={editorParameterScope}
             disabled={submitting || loading}
             onChange={(action) => {
-              setForm((prev) => ({
-                ...prev,
-                steps: prev.steps.map((candidate) => candidate.id === step.id
-                  ? { ...candidate, primitiveAction: action }
-                  : candidate)
-              }));
-              setDirty(true);
+              update((candidate) => ({ ...candidate, primitiveAction: action }));
             }}
           />
         </div>
@@ -1386,13 +1332,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               label="Wait image ID"
               value={step.waitReferenceImageId}
               onChange={(id) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id
-                    ? { ...candidate, waitReferenceImageId: id, waitConfidence: id ? candidate.waitConfidence : '' }
-                    : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, waitReferenceImageId: id, waitConfidence: id ? candidate.waitConfidence : '' }));
               }}
               disabled={submitting || loading}
             />
@@ -1405,11 +1345,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               inputMode="decimal"
               value={step.waitConfidence}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, waitConfidence: event.target.value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, waitConfidence: event.target.value }));
               }}
               disabled={submitting || loading || !step.waitReferenceImageId.trim()}
             />
@@ -1422,11 +1358,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               inputMode="numeric"
               value={step.waitTimeoutMs}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, waitTimeoutMs: event.target.value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, waitTimeoutMs: event.target.value }));
               }}
               disabled={submitting || loading}
             />
@@ -1439,11 +1371,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               value={step.waitUntil ?? 'present'}
               onChange={(event) => {
                 const value = event.target.value === 'absent' ? 'absent' : 'present';
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, waitUntil: value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, waitUntil: value }));
               }}
               disabled={submitting || loading}
             >
@@ -1464,11 +1392,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
                 placeholder="2"
                 value={step.waitAbsentCaptures ?? ''}
                 onChange={(event) => {
-                  setForm((prev) => ({
-                    ...prev,
-                    steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, waitAbsentCaptures: event.target.value } : candidate)
-                  }));
-                  setDirty(true);
+                  update((candidate) => ({ ...candidate, waitAbsentCaptures: event.target.value }));
                 }}
                 disabled={submitting || loading}
               />
@@ -1486,11 +1410,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               value={step.rescheduleOption ?? 'OncePerRun'}
               onChange={(event) => {
                 const value = event.target.value as RescheduleOption;
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, rescheduleOption: value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, rescheduleOption: value }));
               }}
               disabled={submitting || loading}
             >
@@ -1509,11 +1429,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
                   value={step.rescheduleTimerMode ?? 'relative'}
                   onChange={(event) => {
                     const value = event.target.value as 'relative' | 'timeOfDay';
-                    setForm((prev) => ({
-                      ...prev,
-                      steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, rescheduleTimerMode: value } : candidate)
-                    }));
-                    setDirty(true);
+                    update((candidate) => ({ ...candidate, rescheduleTimerMode: value }));
                   }}
                   disabled={submitting || loading}
                 >
@@ -1530,11 +1446,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
                     value={step.rescheduleTimerRelativeOffset ?? ''}
                     placeholder="00:10:00"
                     onChange={(event) => {
-                      setForm((prev) => ({
-                        ...prev,
-                        steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, rescheduleTimerRelativeOffset: event.target.value } : candidate)
-                      }));
-                      setDirty(true);
+                      update((candidate) => ({ ...candidate, rescheduleTimerRelativeOffset: event.target.value }));
                     }}
                     disabled={submitting || loading}
                   />
@@ -1547,11 +1459,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
                     type="time"
                     value={step.rescheduleTimerTimeOfDay ?? ''}
                     onChange={(event) => {
-                      setForm((prev) => ({
-                        ...prev,
-                        steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, rescheduleTimerTimeOfDay: event.target.value } : candidate)
-                      }));
-                      setDirty(true);
+                      update((candidate) => ({ ...candidate, rescheduleTimerTimeOfDay: event.target.value }));
                     }}
                     disabled={submitting || loading}
                   />
@@ -1569,10 +1477,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
           value={step.conditionType}
           onChange={(event) => {
             const value = event.target.value as SequenceStep['conditionType'];
-            setForm((prev) => ({
-              ...prev,
-              steps: prev.steps.map((candidate) => candidate.id === step.id
-                ? {
+            update((candidate) => ({
                   ...candidate,
                   conditionType: value,
                   imageId: value === 'imageVisible' || value === 'matchedImage' ? candidate.imageId : '',
@@ -1585,10 +1490,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
                   parameterName: value === 'parameter' ? candidate.parameterName ?? '' : undefined,
                   parameterOperator: value === 'parameter' ? candidate.parameterOperator ?? 'equals' : undefined,
                   parameterValue: value === 'parameter' ? candidate.parameterValue ?? '' : undefined
-                }
-                : candidate)
-            }));
-            setDirty(true);
+                }));
           }}
           disabled={submitting || loading}
         >
@@ -1609,11 +1511,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               data-testid={`step-condition-negate-${step.id}`}
               checked={step.conditionNegate}
               onChange={(e) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, conditionNegate: e.target.checked } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, conditionNegate: e.target.checked }));
               }}
               disabled={submitting || loading}
             />
@@ -1630,11 +1528,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               label="Image Id"
               value={step.imageId}
               onChange={(id) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, imageId: id } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, imageId: id }));
               }}
               disabled={submitting || loading}
             />
@@ -1650,32 +1544,20 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               onChange={(event) => {
                 const raw = event.target.value;
                 if (raw === '') {
-                  setForm((prev) => ({
-                    ...prev,
-                    steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, minSimilarity: '' } : candidate)
-                  }));
-                  setDirty(true);
+                  update((candidate) => ({ ...candidate, minSimilarity: '' }));
                   return;
                 }
                 // Allow any partial decimal that could become a valid 0-1 number
                 if (/^[01]?\.\d*$|^\.\d*$/.test(raw)) {
                   const parsed = Number(raw);
                   if (isNaN(parsed) || parsed <= 1) {
-                    setForm((prev) => ({
-                      ...prev,
-                      steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, minSimilarity: raw } : candidate)
-                    }));
-                    setDirty(true);
+                    update((candidate) => ({ ...candidate, minSimilarity: raw }));
                   }
                   return;
                 }
                 const num = Number(raw);
                 if (!isNaN(num) && num >= 0 && num <= 1) {
-                  setForm((prev) => ({
-                    ...prev,
-                    steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, minSimilarity: raw } : candidate)
-                  }));
-                  setDirty(true);
+                  update((candidate) => ({ ...candidate, minSimilarity: raw }));
                 }
               }}
               disabled={submitting || loading}
@@ -1692,11 +1574,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               id={`step-matched-step-ref-${step.id}`}
               value={step.outcomeStepRef}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, outcomeStepRef: event.target.value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, outcomeStepRef: event.target.value }));
               }}
               disabled={submitting || loading}
             >
@@ -1713,11 +1591,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               label="Matched Image Id"
               value={step.imageId}
               onChange={(id) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, imageId: id } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, imageId: id }));
               }}
               disabled={submitting || loading}
             />
@@ -1733,11 +1607,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               id={`step-parameter-name-${step.id}`}
               value={step.parameterName ?? ''}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, parameterName: event.target.value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, parameterName: event.target.value }));
               }}
               disabled={submitting || loading}
             >
@@ -1757,13 +1627,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               id={`step-parameter-operator-${step.id}`}
               value={step.parameterOperator ?? 'equals'}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id
-                    ? { ...candidate, parameterOperator: event.target.value as ParameterConditionOperator }
-                    : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, parameterOperator: event.target.value as ParameterConditionOperator }));
               }}
               disabled={submitting || loading}
             >
@@ -1779,11 +1643,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               id={`step-parameter-value-${step.id}`}
               value={step.parameterValue ?? ''}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, parameterValue: event.target.value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, parameterValue: event.target.value }));
               }}
               disabled={submitting || loading}
             />
@@ -1799,11 +1659,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               id={`step-step-ref-${step.id}`}
               value={step.outcomeStepRef}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, outcomeStepRef: event.target.value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, outcomeStepRef: event.target.value }));
               }}
               disabled={submitting || loading}
             >
@@ -1820,13 +1676,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               id={`step-expected-state-${step.id}`}
               value={step.expectedState}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id
-                    ? { ...candidate, expectedState: event.target.value as SequenceStep['expectedState'] }
-                    : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, expectedState: event.target.value as SequenceStep['expectedState'] }));
               }}
               disabled={submitting || loading}
             >
@@ -1846,11 +1696,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               id={`step-outcome-step-ref-${step.id}`}
               value={step.outcomeStepRef}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, outcomeStepRef: event.target.value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, outcomeStepRef: event.target.value }));
               }}
               disabled={submitting || loading}
             >
@@ -1871,11 +1717,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               inputMode="numeric"
               value={step.stepOutcomeOrder ?? ''}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id ? { ...candidate, stepOutcomeOrder: event.target.value } : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, stepOutcomeOrder: event.target.value }));
               }}
               disabled={submitting || loading}
             />
@@ -1887,13 +1729,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               id={`step-outcome-state-${step.id}`}
               value={step.stepOutcomeState ?? ''}
               onChange={(event) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((candidate) => candidate.id === step.id
-                    ? { ...candidate, stepOutcomeState: event.target.value as CommandStepOutcomeExpectedState | '' }
-                    : candidate)
-                }));
-                setDirty(true);
+                update((candidate) => ({ ...candidate, stepOutcomeState: event.target.value as CommandStepOutcomeExpectedState | '' }));
               }}
               disabled={submitting || loading}
             >
@@ -1969,84 +1805,356 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
     };
   };
 
-  const stepItems = useMemo<ReorderableListItem[]>(() => {
-    return form.steps.map((s, idx) => {
-      if (s.stepType === 'If' && s.ifEntry) {
-        const branchStepIds = [...s.ifEntry.body, ...(s.ifEntry.elseBody ?? [])].map((b) => b.id);
-        return {
-          id: s.id,
-          label: 'If (condition)',
-          details: (
-            <IfBlock
-              ifEntry={s.ifEntry}
-              onChange={(updated) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((step) =>
-                    step.id === s.id ? { ...step, ifEntry: updated } : step
-                  ),
-                }));
-                setDirty(true);
-              }}
-              onRemove={() => {
-                setForm((prev) => ({ ...prev, steps: prev.steps.filter((step) => step.id !== s.id) }));
-                setDirty(true);
-              }}
-              commandOptions={editorCommandOptions}
-              parameterScope={editorParameterScope}
-              disabled={submitting || loading}
-              isDropInvalid={isDragInvalid}
-              activeBodyStepId={branchStepIds.includes(activeStepId ?? '') ? activeStepId : null}
-              overBodyStepId={branchStepIds.includes(overId ?? '') ? overId : null}
-            />
-          ),
-        };
-      }
-      if (s.stepType === 'Loop' && s.loopEntry) {
-        return {
-          id: s.id,
-          label: `Loop (${s.loopEntry.loopType})`,
-          details: (
-            <LoopBlock
-              loop={s.loopEntry}
-              onChange={(updated) => {
-                setForm((prev) => ({
-                  ...prev,
-                  steps: prev.steps.map((step) =>
-                    step.id === s.id ? { ...step, loopEntry: updated } : step
-                  ),
-                }));
-                setDirty(true);
-              }}
-              onRemove={() => {
-                setForm((prev) => ({ ...prev, steps: prev.steps.filter((step) => step.id !== s.id) }));
-                setDirty(true);
-              }}
-              commandOptions={editorCommandOptions}
-              parameterScope={editorParameterScope}
-              disabled={submitting || loading}
-              isDropInvalid={isDragInvalid}
-              activeBodyStepId={collectBodyStepIds(s.loopEntry.body).includes(activeStepId ?? '') ? activeStepId : null}
-              overBodyStepId={collectBodyStepIds(s.loopEntry.body).includes(overId ?? '') ? overId : null}
-            />
-          ),
-        };
-      }
-      return {
-        id: s.id,
-        label: s.actionType === 'WaitForImage'
-          ? (s.waitUntil === 'absent'
-            ? `Wait until image is gone: ${s.waitReferenceImageId.trim() || 'any image'}`
-            : `Wait for image: ${s.waitReferenceImageId.trim() || 'any image'}`)
-          : s.actionType === 'reschedule-self'
-            ? `Reschedule this sequence (${RESCHEDULE_OPTIONS.find((o) => o.value === (s.rescheduleOption ?? 'OncePerRun'))?.label})`
-            : s.actionType === 'primitive' && s.primitiveAction
-              ? summarizePrimitiveAction(s.primitiveAction)
-              : getDisplayCommandLabel(s.commandId, s.commandReference, commandLookup),
-        details: renderStepConditionEditor(s, idx),
-      };
+  // ---- Feature 208: the step rows, the side panel, and the row actions ----
+  const applyTree = (fn: (steps: SequenceStep[]) => SequenceStep[]) => {
+    setForm((prev) => ({ ...prev, steps: fn(prev.steps) }));
+    setDirty(true);
+  };
+
+  const draftChanged = editing !== null && JSON.stringify(editing.draft) !== JSON.stringify(editing.original);
+
+  // The panel closes when its step goes away (a delete, or a load of another sequence).
+  useEffect(() => {
+    if (editing && !findStep(form.steps, editing.id)) setEditing(null);
+  }, [form.steps, editing]);
+
+  const openEditNow = (id: string) => {
+    const found = findStep(form.steps, id);
+    if (!found) return;
+    setStepThroughOpen(false);
+    setEditing({
+      id,
+      isTop: found.isTop,
+      branch: found.scope.branch,
+      draft: JSON.parse(JSON.stringify(found.node)),
+      original: JSON.parse(JSON.stringify(found.node)),
     });
-  }, [form.steps, editorCommandOptions, commandLookup, submitting, loading, renderStepConditionEditor, editorParameterScope, isDragInvalid, activeStepId, overId]);
+  };
+
+  const requestEdit = (id: string) => {
+    if (editing?.id === id) return;
+    if (editing && draftChanged) {
+      setPendingEditId(id);
+      return;
+    }
+    openEditNow(id);
+  };
+
+  const cancelEdit = () => setEditing(null);
+
+  // Apply writes the draft into the form. A block keeps its current children (FR-014).
+  const applyEdit = () => {
+    if (!editing) return;
+    const { id, isTop, draft } = editing;
+    setForm((prev) => {
+      const found = findStep(prev.steps, id);
+      if (!found) return prev;
+      let next: SequenceStep | StepEntry = draft;
+      if (isTop) {
+        const current = found.node as SequenceStep;
+        const edited = draft as SequenceStep;
+        if (current.stepType === 'Loop' && current.loopEntry && edited.loopEntry) {
+          next = { ...edited, loopEntry: { ...edited.loopEntry, body: current.loopEntry.body } };
+        } else if (current.stepType === 'If' && current.ifEntry && edited.ifEntry) {
+          next = { ...edited, ifEntry: { ...edited.ifEntry, body: current.ifEntry.body, elseBody: current.ifEntry.elseBody } };
+        }
+      } else {
+        const current = found.node as StepEntry;
+        const edited = draft as StepEntry;
+        if (current.type === 'Loop' && edited.type === 'Loop') {
+          next = { ...edited, body: current.body };
+        } else if (current.type === 'If' && edited.type === 'If') {
+          next = { ...edited, body: current.body, elseBody: current.elseBody };
+        }
+      }
+      return { ...prev, steps: replaceStep(prev.steps, id, next) };
+    });
+    setDirty(true);
+    setEditing(null);
+  };
+
+  const duplicate = (id: string) => {
+    setForm((prev) => {
+      const result = duplicateStep(prev.steps, id, { makeId, makeTopStepId: nextGeneratedStepId });
+      return result ? { ...prev, steps: result.steps } : prev;
+    });
+    setDirty(true);
+  };
+
+  const requestDelete = (id: string) => {
+    const found = findStep(form.steps, id);
+    if (!found) return;
+    const title = found.isTop
+      ? summarizeSequenceStep(found.node as SequenceStep, commandLookup).title
+      : summarizeEntry(found.node as StepEntry, commandLookup).title;
+    setStepConfirm({ kind: 'delete', id, title, childCount: countChildren(found.node) });
+  };
+
+  const updateIfEntry = (id: string, fn: (entry: IfStepEntry) => IfStepEntry) => {
+    setForm((prev) => {
+      const found = findStep(prev.steps, id);
+      if (!found) return prev;
+      if (found.isTop) {
+        const top = found.node as SequenceStep;
+        if (!top.ifEntry) return prev;
+        return { ...prev, steps: replaceStep(prev.steps, id, { ...top, ifEntry: fn(top.ifEntry) }) };
+      }
+      const entry = found.node as StepEntry;
+      if (entry.type !== 'If') return prev;
+      return { ...prev, steps: replaceStep(prev.steps, id, fn(entry)) };
+    });
+    setDirty(true);
+  };
+
+  const addElse = (id: string) => updateIfEntry(id, (entry) => ({ ...entry, elseBody: [] }));
+
+  const requestRemoveElse = (id: string) => {
+    const found = findStep(form.steps, id);
+    const ifEntry = found ? (found.isTop ? (found.node as SequenceStep).ifEntry : (found.node as IfStepEntry)) : undefined;
+    const count = countEntries(ifEntry?.elseBody ?? []);
+    if (count === 0) {
+      updateIfEntry(id, (entry) => ({ ...entry, elseBody: undefined }));
+      return;
+    }
+    setStepConfirm({ kind: 'removeElse', id, title: '', childCount: count });
+  };
+
+  const addChild = (ownerId: string, branch: ChildBranchName, kind: NewChildKind) => {
+    setForm((prev) => {
+      const found = findStep(prev.steps, ownerId);
+      if (!found) return prev;
+      const top = found.isTop ? (found.node as SequenceStep) : null;
+      const entry = top ? (top.loopEntry ?? top.ifEntry) : (found.node as StepEntry);
+      if (!entry || (entry.type !== 'Loop' && entry.type !== 'If')) return prev;
+      const current = entry.type === 'If' && branch === 'else' ? entry.elseBody ?? [] : entry.body;
+      const child = createChildEntry(kind, branch, current.length);
+      const updated: LoopStepEntry | IfStepEntry = entry.type === 'If' && branch === 'else'
+        ? { ...entry, elseBody: [...current, child] }
+        : { ...entry, body: [...current, child] };
+      let next: SequenceStep | StepEntry = updated;
+      if (top) next = updated.type === 'Loop' ? { ...top, loopEntry: updated } : { ...top, ifEntry: updated };
+      return { ...prev, steps: replaceStep(prev.steps, ownerId, next) };
+    });
+    setDirty(true);
+  };
+
+  const confirmStepAction = () => {
+    if (!stepConfirm) return;
+    const { kind, id } = stepConfirm;
+    setStepConfirm(null);
+    if (kind === 'delete') applyTree((steps) => removeStep(steps, id));
+    else updateIfEntry(id, (entry) => ({ ...entry, elseBody: undefined }));
+  };
+
+  const numbers = numberSteps(form.steps);
+
+  const treeActions: StepTreeActions = {
+    numbers,
+    selectedId: editing?.id ?? null,
+    disabled: submitting || loading,
+    summarize: (entry) => summarizeEntry(entry, commandLookup),
+    onEdit: requestEdit,
+    onDuplicate: duplicate,
+    onMove: (id, delta) => applyTree((steps) => moveStep(steps, id, delta)),
+    onDelete: requestDelete,
+    onAddElse: addElse,
+    onRemoveElse: requestRemoveElse,
+    onAddChild: addChild,
+    isDropInvalid: isDragInvalid,
+    activeId: activeStepId,
+    overId,
+  };
+
+  const stepItems: StepListItem[] = form.steps.map((s, idx) => {
+    const summary = summarizeSequenceStep(s, commandLookup);
+    const extra = s.stepType === 'If' && s.ifEntry
+      ? [s.ifEntry.elseBody === undefined
+        ? { id: 'add-else', label: 'Add else', icon: 'add' as const, onSelect: () => addElse(s.id) }
+        : { id: 'remove-else', label: 'Remove else', icon: 'remove' as const, onSelect: () => requestRemoveElse(s.id) }]
+      : [];
+    const item: StepListItem = {
+      id: s.id,
+      number: numbers.get(s.id) ?? String(idx + 1),
+      kind: summary.kind,
+      icon: summary.icon,
+      title: summary.title,
+      detail: summary.detail,
+      selected: editing?.id === s.id,
+      menu: stepMenu({
+        canUp: idx > 0,
+        canDown: idx < form.steps.length - 1,
+        onUp: () => applyTree((steps) => moveStep(steps, s.id, -1)),
+        onDown: () => applyTree((steps) => moveStep(steps, s.id, 1)),
+        onDelete: () => requestDelete(s.id),
+        extra,
+      }),
+      onEdit: () => requestEdit(s.id),
+      onDuplicate: () => duplicate(s.id),
+    };
+    if (s.stepType === 'Loop' && s.loopEntry) {
+      const loop = s.loopEntry;
+      item.renderBlock = (header) => <LoopBlock loop={loop} header={header} actions={treeActions} />;
+    } else if (s.stepType === 'If' && s.ifEntry) {
+      const ifEntry = s.ifEntry;
+      item.renderBlock = (header) => <IfBlock ifEntry={ifEntry} header={header} actions={treeActions} />;
+    }
+    return item;
+  });
+
+  const editKind = editing
+    ? (editing.isTop ? (editing.draft as SequenceStep).stepType : (editing.draft as StepEntry).type)
+    : 'Action';
+  const editTitle = editKind === 'Loop' ? 'Edit loop' : editKind === 'If' ? 'Edit if' : editKind === 'Break' ? 'Edit break' : 'Edit step';
+
+  const renderEditFields = (): React.ReactNode => {
+    if (!editing) return null;
+    const disabled = submitting || loading;
+    const patch = <D extends SequenceStep | StepEntry>(fn: (draft: D) => D) =>
+      setEditing((prev) => (prev ? { ...prev, draft: fn(prev.draft as D) } : prev));
+
+    if (editing.isTop) {
+      const draft = editing.draft as SequenceStep;
+      if (draft.stepType === 'Loop' && draft.loopEntry) {
+        const loop = draft.loopEntry;
+        const patchLoop = (change: Partial<LoopStepEntry>) =>
+          patch<SequenceStep>((d) => ({ ...d, loopEntry: { ...d.loopEntry!, ...change } }));
+        return (
+          <LoopBlockHeader
+            loopType={loop.loopType}
+            count={loop.count}
+            condition={loop.condition}
+            maxIterations={loop.maxIterations}
+            exitOnMaxIterations={loop.exitOnMaxIterations}
+            disabled={disabled}
+            onCountChange={(count) => patchLoop({ count })}
+            onMaxIterationsChange={(maxIterations) => patchLoop({ maxIterations })}
+            onExitOnMaxIterationsChange={(exitOnMaxIterations) => patchLoop({ exitOnMaxIterations })}
+            onConditionChange={(condition) => patchLoop({ condition })}
+          />
+        );
+      }
+      if (draft.stepType === 'If' && draft.ifEntry) {
+        return (
+          <IfBlockHeader
+            condition={draft.ifEntry.condition}
+            disabled={disabled}
+            onConditionChange={(condition) => patch<SequenceStep>((d) => ({ ...d, ifEntry: { ...d.ifEntry!, condition } }))}
+          />
+        );
+      }
+      if (draft.stepType === 'Break') {
+        return <div className="form-hint">A break at the top level has no fields.</div>;
+      }
+      const index = form.steps.findIndex((candidate) => candidate.id === editing.id);
+      return renderActionStepFields(draft, index, (fn) => patch<SequenceStep>(fn));
+    }
+
+    const draft = editing.draft as StepEntry;
+    if (draft.type === 'Break') {
+      return (
+        <BreakConditionFields
+          breakCondition={draft.breakCondition}
+          disabled={disabled}
+          onChange={(breakCondition) => patch<StepEntry>((d) => ({ ...d, breakCondition }) as StepEntry)}
+        />
+      );
+    }
+    if (draft.type === 'If') {
+      return (
+        <IfBlockHeader
+          condition={draft.condition}
+          disabled={disabled}
+          onConditionChange={(condition) => patch<StepEntry>((d) => ({ ...d, condition }) as StepEntry)}
+        />
+      );
+    }
+    if (draft.type === 'Loop') {
+      return (
+        <LoopBlockHeader
+          loopType={draft.loopType}
+          count={draft.count}
+          condition={draft.condition}
+          maxIterations={draft.maxIterations}
+          exitOnMaxIterations={draft.exitOnMaxIterations}
+          disabled={disabled}
+          onCountChange={(count) => patch<StepEntry>((d) => ({ ...d, count }) as StepEntry)}
+          onMaxIterationsChange={(maxIterations) => patch<StepEntry>((d) => ({ ...d, maxIterations }) as StepEntry)}
+          onExitOnMaxIterationsChange={(exitOnMaxIterations) => patch<StepEntry>((d) => ({ ...d, exitOnMaxIterations }) as StepEntry)}
+          onConditionChange={(condition) => patch<StepEntry>((d) => ({ ...d, condition }) as StepEntry)}
+        />
+      );
+    }
+    const action = draft as ActionStepEntry;
+    const prefix = editing.branch === 'body' ? 'loop' : `if-${editing.branch}`;
+    if (action.primitiveAction) {
+      return (
+        <div className="loop-block__action-step" data-testid={`${prefix}-action-step`}>
+          <PrimitiveActionFields
+            idPrefix={`${prefix}-action-${action.id}`}
+            action={action.primitiveAction}
+            scope={editorParameterScope}
+            disabled={disabled}
+            onChange={(primitiveAction) => patch<StepEntry>((d) => ({ ...d, primitiveAction }) as StepEntry)}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="loop-block__action-step" data-testid={`${prefix}-action-step`}>
+        <label htmlFor={`step-command-${action.id}`}>Command</label>
+        <select
+          id={`step-command-${action.id}`}
+          data-testid={editing.branch === 'body' ? 'loop-body-command-select' : `if-${editing.branch}-command-select`}
+          value={action.commandId}
+          disabled={disabled}
+          onChange={(e) => {
+            const commandId = e.target.value;
+            patch<StepEntry>((d) => ({ ...d, commandId, commandReference: undefined }) as StepEntry);
+          }}
+        >
+          <option value="">Select command…</option>
+          {editorCommandOptions.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          ))}
+        </select>
+      </div>
+    );
+  };
+
+  const stepDeleteText = stepConfirm?.kind === 'delete'
+    ? (stepConfirm.childCount > 0
+      ? `The block and its ${stepConfirm.childCount} ${stepConfirm.childCount === 1 ? 'step' : 'steps'} go away from this form. Save to keep the change.`
+      : 'The step goes away from this form. Save to keep the change.')
+    : 'Save to keep the change.';
+
+  const stepDialogs = (
+    <>
+      <ConfirmDialog
+        open={stepConfirm !== null}
+        title={stepConfirm?.kind === 'delete'
+          ? `Delete ${stepConfirm.title}?`
+          : `Remove the else branch and its ${stepConfirm?.childCount ?? 0} ${stepConfirm?.childCount === 1 ? 'step' : 'steps'}?`}
+        message={stepDeleteText}
+        confirmText={stepConfirm?.kind === 'delete' ? 'Delete' : 'Remove else'}
+        danger
+        onConfirm={confirmStepAction}
+        onCancel={() => setStepConfirm(null)}
+      />
+      <ConfirmDialog
+        open={pendingEditId !== null}
+        title="Drop the changes to this step?"
+        message="The changes in the panel are not applied."
+        confirmText="Drop changes"
+        danger
+        onConfirm={() => {
+          const id = pendingEditId;
+          setPendingEditId(null);
+          if (id) openEditNow(id);
+        }}
+        onCancel={() => setPendingEditId(null)}
+      />
+    </>
+  );
 
   const validate = (v: SequenceFormValue): Record<string, string> | undefined => {
     const next: Record<string, string> = {};
@@ -2336,7 +2444,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
           <Button
             icon="play"
             testId="step-through-button"
-            onClick={() => setStepThroughOpen(true)}
+            onClick={() => { setEditing(null); setPendingEditId(null); setStepThroughOpen(true); }}
             disabled={Boolean(stepThroughDisabledReason) || stepThroughOpen}
             ariaDescribedBy={stepThroughDisabledReason ? 'step-through-reason' : undefined}
           >
@@ -2346,8 +2454,9 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
       />
       <div className="ui-message-area">
         {stepThroughDisabledReason && <span id="step-through-reason" className="form-hint">{stepThroughDisabledReason}</span>}
+        {draftChanged && <span className="form-hint" role="status">The open step has changes that are not applied.</span>}
       </div>
-      <div className="ui-form ui-form--wide">
+      <div className={`ui-form ui-form--wide${editing ? ' ui-form--with-panel' : ''}`}>
         <form className="edit-form" onSubmit={(e) => void handleSubmit(e)}>
         <FormSection title="Basics" description="Primary details for the sequence." id="sequence-basics">
           <div className="field">
@@ -2481,7 +2590,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
           />
         </FormSection>
 
-        <FormSection title="Steps" description="Add commands in the order they should run and configure conditions inline." id="sequence-steps">
+        <FormSection title="Steps" description="Add commands in the order they should run. Select Edit on a step to set its conditions." id="sequence-steps">
           <ConditionParametersContext.Provider value={form.parameters}>
           <DndContext
             sensors={sensors}
@@ -2495,10 +2604,6 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               items={stepItems}
               activeId={activeStepId}
               overId={overId}
-              onDelete={(item) => {
-                setForm((prev) => ({ ...prev, steps: prev.steps.filter((s) => s.id !== item.id) }));
-                setDirty(true);
-              }}
               disabled={submitting || loading}
               emptyMessage="No steps added yet."
             />
@@ -2580,6 +2685,17 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
           />
         )}
       </div>
+      <StepEditorPanel
+        open={editing !== null}
+        title={editTitle}
+        draftChanged={draftChanged}
+        disabled={submitting || loading}
+        onApply={applyEdit}
+        onCancel={cancelEdit}
+      >
+        {renderEditFields()}
+      </StepEditorPanel>
+      {stepDialogs}
       {dialog}
     </section>
   );

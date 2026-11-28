@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SequencesPage } from '../SequencesPage';
 import { createSequence, listSequences } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { applyStepEditor, openStepEditor } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -37,10 +38,11 @@ describe('SequencesPage per-step conditions', () => {
     expect(screen.queryByLabelText('Enable per-step conditions')).not.toBeInTheDocument();
     expect(screen.queryByText('Per-Step Conditions')).not.toBeInTheDocument();
 
-    const conditionTypeFields = screen.getAllByLabelText('Condition Type');
-    fireEvent.change(conditionTypeFields[1], { target: { value: 'commandOutcome' } });
+    openStepEditor('Back');
+    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'commandOutcome' } });
     fireEvent.change(screen.getByLabelText('Step Ref'), { target: { value: 'step-1' } });
     fireEvent.change(screen.getByLabelText('Expected State'), { target: { value: 'skipped' } });
+    applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
 

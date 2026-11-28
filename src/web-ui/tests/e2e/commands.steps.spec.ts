@@ -68,11 +68,13 @@ test('command steps support add, reorder, delete and persist order on save', asy
   await page.getByLabel('Action type').selectOption('GoToHomeScreen');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
 
-  const listItems = page.locator('.reorderable-list__item');
+  const listItems = page.locator('.step-row');
   await expect(listItems).toHaveCount(2);
 
   // The list reorders by drag. Drag the home step above the key step with the mouse.
   const handle = listItems.filter({ hasText: 'Go to home screen' }).getByRole('button', { name: 'Drag to reorder' });
+  // The rows must be in view, because the mouse acts on screen points.
+  await listItems.first().scrollIntoViewIfNeeded();
   const target = await listItems.filter({ hasText: 'Key: Enter' }).boundingBox();
   const from = await handle.boundingBox();
   if (!from || !target) throw new Error('The steps are not on screen.');
@@ -83,7 +85,7 @@ test('command steps support add, reorder, delete and persist order on save', asy
   await page.mouse.move(from.x + from.width / 2, target.y + 2, { steps: 12 });
   await page.mouse.up();
 
-  const finalItems = page.locator('.reorderable-list__item');
+  const finalItems = page.locator('.step-row');
   await expect(finalItems).toHaveCount(2);
   await expect(finalItems.nth(0)).toContainText('Go to home screen');
   await expect(finalItems.nth(1)).toContainText('Key: Enter');

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SequencesPage } from '../SequencesPage';
 import { createSequence, listSequences } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { applyStepEditor, openStepEditor } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -34,8 +35,9 @@ describe('SequencesPage commandOutcome authoring', () => {
     fireEvent.change(screen.getByLabelText('Add command'), { target: { value: 'cmd-2' } });
     fireEvent.click(screen.getByText('Add to steps'));
 
-    const conditionTypeFields = screen.getAllByLabelText('Condition Type');
-    fireEvent.change(conditionTypeFields[1], { target: { value: 'commandOutcome' } });
+    openStepEditor('Command Two');
+    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'commandOutcome' } });
+    applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
 
@@ -55,10 +57,11 @@ describe('SequencesPage commandOutcome authoring', () => {
     fireEvent.change(screen.getByLabelText('Add command'), { target: { value: 'cmd-2' } });
     fireEvent.click(screen.getByText('Add to steps'));
 
-    const conditionTypeFields = screen.getAllByLabelText('Condition Type');
-    fireEvent.change(conditionTypeFields[1], { target: { value: 'commandOutcome' } });
+    openStepEditor('Command Two');
+    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'commandOutcome' } });
     fireEvent.change(screen.getByLabelText('Step Ref'), { target: { value: 'step-1' } });
     fireEvent.change(screen.getByLabelText('Expected State'), { target: { value: 'success' } });
+    applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { CommandForm, CommandFormValue, StepEntry } from '../CommandForm';
+import { answerStepDialog, chooseStepMenuItem, openFirstStepEditor } from '../../../testUtils/stepEditor';
 
 // ── DnD mocks ─────────────────────────────────────────────────────────────────
 
@@ -153,7 +154,7 @@ describe('CommandForm — US1: selector and scaffolding', () => {
       />
     );
     // Open Tap panel in edit mode for tapStep
-    fireEvent.click(screen.getAllByText('Edit')[0]);
+    openFirstStepEditor();
     expect(getSelector()).toHaveValue('PrimitiveTap');
 
     // Switch to WaitForImage → should show empty panel (no pre-filled timeout from tapStep)
@@ -183,7 +184,8 @@ describe('CommandForm — US1: selector and scaffolding', () => {
         onChange={onChange}
       />
     );
-    fireEvent.click(screen.getByText('Delete'));
+    chooseStepMenuItem(/^More actions for /, 'Delete');
+    answerStepDialog('Delete');
     expect(onChange).toHaveBeenCalledWith({ ...emptyForm, steps: [] });
   });
 
@@ -195,7 +197,10 @@ describe('CommandForm — US1: selector and scaffolding', () => {
         onChange={() => {}}
       />
     );
-    fireEvent.click(screen.getByText('Edit'));
+    // A step with no panel has Edit off, so a click opens nothing.
+    const editButton = screen.getByRole('button', { name: /^Edit / });
+    expect(editButton).toBeDisabled();
+    fireEvent.click(editButton);
     expect(getSelector()).toHaveValue('');
     expect(screen.queryByText(/reference image \*/i)).toBeNull();
     expect(screen.queryByText(/timeout/i)).toBeNull();
@@ -241,7 +246,7 @@ describe('CommandForm — US2: Tap panel add and edit', () => {
         onChange={() => {}}
       />
     );
-    fireEvent.click(screen.getAllByText('Edit')[0]);
+    openFirstStepEditor();
     expect(getSelector()).toHaveValue('PrimitiveTap');
     const imageInput = screen.getByTestId('image-input-tap-panel-image');
     expect(imageInput).toHaveValue('img-a');
@@ -256,7 +261,7 @@ describe('CommandForm — US2: Tap panel add and edit', () => {
         onChange={onChange}
       />
     );
-    fireEvent.click(screen.getAllByText('Edit')[0]);
+    openFirstStepEditor();
     fireEvent.change(screen.getByTestId('image-input-tap-panel-image'), { target: { value: 'img-new' } });
     // Panel Save button is type="button"; form Submit Save is type="submit" — take the first
     fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]);
@@ -292,7 +297,7 @@ describe('CommandForm — US3: Wait for Image panel add and edit', () => {
         onChange={() => {}}
       />
     );
-    fireEvent.click(screen.getAllByText('Edit')[0]);
+    openFirstStepEditor();
     expect(getSelector()).toHaveValue('WaitForImage');
     expect(screen.getByLabelText(/timeout \(ms\)/i)).toHaveValue(2000);
     expect(screen.getByTestId('image-input-wfi-panel-image')).toHaveValue('img-b');
@@ -307,7 +312,7 @@ describe('CommandForm — US3: Wait for Image panel add and edit', () => {
         onChange={onChange}
       />
     );
-    fireEvent.click(screen.getAllByText('Edit')[0]);
+    openFirstStepEditor();
     fireEvent.change(screen.getByLabelText(/timeout \(ms\)/i), { target: { value: '9000' } });
     // Panel Save button is type="button"; form Submit Save is type="submit" — take the first
     fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]);
@@ -359,7 +364,7 @@ describe('CommandForm — US4: Ensure Game Running panel add', () => {
         onChange={() => {}}
       />
     );
-    fireEvent.click(screen.getAllByText('Edit')[0]);
+    openFirstStepEditor();
     expect(getSelector()).toHaveValue('EnsureGameRunning');
     expect(screen.getByText(/checks that the game is in the foreground/i)).toBeInTheDocument();
   });

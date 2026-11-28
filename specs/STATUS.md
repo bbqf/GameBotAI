@@ -235,6 +235,7 @@ Status vocabulary:
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |
 | 207 | Sequences list and form page on the shared UI components | Implemented |
+| 208 | New step editor (rows, blocks, side panel) for Sequences and the command form | Implemented |
 
 ## Numbering notes
 

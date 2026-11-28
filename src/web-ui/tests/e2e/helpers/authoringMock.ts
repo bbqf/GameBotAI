@@ -10,7 +10,7 @@ export const json = { 'content-type': 'application/json' };
 export const LONG_GAME_NAME = 'Very long game name '.repeat(12).trim().slice(0, 200);
 
 export type MockGame = { id: string; name: string; packageName?: string };
-export type MockCommand = { id: string; name: string; steps: Array<{ type: string; order: number }> };
+export type MockCommand = { id: string; name: string; steps: Array<{ type: string; order: number } & Record<string, unknown>> };
 
 export type MockSequence = {
   id: string;
@@ -110,3 +110,49 @@ export const mockAuthoringApi = async (page: Page): Promise<AuthoringMockState> 
 
   return state;
 };
+
+/**
+ * Feature 208: a sequence for the step editor tests. It has a command step, a wait step, a loop with 2 child steps, and an if
+ * with a then step and an else step. The step ids and the titles are fixed, so the tests can name each row.
+ * A test adds it to `state.sequences` after `mockAuthoringApi`.
+ */
+export const stepEditorSequence = (): MockSequence => {
+  const command = (stepId: string, commandId: string) => ({
+    stepId,
+    stepType: 'Action',
+    primitiveAction: { type: 'command', schemaVersion: 'v1', payload: { commandId } },
+    condition: null,
+  });
+  return {
+    id: 's4',
+    name: 'Step editor demo',
+    version: 1,
+    steps: [
+      command('step-1', 'c1'),
+      {
+        stepId: 'step-2',
+        stepType: 'Action',
+        primitiveAction: { type: 'WaitForImage', schemaVersion: 'v1', payload: { timeoutMs: 2000, detectionTarget: { referenceImageId: 'toast', confidence: 0.9 } } },
+        condition: null,
+      },
+      { stepId: 'loop-1', stepType: 'Loop', loop: { loopType: 'count', count: 3 }, body: [command('loop-a', 'c2'), command('loop-b', 'c3')] },
+      {
+        stepId: 'if-1',
+        stepType: 'If',
+        if: { condition: { type: 'imageVisible', imageId: 'popup', minSimilarity: null } },
+        body: [command('then-a', 'c1')],
+        elseBody: [command('else-a', 'c2')],
+      },
+    ],
+  };
+};
+
+/** Feature 208: a command with a tap step and a wait step. A test adds it to `state.commands` after `mockAuthoringApi`. */
+export const stepEditorCommand = (): MockCommand => ({
+  id: 'c4',
+  name: 'Tap and wait',
+  steps: [
+    { type: 'PrimitiveTap', order: 0, primitiveTap: { detectionTarget: { referenceImageId: 'img-a', offsetX: 1, offsetY: 2 } } },
+    { type: 'WaitForImage', order: 1, waitForImage: { timeoutMs: 2000, detectionTarget: { referenceImageId: 'img-b', confidence: 0.8 } } },
+  ] as MockCommand['steps'],
+});

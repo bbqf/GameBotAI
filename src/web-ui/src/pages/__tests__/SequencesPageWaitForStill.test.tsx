@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SequencesPage } from '../SequencesPage';
 import { createSequence, listSequences } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { openStepEditor } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -38,6 +39,7 @@ describe('SequencesPage WaitForStill step (feature 174)', () => {
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Still' } });
     fireEvent.click(screen.getByText('Add wait for still step'));
 
+    openStepEditor('Wait for still');
     expect(screen.getByTestId('wait-for-still-fields')).toBeInTheDocument();
     expect(screen.getByLabelText('stableMs')).toHaveValue('300');
     expect(screen.getByLabelText('maxDiff')).toHaveValue('0.01');

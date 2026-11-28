@@ -24,27 +24,29 @@ describe('SortableStepItem', () => {
   const defaultProps = { id: 'step-1', scopeId: 'root' };
 
   it('renders children', () => {
-    render(<SortableStepItem {...defaultProps}><span>Step content</span></SortableStepItem>);
+    render(<SortableStepItem {...defaultProps}>{() => <span>Step content</span>}</SortableStepItem>);
     expect(screen.getByText('Step content')).toBeInTheDocument();
   });
 
-  it('renders drag handle icon', () => {
-    render(<SortableStepItem {...defaultProps}><span>x</span></SortableStepItem>);
-    expect(screen.getByLabelText('Drag to reorder')).toBeInTheDocument();
+  it('renders the drag handle as an icon with no text glyph', () => {
+    render(<SortableStepItem {...defaultProps}>{(handle) => <>{handle}<span>x</span></>}</SortableStepItem>);
+    const handle = screen.getByLabelText('Drag to reorder');
+    expect(handle.querySelector('svg')).not.toBeNull();
+    expect(handle).toHaveTextContent('');
   });
 
   it('passes scopeId and type in useSortable data', () => {
-    render(<SortableStepItem id="abc" scopeId="loop-123"><span>x</span></SortableStepItem>);
+    render(<SortableStepItem id="abc" scopeId="loop-123">{() => <span>x</span>}</SortableStepItem>);
     expect(useSortable).toHaveBeenCalledWith(expect.objectContaining({
       id: 'abc',
       data: { scopeId: 'loop-123', type: 'step' },
     }));
   });
 
-  it('applies not-allowed cursor when disabled', () => {
-    render(<SortableStepItem {...defaultProps} disabled><span>x</span></SortableStepItem>);
+  it('marks the handle as disabled with a class', () => {
+    render(<SortableStepItem {...defaultProps} disabled>{(handle) => <>{handle}<span>x</span></>}</SortableStepItem>);
     const handle = screen.getByLabelText('Drag to reorder');
-    expect(handle).toHaveStyle({ cursor: 'not-allowed' });
+    expect(handle).toHaveClass('step-row__handle--disabled');
   });
 
   it('reduces opacity when isDragging', () => {
@@ -56,7 +58,7 @@ describe('SortableStepItem', () => {
       transition: undefined,
       isDragging: true,
     });
-    const { container } = render(<SortableStepItem {...defaultProps}><span>x</span></SortableStepItem>);
+    const { container } = render(<SortableStepItem {...defaultProps}>{(handle) => <>{handle}<span>x</span></>}</SortableStepItem>);
     const wrapper = container.firstChild as HTMLElement;
     expect(wrapper.style.opacity).toBe('0.4');
   });

@@ -1,0 +1,228 @@
+/* Feature 208: step rows and blocks. Only theme tokens are used. Hover rules are for a pointer that can hover. */
+
+.step-row {
+  --step-kind-color: var(--gb-color-primary);
+  --step-kind-soft: var(--gb-color-primary-soft);
+  display: flex;
+  align-items: center;
+  gap: var(--gb-space-2);
+  box-sizing: border-box;
+  height: var(--gb-size-row);
+  padding: 0 var(--gb-space-1);
+  border-bottom: 1px solid var(--gb-color-border);
+  background: var(--gb-color-surface);
+}
+
+.step-row--loop {
+  --step-kind-color: var(--gb-color-block-loop);
+  --step-kind-soft: var(--gb-color-block-loop-soft);
+}
+
+.step-row--if {
+  --step-kind-color: var(--gb-color-block-if);
+  --step-kind-soft: var(--gb-color-block-if-soft);
+}
+
+.step-row--break {
+  --step-kind-color: var(--gb-color-idle);
+  --step-kind-soft: var(--gb-color-idle-soft);
+}
+
+.step-row--selected {
+  background: var(--gb-color-primary-soft);
+  box-shadow: inset 3px 0 0 var(--gb-color-primary);
+}
+
+.step-row__handle-place {
+  display: flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+}
+
+.step-row__number {
+  flex: 0 0 24px;
+  width: 24px;
+  color: var(--gb-color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.step-row__icon {
+  display: inline-flex;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--gb-radius-sm);
+  background: var(--step-kind-soft);
+  color: var(--step-kind-color);
+}
+
+.step-row__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.step-row__title,
+.step-row__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-row__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.step-row__detail {
+  color: var(--gb-color-text-muted);
+  font-size: 12px;
+}
+
+.step-row__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+
+/* The drag handle of a sortable step. */
+.step-row__handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--gb-color-text-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.step-row__handle--disabled {
+  cursor: not-allowed;
+}
+
+.step-row__handle:focus-visible {
+  outline: 2px solid var(--gb-color-focus);
+  outline-offset: 2px;
+}
+
+/* A block: a colored left border, the block row, and the indented children. */
+.step-block {
+  margin-bottom: var(--gb-space-2);
+  border-left: 4px solid var(--gb-color-block-loop);
+  background: var(--gb-color-block-loop-bg);
+}
+
+.step-block--if {
+  border-left-color: var(--gb-color-block-if);
+  background: var(--gb-color-block-if-bg);
+}
+
+.step-block .step-row {
+  background: transparent;
+}
+
+.step-block .step-row--selected {
+  background: var(--gb-color-primary-soft);
+}
+
+.step-block__children {
+  padding-left: 28px;
+}
+
+.step-block__label {
+  padding: var(--gb-space-2) 0 var(--gb-space-1);
+  color: var(--gb-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.step-block__empty {
+  padding: var(--gb-space-2) 0;
+  color: var(--gb-color-text-muted);
+  font-size: 12px;
+}
+
+.step-block__add {
+  display: flex;
+  align-items: center;
+  gap: var(--gb-space-2);
+  box-sizing: border-box;
+  min-height: 40px;
+}
+
+.step-block__add-label {
+  color: var(--gb-color-text-muted);
+  font-size: 12px;
+}
+
+.step-block__add .ui-button {
+  min-height: 32px;
+  padding: 0 var(--gb-space-3);
+  font-size: 13px;
+}
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The fields of one step in the side panel are one column. */
+.step-editor-panel__fields .sequence-step-condition-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-3);
+}
+
+.step-editor-panel__fields .sequence-step-condition-field {
+  flex: none;
+}
+
+.step-editor-panel__fields .sequence-step-condition-pair {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gb-space-3);
+}
+
+.step-editor-panel__fields .loop-block-header,
+.step-editor-panel__fields .loop-block-header__condition-fields {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--gb-space-3);
+}
+
+.step-editor-panel__fields select,
+.step-editor-panel__fields input:not([type='checkbox']):not([type='radio']) {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.step-editor-panel__fields select,
+.step-editor-panel__fields input:not([type='checkbox']):not([type='radio']) {
+  height: var(--gb-size-control);
+  padding: 0 var(--gb-space-3);
+  border: 1px solid var(--gb-color-border-strong);
+  border-radius: var(--gb-radius-md);
+  background: var(--gb-color-surface);
+}
+
+.step-editor-panel__fields label {
+  display: block;
+  margin-bottom: var(--gb-space-1);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.step-editor-panel__fields label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: var(--gb-space-2);
+}

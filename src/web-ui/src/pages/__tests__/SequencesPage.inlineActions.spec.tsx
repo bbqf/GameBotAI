@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SequencesPage } from '../SequencesPage';
 import { getSequence, listSequences, updateSequence } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { applyStepEditor, cancelStepEditor, openStepEditor } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -102,11 +103,16 @@ describe('SequencesPage inline (non-command) action steps', () => {
   it('renders an inline action from its own payload rather than as a command step', async () => {
     await openEditor();
 
-    // Top-level tap: both coordinates are editable fields, not a command dropdown.
-    expect(screen.getAllByLabelText('x')[0]).toHaveValue('37');
-    expect(screen.getAllByLabelText('y')[0]).toHaveValue('358');
-    expect(screen.getAllByTestId('primitive-action-type').map((n) => n.textContent))
-      .toEqual(expect.arrayContaining(['tap', 'reschedule-self']));
+    // Top-level tap: both coordinates are editable fields in the side panel, not a command dropdown.
+    openStepEditor('tap (x: 37, y: 358)');
+    expect(screen.getByLabelText('x')).toHaveValue('37');
+    expect(screen.getByLabelText('y')).toHaveValue('358');
+    expect(screen.getByTestId('primitive-action-type').textContent).toBe('tap');
+    cancelStepEditor();
+
+    openStepEditor(/^Edit reschedule-self/);
+    expect(screen.getByTestId('primitive-action-type').textContent).toBe('reschedule-self');
+    cancelStepEditor();
   });
 
   it('round-trips every step untouched when nothing is edited', async () => {
@@ -144,9 +150,10 @@ describe('SequencesPage inline (non-command) action steps', () => {
   it('replaces a hard-coded coordinate with a parameter reference', async () => {
     await openEditor();
 
-    // The two taps both expose a 'y'; the second is the one inside the if-branch.
-    const yFields = screen.getAllByLabelText('y');
-    fireEvent.change(yFields[1], { target: { value: '{{sectionRowY}}' } });
+    // The tap inside the if-branch opens in the side panel.
+    openStepEditor('tap (x: 448, y: 569)');
+    fireEvent.change(screen.getByLabelText('y'), { target: { value: '{{sectionRowY}}' } });
+    applyStepEditor();
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => expect(updateSequenceMock).toHaveBeenCalled());
 
@@ -159,12 +166,13 @@ describe('SequencesPage inline (non-command) action steps', () => {
   it('offers the sequence parameters and queue built-ins in an inline action field', async () => {
     await openEditor();
 
-    fireEvent.click(screen.getAllByLabelText('Insert parameter into y')[1]);
+    openStepEditor('tap (x: 448, y: 569)');
+    fireEvent.click(screen.getByLabelText('Insert parameter into y'));
     expect(screen.getByRole('option', { name: /sectionRowY/ })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /queue\.emulatorSerial/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('option', { name: /sectionRowY/ }));
-    expect(screen.getAllByLabelText('y')[1]).toHaveValue('{{sectionRowY}}');
+    expect(screen.getByLabelText('y')).toHaveValue('{{sectionRowY}}');
   });
 
   it('preserves step labels on steps the operator never opened', async () => {

@@ -21,7 +21,11 @@ export type ThemeTokens = {
     idle: string;
     idleSoft: string;
     loop: string;
+    loopSoft: string;
+    loopBg: string;
     ifBlock: string;
+    ifSoft: string;
+    ifBg: string;
     ambientSpot: string;
   };
   spacing: {
@@ -117,7 +121,11 @@ export const tokens: ThemeTokens = {
     idle: '#64748b',
     idleSoft: '#eef1f5',
     loop: '#7c3aed',
+    loopSoft: '#efe7ff',
+    loopBg: '#faf7ff',
     ifBlock: '#0891b2',
+    ifSoft: '#dff4f9',
+    ifBg: '#f3fbfd',
     ambientSpot:
       'radial-gradient(32% 32% at 18% 12%, rgba(59, 130, 246, 0.08) 0%, rgba(59, 130, 246, 0) 100%), radial-gradient(24% 26% at 82% 18%, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0) 100%)'
   },
@@ -214,6 +222,12 @@ export const cssVarMap: Record<string, string> = {
   '--gb-color-idle-soft': tokens.colors.idleSoft,
   '--gb-color-loop': tokens.colors.loop,
   '--gb-color-if': tokens.colors.ifBlock,
+  '--gb-color-block-loop': tokens.colors.loop,
+  '--gb-color-block-loop-soft': tokens.colors.loopSoft,
+  '--gb-color-block-loop-bg': tokens.colors.loopBg,
+  '--gb-color-block-if': tokens.colors.ifBlock,
+  '--gb-color-block-if-soft': tokens.colors.ifSoft,
+  '--gb-color-block-if-bg': tokens.colors.ifBg,
   '--gb-ambient-spot': tokens.colors.ambientSpot,
   '--gb-space-1': tokens.spacing.xs,
   '--gb-space-2': tokens.spacing.sm,

@@ -48,7 +48,7 @@ describe('CommandForm field templates (feature 169)', () => {
   it('keeps all keys when the type stays the same', () => {
     const onChange = jest.fn();
     render(<CommandForm value={form([swipeStep])} commandOptions={[]} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Edit / }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]);
     const saved = onChange.mock.calls[0][0].steps[0] as StepEntry;
     expect(saved.type).toBe('Swipe');
@@ -58,7 +58,7 @@ describe('CommandForm field templates (feature 169)', () => {
   it('adds a new step of another type with no keys of the old type', () => {
     const onChange = jest.fn();
     render(<CommandForm value={form([swipeStep])} commandOptions={[]} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Edit / }));
     // A change of the type in the selector starts a new step. The old step keeps its own keys.
     fireEvent.change(screen.getByRole('combobox', { name: /action type/i }), { target: { value: 'PrimitiveTap' } });
     fireEvent.change(screen.getByLabelText('Reference image *'), { target: { value: 'img-1' } });
@@ -79,7 +79,7 @@ describe('CommandForm field templates (feature 169)', () => {
       fieldTemplates: { 'swipe.startX': '{{delay}}', 'custom.key': '{{x}}' },
     };
     render(<CommandForm value={form([keyStep])} commandOptions={[]} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Edit / }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]);
     const saved = onChange.mock.calls[0][0].steps[0] as StepEntry;
     expect(saved.fieldTemplates).toEqual({ 'custom.key': '{{x}}' });

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SequencesPage } from '../SequencesPage';
 import { getSequence, listSequences, updateSequence } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { applyStepEditor, openStepEditor } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -70,12 +71,13 @@ describe('SequencesPage conditional edit mode', () => {
     fireEvent.click(screen.getByText('Conditional Sequence'));
 
     await screen.findByRole('button', { name: 'Back' });
-    const conditionTypeFields = screen.getAllByLabelText('Condition Type');
-    expect(conditionTypeFields[1]).toHaveValue('imageVisible');
+    openStepEditor('Command Two');
+    expect(screen.getByLabelText('Condition Type')).toHaveValue('imageVisible');
     expect(screen.getByLabelText('Image Id')).toHaveValue('image-a');
     expect(screen.getByLabelText('Min Similarity')).toHaveValue('0.85');
 
     fireEvent.change(screen.getByLabelText('Min Similarity'), { target: { value: '0.93' } });
+    applyStepEditor();
     fireEvent.click(screen.getByText('Save'));
 
     await waitFor(() => {

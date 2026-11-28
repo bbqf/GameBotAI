@@ -2,8 +2,9 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { IfBlock } from '../IfBlock';
 import { IfBlockHeader } from '../IfBlockHeader';
-import type { IfStepEntry } from '../../../types/stepEntry';
-import type { CommandOption } from '../IfBlock';
+import type { IfStepEntry, StepEntry } from '../../../types/stepEntry';
+import type { StepTreeActions } from '../StepChildList';
+import { summarizeEntry } from '../../steps/sequenceStepSummary';
 
 // IfBlock uses SortableContext and SortableStepItem (dnd-kit).
 // Mock dnd-kit to avoid needing a full DndContext in unit tests.
@@ -36,10 +37,21 @@ jest.mock('../../images/ImageSelectorDropdown', () => ({
   ),
 }));
 
-const testCommands: CommandOption[] = [
-  { value: 'cmd-a', label: 'Command A' },
-  { value: 'cmd-b', label: 'Command B' },
-];
+const commandLookup = new Map([['cmd-a', 'Command A'], ['cmd-b', 'Command B']]);
+
+const makeActions = (overrides: Partial<StepTreeActions> = {}): StepTreeActions => ({
+  numbers: new Map(),
+  selectedId: null,
+  summarize: (entry: StepEntry) => summarizeEntry(entry, commandLookup),
+  onEdit: jest.fn(),
+  onDuplicate: jest.fn(),
+  onMove: jest.fn(),
+  onDelete: jest.fn(),
+  onAddElse: jest.fn(),
+  onRemoveElse: jest.fn(),
+  onAddChild: jest.fn(),
+  ...overrides,
+});
 
 const makeIfEntry = (overrides?: Partial<IfStepEntry>): IfStepEntry => ({
   type: 'If',
@@ -87,94 +99,93 @@ describe('IfBlockHeader', () => {
 });
 
 describe('IfBlock', () => {
+  const header = <div data-testid="block-header">Header row</div>;
+  const action = (id: string, commandId: string, stepId: string): StepEntry => ({
+    type: 'Action', id, stepId, commandId, conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success',
+  });
+
   it('renders then area with empty state and no else area by default', () => {
-    render(<IfBlock ifEntry={makeIfEntry()} onChange={jest.fn()} onRemove={jest.fn()} />);
-    expect(screen.getByTestId('if-block')).toBeInTheDocument();
+    render(<IfBlock ifEntry={makeIfEntry()} header={header} actions={makeActions()} />);
+    expect(screen.getByTestId('if-block')).toHaveClass('step-block--if');
+    expect(screen.getByTestId('block-header')).toBeInTheDocument();
     expect(screen.getByTestId('if-then-branch')).toBeInTheDocument();
-    expect(screen.getByTestId('if-then-empty')).toBeInTheDocument();
+    expect(screen.getByText('Then')).toBeInTheDocument();
+    expect(screen.getByTestId('if-then-empty')).toHaveTextContent('No then steps yet.');
     expect(screen.queryByTestId('if-else-branch')).not.toBeInTheDocument();
-    expect(screen.getByTestId('if-add-else')).toBeInTheDocument();
+    // Add else and Remove else are items of the row menu, not buttons of the block.
+    expect(screen.queryByTestId('if-add-else')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('if-remove-else')).not.toBeInTheDocument();
   });
 
-  it('adds a then step via Add step', () => {
-    const onChange = jest.fn();
-    render(<IfBlock ifEntry={makeIfEntry()} onChange={onChange} onRemove={jest.fn()} commandOptions={testCommands} />);
+  it('asks the page to add a then step and an else step', () => {
+    const onAddChild = jest.fn();
+    render(<IfBlock ifEntry={makeIfEntry({ elseBody: [] })} header={header} actions={makeActions({ onAddChild })} />);
+    expect(screen.getByText('Add step to then')).toBeInTheDocument();
+    expect(screen.getByText('Add step to else')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('if-then-add-step'));
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const updated = onChange.mock.calls[0][0] as IfStepEntry;
-    expect(updated.body).toHaveLength(1);
-    expect(updated.body[0].type).toBe('Action');
+    fireEvent.click(screen.getByTestId('if-else-add-step'));
+    expect(onAddChild.mock.calls).toEqual([
+      ['if-entry-1', 'then', 'action'],
+      ['if-entry-1', 'else', 'action'],
+    ]);
   });
 
-  it('reveals the else area via Add else and removes it again', () => {
-    const onChange = jest.fn();
-    const { rerender } = render(<IfBlock ifEntry={makeIfEntry()} onChange={onChange} onRemove={jest.fn()} />);
-
-    fireEvent.click(screen.getByTestId('if-add-else'));
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ elseBody: [] }));
-
-    // Re-render with the else branch present (parent applies the change).
-    rerender(<IfBlock ifEntry={makeIfEntry({ elseBody: [] })} onChange={onChange} onRemove={jest.fn()} />);
+  it('shows the else area with its own empty text when the if has an else branch', () => {
+    render(<IfBlock ifEntry={makeIfEntry({ elseBody: [] })} header={header} actions={makeActions()} />);
     expect(screen.getByTestId('if-else-branch')).toBeInTheDocument();
-    expect(screen.getByTestId('if-else-empty')).toBeInTheDocument();
-
-    // Removing an empty else needs no confirmation.
-    fireEvent.click(screen.getByTestId('if-remove-else'));
-    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ elseBody: undefined }));
+    expect(screen.getByText('Else')).toBeInTheDocument();
+    expect(screen.getByTestId('if-else-empty')).toHaveTextContent('No else steps yet.');
   });
 
-  it('asks for confirmation before removing an else branch with steps', () => {
-    const onChange = jest.fn();
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  it('numbers the else steps after the then steps and shows each summary', () => {
     const entry = makeIfEntry({
-      elseBody: [{
-        type: 'Action', id: 'e1', stepId: 'else-step-1', commandId: 'cmd-a',
-        conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success',
-      }],
+      body: [action('t1', 'cmd-a', 'then-step-1')],
+      elseBody: [action('e1', 'cmd-b', 'else-step-1')],
     });
-    render(<IfBlock ifEntry={entry} onChange={onChange} onRemove={jest.fn()} commandOptions={testCommands} />);
-
-    fireEvent.click(screen.getByTestId('if-remove-else'));
-    expect(confirmSpy).toHaveBeenCalled();
-    expect(onChange).not.toHaveBeenCalled();
-    confirmSpy.mockRestore();
+    const numbers = new Map([['t1', '2.1'], ['e1', '2.2']]);
+    render(<IfBlock ifEntry={entry} header={header} actions={makeActions({ numbers })} />);
+    expect(screen.getAllByTestId('if-then-step')).toHaveLength(1);
+    expect(screen.getAllByTestId('if-else-step')).toHaveLength(1);
+    const rows = screen.getAllByTestId('step-row');
+    expect(rows[0]).toHaveTextContent('2.1');
+    expect(rows[0]).toHaveTextContent('Command A');
+    expect(rows[1]).toHaveTextContent('2.2');
+    expect(rows[1]).toHaveTextContent('Command B');
   });
 
-  it('renders command selects for branch action steps and updates commandId', () => {
-    const onChange = jest.fn();
-    const entry = makeIfEntry({
-      body: [{
-        type: 'Action', id: 't1', stepId: 'then-step-1', commandId: 'cmd-a',
-        conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success',
-      }],
-    });
-    render(<IfBlock ifEntry={entry} onChange={onChange} onRemove={jest.fn()} commandOptions={testCommands} />);
+  it('calls the row actions of a branch step', () => {
+    const actions = makeActions();
+    const entry = makeIfEntry({ body: [action('t1', 'cmd-a', 'then-step-1')] });
+    render(<IfBlock ifEntry={entry} header={header} actions={actions} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Command A' }));
+    expect(actions.onEdit).toHaveBeenCalledWith('t1');
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Command A' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    expect(actions.onDelete).toHaveBeenCalledWith('t1');
+  });
 
-    const select = screen.getByTestId('if-then-command-select');
-    expect(select).toHaveValue('cmd-a');
-    fireEvent.change(select, { target: { value: 'cmd-b' } });
-    const updated = onChange.mock.calls[0][0] as IfStepEntry;
-    expect(updated.body[0]).toMatchObject({ commandId: 'cmd-b' });
+  it('has no inline command select in a branch (the select is in the side panel)', () => {
+    const entry = makeIfEntry({ body: [action('t1', 'cmd-a', 'then-step-1')] });
+    render(<IfBlock ifEntry={entry} header={header} actions={makeActions()} />);
+    expect(screen.queryByTestId('if-then-command-select')).not.toBeInTheDocument();
   });
 
   it('offers Add break in branches only when the if block sits inside a loop body', () => {
-    const { rerender } = render(<IfBlock ifEntry={makeIfEntry()} onChange={jest.fn()} onRemove={jest.fn()} />);
+    const { rerender } = render(<IfBlock ifEntry={makeIfEntry()} header={header} actions={makeActions()} />);
     expect(screen.queryByTestId('if-then-add-break')).not.toBeInTheDocument();
 
-    rerender(<IfBlock ifEntry={makeIfEntry()} onChange={jest.fn()} onRemove={jest.fn()} allowBreakSteps />);
+    rerender(<IfBlock ifEntry={makeIfEntry()} header={header} actions={makeActions()} allowBreakSteps />);
     expect(screen.getByTestId('if-then-add-break')).toBeInTheDocument();
   });
 
   it('never offers loop or nested if buttons inside branches', () => {
-    render(<IfBlock ifEntry={makeIfEntry()} onChange={jest.fn()} onRemove={jest.fn()} allowBreakSteps />);
+    render(<IfBlock ifEntry={makeIfEntry()} header={header} actions={makeActions()} allowBreakSteps />);
     expect(screen.queryByTestId('add-if-step')).not.toBeInTheDocument();
     expect(screen.queryByTestId('add-loop-step')).not.toBeInTheDocument();
   });
 
-  it('fires onRemove from the Remove If button', () => {
-    const onRemove = jest.fn();
-    render(<IfBlock ifEntry={makeIfEntry()} onChange={jest.fn()} onRemove={onRemove} />);
-    fireEvent.click(screen.getByTestId('if-remove'));
-    expect(onRemove).toHaveBeenCalled();
+  it('has no Remove If button (Delete is in the row menu)', () => {
+    render(<IfBlock ifEntry={makeIfEntry()} header={header} actions={makeActions()} />);
+    expect(screen.queryByTestId('if-remove')).not.toBeInTheDocument();
   });
 });

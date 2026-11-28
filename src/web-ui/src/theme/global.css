@@ -28,6 +28,12 @@
   --gb-color-idle-soft: #eef1f5;
   --gb-color-loop: #7c3aed;
   --gb-color-if: #0891b2;
+  --gb-color-block-loop: #7c3aed;
+  --gb-color-block-loop-soft: #efe7ff;
+  --gb-color-block-loop-bg: #faf7ff;
+  --gb-color-block-if: #0891b2;
+  --gb-color-block-if-soft: #dff4f9;
+  --gb-color-block-if-bg: #f3fbfd;
   --gb-ambient-spot: radial-gradient(32% 32% at 18% 12%, rgba(59, 130, 246, 0.08) 0%, rgba(59, 130, 246, 0) 100%),
     radial-gradient(24% 26% at 82% 18%, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0) 100%);
 

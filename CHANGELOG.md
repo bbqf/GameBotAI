@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Add the new step editor for Sequences and the command form (208-step-editor-shared-ui)
+  - **Change**: each step is one 56 px row with a handle, a number, a type icon, a title, a detail line, and the icon buttons Edit and Duplicate and a menu (Move up, Move down, Delete). A loop or an if is a block with a colored left border and indented child steps. Edit opens a 480 px side panel with a draft, Cancel, and Apply. Delete asks first with the shared dialog. The command form uses the same rows and opens its step panels in the side panel.
+  - **Web UI**: the new parts are `StepRow`, `StepBlock`, `StepEditorPanel`, the tree helper `stepTree`, and the step summaries. The block color tokens and the icons `loop`, `branch`, `tap`, `timer`, and `image` are new. The inline step editors, the text buttons in rows, and `window.confirm` are removed.
+  - **Not changed**: the API, the stored data, and the payloads of sequences and commands.
+  - **Version**: the patch version is now 1.12.41.
 - Move the Sequences list, form page, and delete to the shared UI components (207-sequences-shared-ui)
   - **Change**: the Sequences list uses the shared list with a filter bar, the columns Name, Options (360 px), and Steps (96 px), Edit, and a menu with Delete. The create form and the edit form are now one form page with a back arrow, "Step through" in the page header, an 880 px card form, and a footer bar (Delete, Cancel, Save). Delete uses the shared dialog and shows the items that use the sequence after a 409 answer. The button is "Create sequence". The messages are shorter, for example "Sequence created.".
   - **Web UI**: `Button` has the new optional prop `ariaDescribedBy`, `useDeleteFlow` accepts the kind `sequence`, and `ui-form--wide` and `ui-muted` are new styles. The step rows and their editors do not change. The old table, the old modal, and the copy of the form are removed.
