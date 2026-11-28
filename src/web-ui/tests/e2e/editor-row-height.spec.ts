@@ -86,6 +86,7 @@ test.describe('Template editor sequence row', () => {
     await mockApi(page);
     await page.goto('/?area=queues');
     await page.getByRole('button', { name: 'PNS Daily', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'PNS Daily', level: 2 })).toBeVisible();
 
     const rows = page.getByTestId('queue-entry');
     await expect(rows).toHaveCount(ENTRY_COUNT);
@@ -109,10 +110,11 @@ test.describe('Template editor sequence row', () => {
     await mockApi(page);
     await page.goto('/?area=queues');
     await page.getByRole('button', { name: 'PNS Daily', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'PNS Daily', level: 2 })).toBeVisible();
 
     // Sequence 3 is the first card of the Once per run area. The first two entries are Timer entries (feature 185).
     const row = page.getByTestId('queue-entry').first();
-    for (const name of ['Run next Sequence 3', 'Entry settings for Sequence 3', 'Remove Sequence 3']) {
+    for (const name of ['Run next Sequence 3', 'Edit Sequence 3', 'More actions for Sequence 3']) {
       const button = row.getByRole('button', { name });
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute('title', /.+/);
@@ -125,27 +127,30 @@ test.describe('Template editor sequence row', () => {
     await mockApi(page);
     await page.goto('/?area=queues');
     await page.getByRole('button', { name: 'PNS Daily', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'PNS Daily', level: 2 })).toBeVisible();
 
     const rows = page.getByTestId('queue-entry');
     await expect(rows).toHaveCount(ENTRY_COUNT);
     await expect(page.getByTestId('schedule-summary').filter({ hasText: 'Daily at 14:30' })).toHaveCount(1);
     await expect(page.getByTestId('schedule-summary').filter({ hasText: 'Every 01:00:00' })).toHaveCount(1);
     await expect(page.getByLabel('Schedule type for Sequence 1')).toHaveCount(0);
-    // Main row of a card: the handle, the switch, Run next, Entry settings, and Remove (SC-001).
-    const controls = await rows.first().locator('.scheduling-card__row').locator('button, input, select, [aria-label="Drag to reorder"]').count();
+    // Main row of a card: the handle, the switch, Run next, Edit, and the menu (SC-001).
+    const controls = await rows.first().locator('button, input, select, [aria-label="Drag to reorder"]').count();
     expect(controls).toBeLessThanOrEqual(5);
   });
 
-  test('opens the Entry settings panel with the Schedule part and keeps it open after a type change (feature 185)', async ({ page }) => {
+  test('opens the side panel with the Schedule part and keeps it open after a type change (features 185 and 210)', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await mockApi(page);
     await page.goto('/?area=queues');
     await page.getByRole('button', { name: 'PNS Daily', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'PNS Daily', level: 2 })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Entry settings for Sequence 1' }).click();
+    await page.getByRole('button', { name: 'Edit Sequence 1' }).click();
     await expect(page.getByLabel('Timer time for Sequence 1')).toBeVisible();
+    // The panel changes a draft: the entry stays selected and the panel stays open until Apply (feature 210).
     await page.getByLabel('Schedule type for Sequence 1').selectOption('OncePerRun');
-    await expect(page.getByRole('button', { name: 'Entry settings for Sequence 1' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('button', { name: 'Edit Sequence 1' })).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByLabel('Schedule type for Sequence 1')).toBeVisible();
   });
 });

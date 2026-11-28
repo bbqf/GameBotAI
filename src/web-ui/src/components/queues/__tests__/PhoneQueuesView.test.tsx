@@ -71,12 +71,14 @@ describe('PhoneQueuesView list', () => {
 
   it('ends a long name with an ellipsis and keeps the full name in the detail', async () => {
     queuesMock.getQueue.mockResolvedValue(detail({ id: 'q2', name: LONG_NAME }));
-    render(<View />);
+    const onTitle = jest.fn();
+    render(<View onTitleChange={onTitle} />);
     const title = (await screen.findAllByText(LONG_NAME))[0];
     expect(title).toHaveClass('ui-list__phone-title');
     expect(title).toHaveAttribute('title', LONG_NAME);
     fireEvent.click(screen.getByRole('button', { name: `Open ${LONG_NAME}` }));
-    expect(await screen.findByRole('heading', { name: LONG_NAME })).toBeInTheDocument();
+    expect(await screen.findByTestId('phone-queue-detail')).toBeInTheDocument();
+    await waitFor(() => expect(onTitle).toHaveBeenLastCalledWith(LONG_NAME));
   });
 
   it('starts a queue', async () => {
@@ -163,11 +165,21 @@ describe('PhoneQueuesView detail', () => {
     expect(view.getAllByRole('button', { name: 'Start' })[0]).toBeDisabled();
   });
 
-  it('goes back to the list', async () => {
-    window.history.replaceState({ idx: 0 }, '', '/');
+  it('reports the queue name as the app bar title, and null for the list (feature 210)', async () => {
+    const onTitleChange = jest.fn();
+    render(<View onTitleChange={onTitleChange} />);
+    await screen.findByTestId('queue-card-q1');
+    expect(onTitleChange).toHaveBeenLastCalledWith(null);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Daily' }));
+    await screen.findByTestId('phone-queue-detail');
+    await waitFor(() => expect(onTitleChange).toHaveBeenLastCalledWith('Daily'));
+  });
+
+  it('has no on-screen back button and no arrow glyph (the app bar has the back arrow)', async () => {
     await openFirst();
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
-    expect(await screen.findByTestId('phone-queues')).toBeInTheDocument();
+    await screen.findByRole('switch', { name: 'Help All' });
+    expect(screen.queryByRole('button', { name: /Back/ })).toBeNull();
+    expect(screen.getByTestId('phone-queue-detail')).not.toHaveTextContent('›');
   });
 });
 
@@ -202,8 +214,11 @@ describe('PhoneQueuesView activity', () => {
     expect(screen.getByTestId('queue-status')).toHaveTextContent('Running');
     expect(screen.getByTestId('queue-last-outcome')).toHaveTextContent('Succeeded - All steps done');
     const list = screen.getByRole('list', { name: 'Queue schedule' });
-    const names = within(list).getAllByRole('switch').map((el) => el.getAttribute('aria-label'));
-    expect(names).toEqual(['Gift', 'Help All']);
+    // The rows are in the order of the groups (feature 210): Once per run, then Scheduled.
+    const names = Array.from(list.querySelectorAll('.phone-card__title')).map((el) => el.textContent);
+    expect(names).toEqual(['Help All', 'Gift']);
+    expect(within(list).getAllByRole('switch')).toHaveLength(2);
+    expect(within(list).getByText('Scheduled')).toBeInTheDocument();
     expect(within(list).getByText(/23:30/)).toBeInTheDocument();
   });
 
@@ -250,7 +265,7 @@ describe('PhoneQueuesView activity', () => {
     tpl.entries[0].sequenceName = LONG_NAME;
     templatesMock.getQueueTemplate.mockResolvedValue(tpl);
     render(<View initialQueueId="q1" />);
-    const title = await screen.findByText(LONG_NAME);
+    const title = (await screen.findAllByText(LONG_NAME)).find((el) => el.classList.contains('phone-card__title'));
     expect(title).toHaveAttribute('title', LONG_NAME);
   });
 
@@ -258,8 +273,8 @@ describe('PhoneQueuesView activity', () => {
     await openFirst();
     await screen.findByRole('switch', { name: 'Help All' });
     expect(screen.queryByRole('button', { name: /add|edit|delete|reorder|move|timer|schedule/i })).toBeNull();
-    const names = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(names).toEqual(['← Back', 'Start']);
+    const names = screen.getAllByRole('button').map((b) => (b.textContent ?? '').trim());
+    expect(names.filter((name) => name !== '')).toEqual(['Start']);
   });
 
   it('shows an old-data mark when a refresh fails and clears it on the next good refresh', async () => {
@@ -267,12 +282,12 @@ describe('PhoneQueuesView activity', () => {
     try {
       render(<View initialQueueId="q1" />);
       await act(async () => { await Promise.resolve(); });
-      expect(await screen.findByRole('heading', { name: 'Daily' })).toBeInTheDocument();
+      expect(await screen.findByTestId('queue-status')).toBeInTheDocument();
       expect(screen.queryByTestId('stale-mark')).toBeNull();
       queuesMock.getQueueMonitor.mockRejectedValue(new Error('down'));
       await act(async () => { jest.advanceTimersByTime(5000); });
       expect(screen.getByTestId('stale-mark')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Daily' })).toBeInTheDocument();
+      expect(screen.getByTestId('queue-status')).toBeInTheDocument();
       queuesMock.getQueueMonitor.mockResolvedValue(monitorDto());
       await act(async () => { jest.advanceTimersByTime(5000); });
       expect(screen.queryByTestId('stale-mark')).toBeNull();
@@ -603,7 +618,7 @@ describe('PhoneQueuesView Run next (feature 184)', () => {
 
     const button = await screen.findByRole('button', { name: 'Run next Help All' });
     expect(button).toBeEnabled();
-    expect(button).toHaveClass('icon-button--touch');
+    expect(button).toHaveClass('ui-icon-button--touch');
     expect(button).toHaveAttribute('title', 'Run next');
   });
 
@@ -664,11 +679,11 @@ describe('PhoneQueuesView Run next (feature 184)', () => {
   });
 
   it('has the touch size rule and the phone row rule in the CSS (mobile principles 3 and 6)', () => {
-    const iconCss = readFileSync(join(__dirname, '..', 'IconButton.css'), 'utf8');
+    const iconCss = readFileSync(join(__dirname, '..', '..', 'ui', 'ui.css'), 'utf8');
     const phoneCss = readFileSync(join(__dirname, '..', '..', 'phone', 'phone.css'), 'utf8');
 
-    expect(iconCss).toMatch(/\.icon-button--touch\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/s);
-    expect(phoneCss).toMatch(/\.phone-schedule-row \.icon-button\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/s);
+    expect(iconCss).toMatch(/\.ui-icon-button--touch\s*\{[^}]*width:\s*var\(--gb-size-icon-button-touch\)/s);
+    expect(phoneCss).toMatch(/\.phone-schedule-row\s*\{[^}]*min-height:\s*var\(--gb-size-row-phone\)/s);
     expect(phoneCss).toMatch(/\.phone-card__title\s*\{[^}]*text-overflow:\s*ellipsis/s);
   });
 });
@@ -699,7 +714,7 @@ describe('PhoneQueuesView "Not live" mark (feature 199)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open Daily' }));
 
     const section = await screen.findByTestId('phone-queue-detail');
-    expect(await within(section).findByText('Not live')).toBeInTheDocument();
+    expect((await within(section).findAllByText('Not live')).length).toBeGreaterThan(0);
   });
 
   it('shows no mark in the detail when the device is live', async () => {
@@ -713,7 +728,58 @@ describe('PhoneQueuesView "Not live" mark (feature 199)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open Daily' }));
 
     const section = await screen.findByTestId('phone-queue-detail');
-    await within(section).findByText('Daily');
+    await within(section).findByTestId('queue-status');
     expect(within(section).queryByText('Not live')).toBeNull();
+  });
+});
+
+describe('PhoneQueuesView cards and footer bar (feature 210)', () => {
+  const runningTemplate = (): templatesApi.QueueTemplateDetail => ({
+    id: 't1', name: 'Daily tpl', entryCount: 2, createdAt: null, updatedAt: null,
+    entries: [
+      { entryId: 'e1', sequenceId: 's1', sequenceName: 'Help All', stale: false, scheduleType: 'OncePerRun', timerTimeOfDay: null, timerRelativeOffset: null, enabled: true },
+      { entryId: 'e2', sequenceId: 's2', sequenceName: 'Gift', stale: false, scheduleType: 'Timer', timerTimeOfDay: '23:30', timerRelativeOffset: null, enabled: true }
+    ]
+  });
+
+  it('shows the chip line, the Sequences card with group titles, the Queue card, and the Start button in the footer for a stopped queue', async () => {
+    templatesMock.getQueueTemplate.mockResolvedValue(runningTemplate());
+    render(<View initialQueueId="q1" />);
+    await screen.findByRole('switch', { name: 'Help All' });
+
+    expect(screen.getByTestId('queue-status')).toHaveTextContent('Stopped');
+    const sequences = screen.getByRole('region', { name: 'Sequences' });
+    expect(within(sequences).getByText('Once per run')).toBeInTheDocument();
+    expect(within(sequences).getByText('Scheduled')).toBeInTheDocument();
+    const card = screen.getByRole('region', { name: 'Queue' });
+    expect(within(card).getByText('Emulator')).toBeInTheDocument();
+    expect(within(card).queryByText('Cycle')).not.toBeInTheDocument();
+    const start = screen.getByRole('button', { name: 'Start' });
+    expect(start).toHaveClass('ui-button--primary');
+    expect(start.closest('.ui-footer-bar')).not.toBeNull();
+    expect(screen.queryByRole('region', { name: 'Now running' })).not.toBeInTheDocument();
+  });
+
+  it('shows the Now running card, and Pause and Stop in the footer for a running queue', async () => {
+    queuesMock.getQueue.mockResolvedValue(detail({ status: 'Running', health: { paused: false, operatorPause: 'none' } }));
+    templatesMock.getQueueTemplate.mockResolvedValue(runningTemplate());
+    queuesMock.getQueueMonitor.mockResolvedValue(monitorDto({ running: true, deviceSerial: 'emulator-5558' }));
+    render(<View initialQueueId="q1" />);
+
+    expect(await screen.findByRole('region', { name: 'Now running' })).toBeInTheDocument();
+    const footer = document.querySelector('.ui-footer-bar') as HTMLElement;
+    expect(within(footer).getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(within(footer).getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Status: Running' })).toBeInTheDocument();
+  });
+
+  it('shows the Pausing chip and no text back button or arrow glyph', async () => {
+    queuesMock.getQueue.mockResolvedValue(detail({ status: 'Running', health: { paused: false, operatorPause: 'pausing' } }));
+    templatesMock.getQueueTemplate.mockResolvedValue(runningTemplate());
+    queuesMock.getQueueMonitor.mockResolvedValue(monitorDto({ running: true }));
+    render(<View initialQueueId="q1" />);
+
+    expect(await screen.findByRole('status', { name: 'Status: Pausing' })).toBeInTheDocument();
+    expect(screen.queryByText(/← Back/)).not.toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ import { listQueues, getQueue, updateQueue, replaceQueueEntries, addQueueEntry }
 import { listSequences } from '../../services/sequences';
 import { saveQueueTemplate, getQueueTemplate, listQueueTemplates, deleteQueueTemplate } from '../../services/queueTemplates';
 import { ApiError } from '../../lib/api';
+import { openDetail, openEntryPanel } from '../../testUtils/queuesPage';
 
 jest.mock('../../services/queues');
 jest.mock('../../services/sequences');
@@ -53,32 +54,30 @@ beforeEach(() => {
 
 const openEditQueue = async () => {
   render(<QueuesPage />);
-  await screen.findByText('Daily');
-  fireEvent.click(screen.getByText('Daily'));
-  await screen.findByText('Edit Queue');
+  await openDetail();
 };
 
-/** Opens the manage area (load list + editable template name) via the template name button. */
-const openManageArea = async (label = '(no template)') => {
-  fireEvent.click(screen.getByText(label));
-  return screen.findByRole('region', { name: 'Load template' });
+/** Opens the name form of the Template card. */
+const openSaveForm = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
+  return screen.getByRole('form', { name: 'Save to template' });
 };
 
-/** With the editor already open, sets the template name in the manage area and clicks Rename. */
-const saveTemplateAs = async (name: string, label = '(no template)') => {
-  const area = await openManageArea(label);
-  fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: name } });
-  fireEvent.click(within(area).getByText('Rename'));
+/** With the detail page open, types the template name in the name form and saves. */
+const saveTemplateAs = async (name: string) => {
+  const form = openSaveForm();
+  fireEvent.change(within(form).getByLabelText('Template name'), { target: { value: name } });
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
 };
 
-/** Opens the edit queue, then saves the template under a typed name via Rename. */
-const openEditAndSaveAs = async (name: string, label = '(no template)') => {
+/** Opens the detail page, then saves the template under a typed name. */
+const openEditAndSaveAs = async (name: string) => {
   await openEditQueue();
-  await saveTemplateAs(name, label);
+  await saveTemplateAs(name);
 };
 
 describe('QueuesPage template save wiring', () => {
-  it('builds sequenceIds from the current entries and saves (via Rename)', async () => {
+  it('builds sequenceIds from the current entries and saves (via the name form)', async () => {
     saveTemplateMock.mockResolvedValue({} as any);
     await openEditAndSaveAs('Daily Farm');
 
@@ -92,12 +91,12 @@ describe('QueuesPage template save wiring', () => {
         overwrite: false,
       })
     );
-    // The confirmation appears at the template controls, not via the page-top status banner.
+    // The confirmation appears in the Template card, not via the page-top status banner.
     const controls = screen.getByRole('region', { name: 'Queue templates' });
     expect(await within(controls).findByText('Template "Daily Farm" saved successfully.')).toBeInTheDocument();
   });
 
-  it('saves under a brand-new name in one action via Rename (no overwrite prompt)', async () => {
+  it('saves under a brand-new name in one action (no overwrite prompt)', async () => {
     saveTemplateMock.mockResolvedValue({} as any);
     await openEditAndSaveAs('Fresh Name');
 
@@ -111,12 +110,11 @@ describe('QueuesPage template save wiring', () => {
         overwrite: false,
       })
     );
-    expect(screen.queryByRole('region', { name: 'Confirm overwrite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Overwrite template?' })).not.toBeInTheDocument();
   });
 
-  it('Save Template (bottom) re-saves the associated template in one click under the old name', async () => {
-    // The queue is already linked to "Daily Farm"; clicking Save Template (bottom) without opening
-    // the area overwrites the associated template directly.
+  it('Save to template re-saves the associated template in one step under the old name', async () => {
+    // The queue is already linked to "Daily Farm". The name form starts with that name, and Save overwrites it.
     getQueueMock.mockResolvedValue({
       ...detailWithEntries(),
       linkedTemplateId: 't1',
@@ -126,7 +124,9 @@ describe('QueuesPage template save wiring', () => {
     await openEditQueue();
     expect(screen.getByText('Daily Farm')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    const form = openSaveForm();
+    expect(within(form).getByLabelText('Template name')).toHaveValue('Daily Farm');
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>
       expect(saveTemplateMock).toHaveBeenCalledWith({
@@ -138,10 +138,10 @@ describe('QueuesPage template save wiring', () => {
         overwrite: true,
       })
     );
-    expect(screen.queryByRole('region', { name: 'Confirm overwrite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Overwrite template?' })).not.toBeInTheDocument();
   });
 
-  it('Save Template (bottom) saves under the OLD name even after the field was edited without Rename', async () => {
+  it('saves a typed new name as a new template (overwrite = false) for a queue that has a template', async () => {
     getQueueMock.mockResolvedValue({
       ...detailWithEntries(),
       linkedTemplateId: 't1',
@@ -150,37 +150,35 @@ describe('QueuesPage template save wiring', () => {
     saveTemplateMock.mockResolvedValue({} as any);
     await openEditQueue();
 
-    // Edit the name in the manage area but do NOT click Rename, then use the bottom Save Template.
-    const area = await openManageArea('Daily Farm');
-    fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: 'Renamed Farm' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    await saveTemplateAs('Renamed Farm');
 
     await waitFor(() =>
       expect(saveTemplateMock).toHaveBeenCalledWith({
-        name: 'Daily Farm',
+        name: 'Renamed Farm',
         entries: [
           { sequenceId: 'seq-a', scheduleType: 'OncePerRun' },
           { sequenceId: 'seq-b', scheduleType: 'OncePerRun' },
         ],
-        overwrite: true,
+        overwrite: false,
       })
     );
   });
 
-  it('disables Save Template (bottom) when the queue has no associated template', async () => {
+  it('starts the name form with an empty name when the queue has no associated template', async () => {
     await openEditQueue();
-    expect(screen.getByRole('button', { name: 'Save Template' })).toBeDisabled();
+    const form = openSaveForm();
+    expect(within(form).getByLabelText('Template name')).toHaveValue('');
   });
 
-  it('on a differing name that collides (409) prompts to overwrite (near Rename) and re-saves with overwrite=true', async () => {
+  it('on a differing name that collides (409) prompts to overwrite and re-saves with overwrite=true', async () => {
     saveTemplateMock
       .mockRejectedValueOnce(new ApiError(409, 'template_exists'))
       .mockResolvedValueOnce({} as any);
     // No linked template (associated name undefined): a typed name always takes the differing path.
     await openEditAndSaveAs('Daily Farm');
 
-    const confirm = await screen.findByRole('region', { name: 'Confirm overwrite' });
-    fireEvent.click(within(confirm).getByText('Overwrite'));
+    const confirm = await screen.findByRole('dialog', { name: 'Overwrite template?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Overwrite' }));
 
     await waitFor(() =>
       expect(saveTemplateMock).toHaveBeenLastCalledWith({
@@ -195,37 +193,37 @@ describe('QueuesPage template save wiring', () => {
   });
 });
 
-describe('QueuesPage save confirmations are co-located (US2)', () => {
-  const openEditForm = async () => {
+describe('QueuesPage save confirmations (US2, feature 210)', () => {
+  const openSettingsForm = async () => {
     render(<QueuesPage />);
-    await screen.findByText('Daily');
-    fireEvent.click(screen.getByText('Daily'));
-    await screen.findByText('Edit Queue');
-    return screen.getByRole('form', { name: 'Edit queue form' });
+    await openDetail();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'Settings · Daily', level: 2 });
   };
 
-  it('shows the queue-save success confirmation at the queue form, not the page-top banner', async () => {
+  it('shows the queue-save success message on the detail page after the save, once', async () => {
     updateQueueMock.mockResolvedValue({} as any);
-    const form = await openEditForm();
+    await openSettingsForm();
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Daily Renamed' } });
-    fireEvent.click(within(form).getByText('Save'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(updateQueueMock).toHaveBeenCalled());
-    expect(await within(form).findByText('Queue updated successfully.')).toBeInTheDocument();
-    // No duplicate page-top banner for this save.
-    expect(screen.getAllByText('Queue updated successfully.')).toHaveLength(1);
+    expect(await screen.findByText('Queue updated.')).toBeInTheDocument();
+    expect(screen.getAllByText('Queue updated.')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: /^Settings ·/ })).not.toBeInTheDocument();
   });
 
-  it('shows a queue-save error at the queue form when the save fails', async () => {
+  it('shows a queue-save error on the settings page when the save fails', async () => {
     updateQueueMock.mockRejectedValue(new Error('Update failed'));
-    const form = await openEditForm();
+    await openSettingsForm();
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Daily Renamed' } });
-    fireEvent.click(within(form).getByText('Save'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await within(form).findByText('Update failed')).toBeInTheDocument();
+    expect(await screen.findByText('Update failed')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Settings · Daily', level: 2 })).toBeInTheDocument();
   });
 
-  it('shows a template-save success confirmation at the template controls', async () => {
+  it('shows a template-save success confirmation in the Template card', async () => {
     saveTemplateMock.mockResolvedValue({} as any);
     await openEditAndSaveAs('Fresh One');
 
@@ -238,19 +236,17 @@ describe('QueuesPage save confirmations are co-located (US2)', () => {
 
 const openLoadSection = async () => {
   render(<QueuesPage />);
-  await screen.findByText('Daily');
-  fireEvent.click(screen.getByText('Daily'));
-  await screen.findByText('Edit Queue');
-  fireEvent.click(screen.getByText('(no template)'));
+  await openDetail();
+  fireEvent.click(screen.getByRole('button', { name: 'Load…' }));
   return screen.findByRole('region', { name: 'Load template' });
 };
 
 describe('QueuesPage template load wiring', () => {
   it('replaces entries after confirming the replacement for a non-empty queue', async () => {
     const picker = await openLoadSection();
-    fireEvent.click(within(picker).getByText('Load'));
+    fireEvent.click(await within(picker).findByRole('button', { name: 'Load' }));
 
-    const confirm = await screen.findByRole('region', { name: 'Replace queue entries' });
+    const confirm = await screen.findByRole('dialog', { name: 'Replace queue entries' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Replace' }));
 
     await waitFor(() => expect(replaceEntriesMock).toHaveBeenCalledWith('q1', ['seq-x']));
@@ -258,9 +254,9 @@ describe('QueuesPage template load wiring', () => {
 
   it('does not replace entries when the replacement is canceled', async () => {
     const picker = await openLoadSection();
-    fireEvent.click(within(picker).getByText('Load'));
+    fireEvent.click(await within(picker).findByRole('button', { name: 'Load' }));
 
-    const confirm = await screen.findByRole('region', { name: 'Replace queue entries' });
+    const confirm = await screen.findByRole('dialog', { name: 'Replace queue entries' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
 
     expect(replaceEntriesMock).not.toHaveBeenCalled();
@@ -269,47 +265,47 @@ describe('QueuesPage template load wiring', () => {
   it('pre-fills the editable name with the loaded template name', async () => {
     getQueueMock.mockResolvedValue({ ...queue({ entryCount: 0 }), entries: [] } as any);
     const picker = await openLoadSection();
-    fireEvent.click(within(picker).getByText('Load'));
+    fireEvent.click(await within(picker).findByRole('button', { name: 'Load' }));
     await waitFor(() => expect(replaceEntriesMock).toHaveBeenCalledWith('q1', ['seq-x']));
 
-    // The name button now shows the loaded template; reopening the area shows it pre-filled.
-    const area = await openManageArea('Daily Farm');
-    expect(within(area).getByLabelText('Template name')).toHaveValue('Daily Farm');
+    // The card shows the loaded template; the name form shows it pre-filled.
+    const controls = screen.getByRole('region', { name: 'Queue templates' });
+    await waitFor(() => expect(within(controls).getAllByText('Daily Farm').length).toBeGreaterThan(0));
+    const form = openSaveForm();
+    expect(within(form).getByLabelText('Template name')).toHaveValue('Daily Farm');
   });
 
-  it('shows the monitor and no template load control while the queue is running', async () => {
-    // Feature 173: a running queue opens the Edit page with the live monitor. The editor changes the template only,
+  it('shows the Now running card and no template load control while the queue is running', async () => {
+    // Feature 173: a running queue opens the detail page with the live monitor. The editor changes the template only,
     // so the template Load control is not reachable (a queue with no template shows read-only entries).
     getQueueMock.mockResolvedValue({ ...detailWithEntries(), status: 'Running' } as any);
     render(<QueuesPage />);
     await screen.findByText('Daily');
     fireEvent.click(screen.getByText('Daily'));
     await screen.findByTestId('queue-monitor');
-    expect(screen.getByText('Edit Queue')).toBeInTheDocument();
-    expect(screen.queryByText('(no template)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Edit Queue')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load…' })).not.toBeInTheDocument();
     expect(screen.getByText('Link a template to edit this queue while it runs.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reload Template' })).not.toBeInTheDocument();
   });
 
   it('loads the same template independently into two different queues (FR-016)', async () => {
     listQueuesMock.mockResolvedValue([queue({ id: 'q1', name: 'Daily' }), queue({ id: 'q2', name: 'Arena' })] as any);
-    getQueueMock.mockImplementation((id: string) => Promise.resolve({ ...queue({ id, entryCount: 0 }), entries: [] } as any));
+    getQueueMock.mockImplementation((id: string) => Promise.resolve({ ...queue({ id, name: id === 'q2' ? 'Arena' : 'Daily', entryCount: 0 }), entries: [] } as any));
 
     render(<QueuesPage />);
-    await screen.findByText('Daily');
-
-    fireEvent.click(screen.getByText('Daily'));
-    await screen.findByText('Edit Queue');
-    fireEvent.click(screen.getByText('(no template)'));
-    fireEvent.click(within(await screen.findByRole('region', { name: 'Load template' })).getByText('Load'));
+    await openDetail('Daily');
+    fireEvent.click(screen.getByRole('button', { name: 'Load…' }));
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Load template' })).getByRole('button', { name: 'Load' }));
     await waitFor(() => expect(replaceEntriesMock).toHaveBeenCalledWith('q1', ['seq-x']));
 
-    // The editor replaces the overview list; return to it before selecting the second queue.
-    fireEvent.click(screen.getByText('Cancel'));
+    // The detail page replaces the overview list; return to it before selecting the second queue.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(await screen.findByText('Arena'));
     await waitFor(() => expect(getQueueMock).toHaveBeenLastCalledWith('q2'));
-    fireEvent.click(screen.getByText('(no template)'));
-    fireEvent.click(within(await screen.findByRole('region', { name: 'Load template' })).getByText('Load'));
+    await screen.findByRole('heading', { name: 'Arena', level: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Load…' }));
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Load template' })).getByRole('button', { name: 'Load' }));
     await waitFor(() => expect(replaceEntriesMock).toHaveBeenCalledWith('q2', ['seq-x']));
   });
 });
@@ -327,13 +323,12 @@ describe('QueuesPage AtQueueStart round-trip (feature 060, T013)', () => {
     } as any);
 
     render(<QueuesPage />);
-    await screen.findByText('Daily');
-    fireEvent.click(screen.getByText('Daily'));
-    await screen.findByText('Edit Queue');
+    await openDetail();
 
-    // Mark the first entry as "At Queue Start" via the schedule dropdown. It is in the Entry settings panel (feature 185).
-    fireEvent.click(screen.getByLabelText('Entry settings for A'));
+    // Mark the first entry as "At Queue Start" via the schedule dropdown of the side panel, and apply it.
+    openEntryPanel('A');
     fireEvent.change(screen.getByLabelText('Schedule type for A'), { target: { value: 'AtQueueStart' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     // Save the template and confirm the schedule type is carried on the wire (SC-004).
     await saveTemplateAs('At Start Farm');
@@ -349,8 +344,10 @@ describe('QueuesPage AtQueueStart round-trip (feature 060, T013)', () => {
       })
     );
 
-    // The dropdown still reflects the selected at-queue-start type for the first entry.
-    expect((screen.getByLabelText('Schedule type for A') as HTMLSelectElement).value).toBe('AtQueueStart');
+    // The row still shows the at-queue-start type for the first entry, in its group.
+    const start = screen.getByRole('region', { name: 'Start of execution' });
+    expect(within(start).getByText('A')).toBeInTheDocument();
+    expect(within(start).getByTestId('schedule-summary')).toHaveTextContent('At queue start');
   });
 });
 
@@ -368,9 +365,7 @@ describe('QueuesPage scheduling areas round-trip (feature 061)', () => {
 
   const openEditor = async () => {
     render(<QueuesPage />);
-    await screen.findByText('Daily');
-    fireEvent.click(screen.getByText('Daily'));
-    await screen.findByText('Edit Queue');
+    await openDetail();
   };
 
   it('I1: reassigning a card then saving persists the destination type in canonical order', async () => {
@@ -378,13 +373,15 @@ describe('QueuesPage scheduling areas round-trip (feature 061)', () => {
     saveTemplateMock.mockResolvedValue({ id: 't1' } as any);
     await openEditor();
 
-    // Move A to "After every step" via the non-drag schedule selector (in the Entry settings panel).
-    fireEvent.click(screen.getByLabelText('Entry settings for A'));
+    // Move A to "After every step" with the schedule selector of the side panel (non-drag path).
+    openEntryPanel('A');
     fireEvent.change(screen.getByLabelText('Schedule type for A'), { target: { value: 'EveryStep' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     // Canonical order now puts OncePerRun (B) before EveryStep (A).
-    expect(within(screen.getByRole('region', { name: 'After every step' })).getByText('A')).toBeInTheDocument();
-    expect(screen.getByLabelText('After Every Step')).toBeInTheDocument();
+    const after = screen.getByRole('region', { name: 'After every step' });
+    expect(within(after).getByText('A')).toBeInTheDocument();
+    expect(within(after).getByTestId('schedule-summary')).toHaveTextContent('Every step');
 
     await saveTemplateAs('Farm');
 
@@ -444,7 +441,7 @@ describe('QueuesPage scheduling areas round-trip (feature 061)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     const oncePerRun = await screen.findByRole('region', { name: 'Once per run' });
-    await waitFor(() => expect(within(oncePerRun).getByText('Charlie')).toBeInTheDocument());
+    await waitFor(() => expect(within(oncePerRun).getByTitle('Charlie')).toBeInTheDocument());
 
     await saveTemplateAs('Added');
 
@@ -500,9 +497,9 @@ describe('QueuesPage scheduling areas round-trip (feature 061)', () => {
     } as any);
     await openEditor();
 
-    // A loads disabled: its switch offers "Enable A" (unchecked); B offers "Disable B" (checked).
-    expect((await screen.findByRole('switch', { name: 'Enable A' })) as HTMLInputElement).not.toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Disable B' })).toBeChecked();
+    // A loads disabled: its switch offers "Enable A" (off); B offers "Disable B" (on).
+    expect(await screen.findByRole('switch', { name: 'Enable A' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: 'Disable B' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('I4: a card moved out of "Scheduled" before save is emitted with the destination type and no timer fields', async () => {
@@ -527,14 +524,16 @@ describe('QueuesPage scheduling areas round-trip (feature 061)', () => {
     saveTemplateMock.mockResolvedValue({ id: 't1' } as any);
     await openEditor();
 
-    // The Timer card renders in "Scheduled" with its time-of-day restored. The summary shows it on the closed row.
-    fireEvent.click(await screen.findByLabelText('Entry settings for A'));
+    // The Timer card renders in "Scheduled" with its time-of-day restored. The detail line shows it on the row.
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Scheduled' })).getByTestId('schedule-summary')).toHaveTextContent('Daily at 15:30'));
+    openEntryPanel('A');
     expect(await screen.findByLabelText('Timer time for A')).toHaveValue('15:30');
 
     // Move it out to "Once per run"; its timer detail is retained in state but must not be emitted.
     fireEvent.change(screen.getByLabelText('Schedule type for A'), { target: { value: 'OncePerRun' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
-    await saveTemplateAs('Moved', 'Timed');
+    await saveTemplateAs('Moved');
 
     await waitFor(() =>
       expect(saveTemplateMock).toHaveBeenCalledWith({
@@ -555,7 +554,7 @@ describe('QueuesPage template delete wiring', () => {
     const picker = await openLoadSection();
     expect(screen.getAllByTestId('queue-entry')).toHaveLength(2);
 
-    fireEvent.click(within(picker).getByText('Delete'));
+    fireEvent.click(await within(picker).findByRole('button', { name: 'Delete' }));
     const confirm = await screen.findByRole('dialog', { name: 'Confirm Delete' });
     listTemplatesMock.mockResolvedValue([] as any);
     fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));

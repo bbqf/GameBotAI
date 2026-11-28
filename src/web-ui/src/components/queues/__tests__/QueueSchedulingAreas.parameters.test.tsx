@@ -54,23 +54,23 @@ const renderAreas = (over: Record<string, unknown> = {}) =>
   );
 
 describe('QueueSchedulingAreas per-entry parameters', () => {
-  it('offers an Entry settings panel on each entry, with the Parameters part, once a change handler is supplied', () => {
+  it('offers the side panel on each entry, with the Parameters part, once a change handler is supplied', () => {
     renderAreas();
-    fireEvent.click(screen.getByLabelText('Entry settings for PNS Pit Ensure Mining'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit PNS Pit Ensure Mining' }));
     expect(screen.getByLabelText('Parameter values')).toBeInTheDocument();
   });
 
   it('omits the Parameters part entirely when no handler is supplied', () => {
     // Guards the opposite direction: a caller that does not persist values must not offer the UI.
     renderAreas({ onParameterValuesChange: undefined });
-    fireEvent.click(screen.getByLabelText('Entry settings for PNS Pit Ensure Mining'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit PNS Pit Ensure Mining' }));
     expect(screen.queryByLabelText('Parameter values')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add a value' })).not.toBeInTheDocument();
   });
 
   it("shows the referenced sequence's declarations, which is what used to never arrive", () => {
     renderAreas();
-    fireEvent.click(screen.getByLabelText('Entry settings for PNS Pit Ensure Mining'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit PNS Pit Ensure Mining' }));
     expect(screen.getByText('sectionRowY')).toBeInTheDocument();
   });
 
@@ -78,15 +78,18 @@ describe('QueueSchedulingAreas per-entry parameters', () => {
     const onParameterValuesChange = jest.fn();
     renderAreas({ onParameterValuesChange });
 
-    fireEvent.click(screen.getByLabelText('Entry settings for PNS Pit Ensure Mining'));
-    const panel = screen.getByLabelText('Entry settings for PNS Pit Ensure Mining').closest('.scheduling-card');
-    const scope = within(panel as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit PNS Pit Ensure Mining' }));
+    const scope = within(screen.getByRole('dialog', { name: 'Edit PNS Pit Ensure Mining' }));
 
     // Every row starts on "inherit" with its value disabled, so the common case is zero clicks;
     // supplying a value means opting out of inheritance first.
     expect(scope.getByLabelText('Value for sectionRowY')).toBeDisabled();
     fireEvent.click(scope.getByLabelText('Use default sectionRowY'));
     fireEvent.change(scope.getByLabelText('Value for sectionRowY'), { target: { value: '631' } });
+
+    // The side panel writes a draft. Apply sends the values to the owner (feature 210).
+    expect(onParameterValuesChange).not.toHaveBeenCalled();
+    fireEvent.click(scope.getByRole('button', { name: 'Apply' }));
 
     expect(onParameterValuesChange).toHaveBeenCalledWith(
       'e1',
@@ -98,7 +101,7 @@ describe('QueueSchedulingAreas per-entry parameters', () => {
     // FR-012a: an ad-hoc name on an entry reaches a command at any depth, so an undeclared
     // sequence must not lose this function (feature 185, rule D-05).
     renderAreas();
-    fireEvent.click(screen.getByLabelText('Entry settings for Plain'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Plain' }));
     expect(screen.queryByLabelText('Parameter values')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add a value' }));
     expect(screen.getByLabelText('New parameter value name')).toBeInTheDocument();

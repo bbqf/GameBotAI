@@ -217,7 +217,7 @@ describe('Phone entry page navigation (feature 185, rules P-01, E-11, M-01, M-02
       await goBackBlocked();
 
       expect(screen.getByTestId('phone-entry-page')).toBeInTheDocument();
-      expect(await screen.findByRole('alertdialog', { name: 'Unsaved changes' })).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: 'Drop your changes?' })).toBeInTheDocument();
       expect(window.location.search).toContain('entry=e1');
       expect(window.history.length).toBe(length);
       expect(screen.getByLabelText('Value for count')).toHaveValue('8');
@@ -229,14 +229,14 @@ describe('Phone entry page navigation (feature 185, rules P-01, E-11, M-01, M-02
       await goBackBlocked();
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
 
-      expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
       expect(screen.getByTestId('phone-entry-page')).toBeInTheDocument();
     });
 
     it('leaves to the queue detail after Discard changes', async () => {
       await openAndType();
       await goBackBlocked();
-      fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Drop changes' }));
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
 
       expect(await screen.findByTestId('phone-queue-detail')).toBeInTheDocument();
@@ -249,7 +249,7 @@ describe('Phone entry page navigation (feature 185, rules P-01, E-11, M-01, M-02
 
       fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
 
-      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
       expect(screen.getByLabelText('Value for count')).toHaveValue('8');
     });
 
@@ -258,7 +258,7 @@ describe('Phone entry page navigation (feature 185, rules P-01, E-11, M-01, M-02
 
       fireEvent.click(screen.getByRole('button', { name: 'Monitor' }));
 
-      expect(await screen.findByRole('alertdialog', { name: 'Unsaved changes' })).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: 'Drop your changes?' })).toBeInTheDocument();
       expect(screen.queryByTestId('monitoring-page')).toBeNull();
     });
   });

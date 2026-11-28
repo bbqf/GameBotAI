@@ -20,7 +20,7 @@ import {
 import { EntrySchedule } from './QueueEntryList';
 import { QueueSchedulingAreas } from './QueueSchedulingAreas';
 import { QueueTemplateControls } from './QueueTemplateControls';
-import { IconButton } from './IconButton';
+import { Button } from '../ui';
 import { SchedulingAreasState } from './schedulingAreas';
 import type { ParameterBinding } from '../parameters/types';
 import { buildTemplateSaveEntries, defaultEntrySchedule, scheduleFromTemplateEntry } from './templateEntryEditing';
@@ -41,7 +41,15 @@ export type RunningQueueEditorProps = {
   onLinked?: () => void;
   /** The connection state. When it is 'lost', the editor reads no state and sends no Run next call (feature 184). */
   connectionState?: ConnectionState;
+  /**
+   * Places the two cards (feature 210). The detail page puts the Sequences card in the main column and the Template card
+   * in the side column. Left out, the cards stack: Sequences first.
+   */
+  layout?: (parts: { sequences: React.ReactNode; template: React.ReactNode }) => React.ReactNode;
 };
+
+/** The hint under the Template card of a running queue (feature 210). */
+export const RUNNING_EDIT_HINT = 'Changes to the sequences apply to the next run.';
 
 /** How often the editor reads the entry states from the monitor (feature 184). */
 export const ENTRY_STATE_POLL_MS = 5000;
@@ -62,6 +70,7 @@ export const RunningQueueEditor: React.FC<RunningQueueEditorProps> = ({
   onTemplateSaved,
   onLinked,
   connectionState = 'online',
+  layout,
 }) => {
   const templateId = queue.linkedTemplateId;
   const lost = connectionState === 'lost';
@@ -164,20 +173,25 @@ export const RunningQueueEditor: React.FC<RunningQueueEditorProps> = ({
   };
 
   if (!templateId) {
-    return <NoTemplateView queue={queue} onLinked={onLinked} />;
+    return <NoTemplateView queue={queue} onLinked={onLinked} layout={layout} />;
   }
 
-  return (
-    <QueueTemplateControls
-      templateOnly
-      associatedTemplateName={templateName}
-      associatedTemplateId={templateId}
-      status="Running"
-      onSaveTemplate={handleSaveTemplate}
-      onLoadTemplate={() => undefined}
-      onReload={() => undefined}
-      saveResult={saveResult}
-    >
+  const templateCard = (
+    <>
+      <QueueTemplateControls
+        templateOnly
+        associatedTemplateName={templateName}
+        associatedTemplateId={templateId}
+        status="Running"
+        onSaveTemplate={handleSaveTemplate}
+        onLoadTemplate={() => undefined}
+        saveResult={saveResult}
+      />
+      <p className="form-hint queue-template-card__hint">{RUNNING_EDIT_HINT}</p>
+    </>
+  );
+  const sequencesCard = (
+    <>
       {loadError && <div className="form-error" role="alert">{loadError}</div>}
       {runNextError && <div className="form-error" role="alert">{runNextError}</div>}
       <QueueSchedulingAreas
@@ -194,14 +208,15 @@ export const RunningQueueEditor: React.FC<RunningQueueEditorProps> = ({
         onToggleEnabled={(id, enabled) => patchSchedule(id, { enabled })}
         onParameterValuesChange={(id: string, values: ParameterBinding[]) => patchSchedule(id, { parameterValues: values })}
       />
-    </QueueTemplateControls>
+    </>
   );
+  return layout ? <>{layout({ sequences: sequencesCard, template: templateCard })}</> : <>{sequencesCard}{templateCard}</>;
 };
 
-type NoTemplateViewProps = Pick<RunningQueueEditorProps, 'queue' | 'onLinked'>;
+type NoTemplateViewProps = Pick<RunningQueueEditorProps, 'queue' | 'onLinked' | 'layout'>;
 
 /** A running queue with no linked template: the entries are read-only, and the operator can link a template. */
-const NoTemplateView: React.FC<NoTemplateViewProps> = ({ queue, onLinked }) => {
+const NoTemplateView: React.FC<NoTemplateViewProps> = ({ queue, onLinked, layout }) => {
   const [templates, setTemplates] = useState<QueueTemplateSummary[]>([]);
   const [chosen, setChosen] = useState('');
   const [linking, setLinking] = useState(false);
@@ -229,23 +244,30 @@ const NoTemplateView: React.FC<NoTemplateViewProps> = ({ queue, onLinked }) => {
     }
   };
 
-  return (
-    <section className="queue-template-controls" aria-label="Queue templates">
+  const templateCard = (
+    <section className="ui-card-block queue-template-controls" aria-label="Queue templates">
+      <h3>Template</h3>
       <p className="form-hint" role="status">{NO_TEMPLATE_MESSAGE}</p>
-      <ul className="queue-entries-readonly" aria-label="Queue sequences (read only)">
-        {queue.entries.map((entry) => (
-          <li key={entry.entryId}>{entry.sequenceName ?? entry.sequenceId}</li>
-        ))}
-      </ul>
-      <div className="queue-template-row">
+      <div className="queue-template-card__link">
         <label htmlFor="running-link-template">Template to link</label>
         <select id="running-link-template" value={chosen} onChange={(e) => setChosen(e.target.value)} disabled={linking}>
           <option value="">Select a template…</option>
           {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
-        <IconButton icon="link" label="Link template" onClick={() => void link()} disabled={!chosen || linking} />
+        <Button icon="link" onClick={() => void link()} disabled={!chosen || linking}>Link template</Button>
       </div>
       {error && <div className="form-error" role="alert">{error}</div>}
     </section>
   );
+  const sequencesCard = (
+    <section className="ui-card-block queue-sequences" aria-label="Sequences">
+      <h3>Sequences</h3>
+      <ul className="queue-entries-readonly" aria-label="Queue sequences (read only)">
+        {queue.entries.map((entry) => (
+          <li key={entry.entryId}>{entry.sequenceName ?? entry.sequenceId}</li>
+        ))}
+      </ul>
+    </section>
+  );
+  return layout ? <>{layout({ sequences: sequencesCard, template: templateCard })}</> : <>{sequencesCard}{templateCard}</>;
 };

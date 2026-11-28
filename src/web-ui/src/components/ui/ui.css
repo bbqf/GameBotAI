@@ -638,6 +638,15 @@ tr.ui-list__row.ui-list__row--selected {
   cursor: pointer;
 }
 
+.ui-toggle__label--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
 .ui-toggle--disabled {
   opacity: 0.5;
 }

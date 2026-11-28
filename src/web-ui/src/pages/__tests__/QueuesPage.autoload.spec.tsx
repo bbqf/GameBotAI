@@ -42,14 +42,14 @@ describe('QueuesPage auto-load on open (US1)', () => {
 
     render(<QueuesPage />);
     fireEvent.click(await screen.findByText('Daily'));
-    await screen.findByText('Edit Queue');
+    await screen.findByRole('heading', { name: 'Daily', level: 2 });
 
     const controls = screen.getByRole('region', { name: 'Queue templates' });
     expect(within(controls).getByText('Daily Farm')).toBeInTheDocument();
     expect(screen.getAllByTestId('queue-entry')).toHaveLength(2);
   });
 
-  it('shows "(no template)" when opening an unlinked queue', async () => {
+  it('shows a dash for "Linked to" when opening an unlinked queue', async () => {
     getQueueMock.mockResolvedValue({
       ...queue({ linkedTemplateId: null }),
       linkedTemplateName: null,
@@ -58,9 +58,9 @@ describe('QueuesPage auto-load on open (US1)', () => {
 
     render(<QueuesPage />);
     fireEvent.click(await screen.findByText('Daily'));
-    await screen.findByText('Edit Queue');
+    await screen.findByRole('heading', { name: 'Daily', level: 2 });
 
     const controls = screen.getByRole('region', { name: 'Queue templates' });
-    expect(within(controls).getByText('(no template)')).toBeInTheDocument();
+    expect(within(controls).getByText('—')).toBeInTheDocument();
   });
 });

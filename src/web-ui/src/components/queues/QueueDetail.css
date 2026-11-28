@@ -1,0 +1,82 @@
+/* The queue detail page (feature 210). Tokens only. */
+.queue-detail__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-4);
+  min-width: 0;
+}
+
+/* The header title of a long queue name has one line with an ellipsis. */
+.queue-detail-page .ui-page-header__title,
+.queue-settings-page .ui-page-header__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-detail-page .ui-page-header,
+.queue-settings-page .ui-page-header {
+  min-width: 0;
+}
+
+.queue-template-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gb-space-2);
+  margin-top: var(--gb-space-3);
+}
+
+.queue-template-card__name-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-1);
+  margin-top: var(--gb-space-3);
+}
+
+.queue-template-card__name-form label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.queue-template-card__list {
+  margin-top: var(--gb-space-3);
+}
+
+.queue-template-card__list .template-list {
+  margin: 0 0 var(--gb-space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.queue-template-card__list .template-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gb-space-2);
+  padding: var(--gb-space-1) 0;
+}
+
+.queue-template-card__list .template-actions {
+  display: flex;
+  gap: var(--gb-space-2);
+}
+
+.queue-template-card__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-2);
+}
+
+.queue-template-card__hint {
+  margin: var(--gb-space-2) 0 0;
+}
+
+.queue-entries-readonly {
+  margin: 0;
+  padding-left: var(--gb-space-4);
+}
+
+.queue-template-name {
+  font-weight: 600;
+}

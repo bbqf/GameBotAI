@@ -7,6 +7,7 @@ import { getSequence } from '../../services/sequences';
 import type { QueueDetailDto } from '../../services/queues';
 import type { ConnectionState } from '../../hooks/useConnectionState';
 import { ParameterBindingForm } from '../parameters/ParameterBindingForm';
+import { Button, ConfirmDialog, FooterBar } from '../ui';
 import type { ParameterBinding, ParameterDeclaration } from '../parameters/types';
 import { scheduleSummary } from './scheduleSummary';
 import './PhoneEntryPage.css';
@@ -40,11 +41,11 @@ const normalize = (bindings: ParameterBinding[]): string =>
 const sameBindings = (a: ParameterBinding[], b: ParameterBinding[]): boolean => normalize(a) === normalize(b);
 
 /**
- * The entry page of the phone (feature 185). It shows the schedule of one template entry as text and the shared form
- * for the parameter values of the entry. One Save button writes the values to the linked template.
+ * The entry page of the phone (feature 185). The app bar shows the entry name. The page shows the schedule of one template
+ * entry as text in a card and the shared form for the parameter values of the entry in a second card. The footer has
+ * Cancel and Save. Save writes the values to the linked template.
  */
 export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
-  detail,
   template,
   entryId,
   connectionState = 'online',
@@ -106,7 +107,6 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
     return (
       <section className="phone-entry-page" data-testid="phone-entry-page">
         <p role="alert">Entry not found</p>
-        <button type="button" className="phone-entry-page__back" onClick={onBack}>← Back</button>
       </section>
     );
   }
@@ -115,7 +115,6 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
   const values = draft ?? saved;
   const dirty = draft !== null && !sameBindings(draft, saved);
   const lost = connectionState === 'lost';
-  const name = entry.sequenceName ?? entry.sequenceId;
   const showForm = declarations.length > 0 || values.length > 0 || adHocShown;
   const canSave = dirty && !saving && !lost && declarationsState === 'loaded';
 
@@ -161,71 +160,81 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
 
   return (
     <section className="phone-entry-page" data-testid="phone-entry-page">
-      <button type="button" className="phone-entry-page__back" onClick={requestBack}>← Back</button>
-      {leavePrompt && (
-        // The dialog is near the top, so that it is in view even when the form is long.
-        <div className="phone-entry-page__dialog" role="alertdialog" aria-label="Unsaved changes">
-          <p>You have changes that are not saved.</p>
-          <button type="button" onClick={() => setLeavePrompt(false)}>Keep editing</button>
-          <button type="button" onClick={discard}>Discard changes</button>
-        </div>
-      )}
-      <h2 className="phone-entry-page__name">{name}</h2>
-      <p className="phone-entry-page__queue">{detail.name}</p>
+      <ConfirmDialog
+        open={leavePrompt}
+        title="Drop your changes?"
+        message="Your changes to this entry are not saved."
+        cancelText="Keep editing"
+        confirmText="Drop changes"
+        danger
+        onCancel={() => setLeavePrompt(false)}
+        onConfirm={discard}
+      />
 
-      <div className="phone-entry-page__schedule" aria-label="Schedule">
-        <span className="phone-entry-page__label">Schedule: </span>
-        <span data-testid="entry-schedule">{scheduleSummary(entry)}</span>
-        {entry.enabled === false && <span className="phone-entry-page__off"> (off)</span>}
-      </div>
-      <p className="form-hint">Use a larger screen to edit schedules.</p>
+      <section className="ui-card-block" aria-label="Schedule">
+        <h3>Schedule</h3>
+        <dl className="ui-kv">
+          <div className="ui-kv__row">
+            <dt className="ui-kv__label">Schedule</dt>
+            <dd className="ui-kv__value" data-testid="entry-schedule">{scheduleSummary(entry)}</dd>
+          </div>
+          <div className="ui-kv__row">
+            <dt className="ui-kv__label">State</dt>
+            <dd className="ui-kv__value">{entry.enabled === false ? 'Off' : 'On'}</dd>
+          </div>
+        </dl>
+        <p className="form-hint">Use a larger screen to edit schedules.</p>
+      </section>
 
-      {declarationsState === 'loading' && <p role="status">Loading…</p>}
+      <section className="ui-card-block phone-entry-page__values" aria-label="Values of the entry">
+        <h3>Parameter values</h3>
+        {declarationsState === 'loading' && <p role="status">Loading…</p>}
 
-      {declarationsState === 'failed' && (
-        <div className="phone-entry-page__failed">
-          <p role="alert">The parameters did not load.</p>
-          {saved.length > 0 && (
-            <ul className="phone-entry-page__stored" aria-label="Stored values">
-              {saved.map((b) => (
-                <li key={b.name}>{b.name}: {b.value ?? 'default'}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+        {declarationsState === 'failed' && (
+          <div className="phone-entry-page__failed">
+            <p role="alert">The parameters did not load.</p>
+            {saved.length > 0 && (
+              <ul className="phone-entry-page__stored" aria-label="Stored values">
+                {saved.map((b) => (
+                  <li key={b.name}>{b.name}: {b.value ?? 'default'}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
-      {declarationsState === 'loaded' && (
-        <>
-          {showForm ? (
-            <ParameterBindingForm
-              declarations={declarations}
-              bindings={values}
-              effective={entry.effectiveParameters ?? undefined}
-              allowAdHoc
-              disabled={saving}
-              onChange={change}
-            />
-          ) : (
-            <div className="phone-entry-page__empty">
-              <p>This sequence has no parameters.</p>
-              <button type="button" onClick={() => setAdHocShown(true)}>Add a value</button>
-            </div>
-          )}
-        </>
-      )}
+        {declarationsState === 'loaded' && (
+          <>
+            {showForm ? (
+              <ParameterBindingForm
+                declarations={declarations}
+                bindings={values}
+                effective={entry.effectiveParameters ?? undefined}
+                allowAdHoc
+                disabled={saving}
+                onChange={change}
+              />
+            ) : (
+              <div className="phone-entry-page__empty">
+                <p>This sequence has no parameters.</p>
+                <Button icon="add" onClick={() => setAdHocShown(true)}>Add a value</Button>
+              </div>
+            )}
+          </>
+        )}
 
-      {savedNote && <p role="status" className="phone-entry-page__saved">Saved.</p>}
-      {saveError && <p role="alert" className="phone-entry-page__error">{saveError}</p>}
+        {savedNote && <p role="status" className="phone-entry-page__saved">Saved.</p>}
+        {saveError && <p role="alert" className="phone-entry-page__error">{saveError}</p>}
+      </section>
 
-      <button
-        type="button"
-        className="phone-entry-page__save"
-        disabled={!canSave}
-        onClick={() => void save()}
-      >
-        Save
-      </button>
+      <FooterBar
+        right={(
+          <>
+            <Button variant="secondary" onClick={requestBack}>Cancel</Button>
+            <Button variant="primary" disabled={!canSave} onClick={() => void save()}>Save</Button>
+          </>
+        )}
+      />
     </section>
   );
 };

@@ -6,10 +6,16 @@ export type ToggleProps = {
   label: string;
   id?: string;
   disabled?: boolean;
+  /** Hides the visible text. The text stays as the accessible name (a switch in a row). */
+  hideLabel?: boolean;
+  /** Marks the switch as invalid (aria-invalid). */
+  invalid?: boolean;
+  /** The id of an element that explains the switch (aria-describedby). */
+  describedBy?: string;
 };
 
 /** An on/off switch with a text label. A click on the switch or on the label changes the value. */
-export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, label, id, disabled }) => {
+export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, label, id, disabled, hideLabel, invalid, describedBy }) => {
   const generated = useId();
   const switchId = id ?? generated;
   const labelId = `${switchId}-label`;
@@ -25,6 +31,8 @@ export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, label, id, di
         className={`ui-toggle__switch${checked ? ' ui-toggle__switch--on' : ''}`}
         aria-checked={checked}
         aria-labelledby={labelId}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={describedBy}
         disabled={disabled}
         onClick={change}
       >
@@ -32,7 +40,7 @@ export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, label, id, di
       </button>
       {/* The keyboard path is the switch button, so the label needs no key handler. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-      <span id={labelId} className="ui-toggle__label" onClick={change}>{label}</span>
+      <span id={labelId} className={`ui-toggle__label${hideLabel ? ' ui-toggle__label--hidden' : ''}`} onClick={change}>{label}</span>
     </span>
   );
 };

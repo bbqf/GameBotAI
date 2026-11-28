@@ -182,7 +182,10 @@ describe('App phone history', () => {
     mock = mockViewport(360, 640);
     render(<App />);
     expect(await screen.findByTestId('phone-queue-detail')).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Daily' })).toBeInTheDocument();
+    // The app bar shows the queue name (one title) and the back arrow (feature 210).
+    expect(await screen.findByRole('heading', { name: 'Daily', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(screen.queryByText(/← Back/)).not.toBeInTheDocument();
   });
 
   it.each([

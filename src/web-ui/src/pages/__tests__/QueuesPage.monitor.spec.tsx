@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 describe('QueuesPage monitor-vs-editor routing', () => {
-  it('renders the monitor with the running editor when the opened queue is Running', async () => {
+  it('renders the Now running card above the Sequences card when the opened queue is Running', async () => {
     listQueuesMock.mockResolvedValue([row({ status: 'Running' })] as any);
     getQueueMock.mockResolvedValue(detail({ status: 'Running' }) as any);
 
@@ -47,12 +47,17 @@ describe('QueuesPage monitor-vs-editor routing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Daily' }));
 
-    await screen.findByTestId('queue-monitor-stub');
-    expect(screen.getByRole('form', { name: 'Edit queue form' })).toBeInTheDocument();
-    expect(screen.getByText('Settings apply at the next start. Smart scheduling applies to the next booking. Device recovery applies within 1 minute.')).toBeInTheDocument();
+    const monitor = await screen.findByTestId('queue-monitor-stub');
+    // The Now running card is above the Sequences card, and the header has the running actions (feature 210).
+    expect(screen.getByRole('status', { name: 'Status: Running' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Edit queue form' })).not.toBeInTheDocument();
+    const sequences = await screen.findByRole('region', { name: 'Sequences' });
+    expect(Boolean(monitor.compareDocumentPosition(sequences) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
 
-  it('renders the editor when the opened queue is Stopped', async () => {
+  it('renders the stopped detail page when the opened queue is Stopped', async () => {
     listQueuesMock.mockResolvedValue([row({ status: 'Stopped' })] as any);
     getQueueMock.mockResolvedValue(detail({ status: 'Stopped' }) as any);
 
@@ -61,11 +66,12 @@ describe('QueuesPage monitor-vs-editor routing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Daily' }));
 
-    await screen.findByText('Edit Queue');
+    expect(await screen.findByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Status: Stopped' })).toBeInTheDocument();
     expect(screen.queryByTestId('queue-monitor-stub')).not.toBeInTheDocument();
   });
 
-  it('returns to the editor when the run ends (running → stopped transition)', async () => {
+  it('returns to the stopped detail page when the run ends (running → stopped transition)', async () => {
     listQueuesMock.mockResolvedValue([row({ status: 'Running' })] as any);
     getQueueMock
       .mockResolvedValueOnce(detail({ status: 'Running' }) as any)
@@ -79,7 +85,7 @@ describe('QueuesPage monitor-vs-editor routing', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to editor' }));
 
-    await screen.findByText('Edit Queue');
+    expect(await screen.findByRole('button', { name: 'Start' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('queue-monitor-stub')).not.toBeInTheDocument());
   });
 });

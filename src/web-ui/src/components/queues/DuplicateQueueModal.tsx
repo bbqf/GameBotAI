@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SearchableDropdown, SearchableOption } from '../SearchableDropdown';
 import { useAdbDevices } from '../../services/useAdbDevices';
+import { Button } from '../ui';
 
 export type DuplicateQueueEmulator = {
   emulatorSerial: string;
@@ -119,11 +120,9 @@ export const DuplicateQueueModal: React.FC<DuplicateQueueModalProps> = ({
 
         {error && <div className="form-error" role="alert">{error}</div>}
         <div className="modal-actions">
-          <button type="button" className="btn btn-secondary" onClick={onCancel}>
-            Cancel
-          </button>
-          <button
-            type="button"
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button
+            variant="primary"
             disabled={nameInvalid || emulatorInvalid}
             onClick={() =>
               onConfirm(trimmed, {
@@ -134,7 +133,7 @@ export const DuplicateQueueModal: React.FC<DuplicateQueueModalProps> = ({
             }
           >
             Duplicate
-          </button>
+          </Button>
         </div>
       </div>
     </div>

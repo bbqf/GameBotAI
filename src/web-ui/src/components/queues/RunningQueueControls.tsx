@@ -2,29 +2,13 @@ import React, { useCallback, useState } from 'react';
 import { usePolling } from '../../hooks/usePolling';
 import { getQueueHealth, QueueHealthDto } from '../../services/queues';
 import { QueueDeviceState } from './QueueDeviceState';
-import { QueuePauseControls } from './QueuePauseControls';
 import { TemplateChangesNotice } from './TemplateChangesNotice';
 
-/** How often the pause state is read while the Edit page of a running queue is open. */
+/** How often the pause state is read while the detail page of a running queue is open. */
 const HEALTH_POLL_INTERVAL_MS = 2500;
 
-export type RunningQueueControlsProps = {
-  queueId: string;
-  /** False when the queue has no linked template. The notice then shows nothing. */
-  hasTemplate: boolean;
-  /** Change this value to read the waiting changes again, for example after a template save. */
-  refreshKey?: number;
-  /** True when the queue has device recovery with the action reboot-instance (feature 199). */
-  recoveryOn?: boolean;
-  /** Called after a pause, a resume, or an apply. */
-  onChanged?: () => void;
-};
-
-/**
- * The pause controls and the notice of waiting template changes, for the Edit page of a running queue (feature 173).
- * The component reads the pause state once and gives it to both parts, so the review knows when the queue is paused.
- */
-export const RunningQueueControls: React.FC<RunningQueueControlsProps> = ({ queueId, hasTemplate, refreshKey, recoveryOn = false, onChanged }) => {
+/** Reads the health block of a running queue about every 2.5 s (feature 171). A failed read keeps the last value. */
+export const useQueueHealth = (queueId: string, enabled = true) => {
   const [health, setHealth] = useState<QueueHealthDto | null>(null);
 
   const read = useCallback(() => {
@@ -36,24 +20,37 @@ export const RunningQueueControls: React.FC<RunningQueueControlsProps> = ({ queu
       });
   }, [queueId]);
 
-  usePolling(read, { intervalMs: HEALTH_POLL_INTERVAL_MS, enabled: true });
-
-  const changed = () => {
-    read();
-    onChanged?.();
-  };
-
-  return (
-    <div className="running-queue-controls">
-      <QueueDeviceState liveness={health?.deviceLiveness} recoveryOn={recoveryOn} />
-      <QueuePauseControls queueId={queueId} health={health} onChanged={changed} />
-      <TemplateChangesNotice
-        queueId={queueId}
-        hasTemplate={hasTemplate}
-        paused={health?.operatorPause === 'paused'}
-        refreshKey={refreshKey}
-        onChanged={changed}
-      />
-    </div>
-  );
+  usePolling(read, { intervalMs: HEALTH_POLL_INTERVAL_MS, enabled });
+  return { health, read };
 };
+
+export type RunningQueueControlsProps = {
+  queueId: string;
+  /** The health block that the page reads with `useQueueHealth`. */
+  health: QueueHealthDto | null;
+  /** False when the queue has no linked template. The notice then shows nothing. */
+  hasTemplate: boolean;
+  /** Change this value to read the waiting changes again, for example after a template save. */
+  refreshKey?: number;
+  /** True when the queue has device recovery with the action reboot-instance (feature 199). */
+  recoveryOn?: boolean;
+  /** Called after changes are applied. */
+  onChanged?: () => void;
+};
+
+/**
+ * The device state and the notice of waiting template changes, for the detail page of a running queue (feature 173).
+ * The pause button sits in the page header (feature 210), and it uses the same health block.
+ */
+export const RunningQueueControls: React.FC<RunningQueueControlsProps> = ({ queueId, health, hasTemplate, refreshKey, recoveryOn = false, onChanged }) => (
+  <div className="running-queue-controls">
+    <QueueDeviceState liveness={health?.deviceLiveness} recoveryOn={recoveryOn} />
+    <TemplateChangesNotice
+      queueId={queueId}
+      hasTemplate={hasTemplate}
+      paused={health?.operatorPause === 'paused'}
+      refreshKey={refreshKey}
+      onChanged={onChanged}
+    />
+  </div>
+);

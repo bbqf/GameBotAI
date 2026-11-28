@@ -18,8 +18,10 @@ import {
 import { getQueueTemplate, saveQueueTemplate, QueueTemplateDetail } from '../../services/queueTemplates';
 import { NotLiveBadge } from './NotLiveBadge';
 import { buildQueueActivity, buildScheduleRows, describeNow } from './queueActivity';
-import { IconButton } from './IconButton';
-import { IconButton as UiIconButton, ListView, RowActionMenu, StatusChip, type RowAction } from '../ui';
+import { Button, FooterBar, Icon, IconButton as UiIconButton, ListView, RowActionMenu, StatusChip, Toggle, type RowAction } from '../ui';
+import { NowRunningCard } from './NowRunningCard';
+import { QueueSummaryCard } from './QueueSummaryCard';
+import { AREA_LABELS, CANONICAL_AREA_ORDER, areaForScheduleType } from './schedulingAreas';
 import { queueChipState } from './queueStatus';
 import { useQueuePauseCalls } from './QueueRowActions';
 import { QueuePauseControls } from './QueuePauseControls';
@@ -42,6 +44,11 @@ export type PhoneQueuesViewProps = {
   onOpenEntry?: (queueId: string, entryId: string | null) => void;
   /** The app raises this counter when the phone back step met the leave guard. The entry page then asks the operator. */
   leaveRequest?: number;
+  /**
+   * Called with the title for the app bar: the queue name on the detail page, the entry name on the entry page, or null
+   * when the list shows (feature 210).
+   */
+  onTitleChange?: (title: string | null) => void;
 };
 
 /** The text of a row of a template that needs an upgrade. Such an entry has no ID, so it cannot open (rule P-03). */
@@ -52,8 +59,8 @@ const errorText = (err: unknown): string =>
 
 const runLabel = (status: string) => (status === 'Running' ? 'Stop' : 'Start');
 
-const QueueStatusChip: React.FC<{ status: string }> = ({ status }) => (
-  <StatusChip {...queueChipState({ status: status as QueueDto['status'] })} testId="queue-status" />
+const QueueStatusChip: React.FC<{ status: string; operatorPause?: QueueDto['operatorPause'] }> = ({ status, operatorPause }) => (
+  <StatusChip {...queueChipState({ status: status as QueueDto['status'], operatorPause })} testId="queue-status" />
 );
 
 /** The actions of one phone row: Start or Stop as the main icon, and a menu with Open and the pause action. */
@@ -96,7 +103,8 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
   onOpenQueue,
   entryId = null,
   onOpenEntry,
-  leaveRequest = 0
+  leaveRequest = 0,
+  onTitleChange
 }) => {
   const [queues, setQueues] = useState<QueueDto[] | null>(null);
   const [monitors, setMonitors] = useState<Record<string, QueueMonitorDto>>({});
@@ -241,22 +249,23 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
     wasOnEntry.current = false;
   }, [entryId]);
 
+  // The app bar shows the queue name on the detail page and the entry name on the entry page (feature 210).
+  const entryTitle = (() => {
+    if (!entryId || !template) return null;
+    const entry = template.entries.find((e) => e.entryId === entryId);
+    return entry ? entry.sequenceName ?? entry.sequenceId : null;
+  })();
+  const title = !queueId ? null : entryId ? entryTitle ?? detail?.name ?? null : detail?.name ?? null;
+  useEffect(() => {
+    onTitleChange?.(title);
+  }, [title, onTitleChange]);
+
   const openEntry = (id: string, entry: string) => {
     scrollBeforeEntry.current = window.scrollY;
     onOpenEntry?.(id, entry);
   };
 
   const open = (id: string) => onOpenQueue?.(id);
-
-  /** On-screen back (contract H-04): back in the history, or the list when this is the first entry. */
-  const close = () => {
-    if (!isFirstEntry()) {
-      window.history.back();
-      return;
-    }
-    replaceScreen({ area: 'queues', queueId: null });
-    onOpenQueue?.(null);
-  };
 
   /** On-screen back of the entry page: back in the history, or the queue detail when this is the first entry. */
   const closeEntry = () => {
@@ -331,7 +340,7 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
       return (
         <section className="phone-queue-detail" data-testid="phone-queue-detail">
           <p role="alert">Queue not found</p>
-          <button type="button" onClick={goToList}>Go to the queue list</button>
+          <Button onClick={goToList}>Go to the queue list</Button>
         </section>
       );
     }
@@ -341,7 +350,6 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
       if (!detailLoaded || !detail) {
         return (
           <section className="phone-queue-detail" data-testid="phone-queue-detail">
-            <button type="button" className="phone-queue-detail__back" onClick={closeEntry}>← Back</button>
             {message ? <p className="form-hint" role="alert">{message}</p> : <p role="status">Loading…</p>}
           </section>
         );
@@ -362,110 +370,142 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
         />
       );
     }
+    const running = detail?.status === 'Running';
+    // The rows of each group, in the order of the groups. Without a template the rows have no group.
+    const groups: { id: string; title: string | null; rows: typeof rows }[] = [];
+    if (template) {
+      for (const areaId of CANONICAL_AREA_ORDER) {
+        const inGroup = rows.filter((row) => {
+          const entry = template.entries[row.index];
+          return entry ? areaForScheduleType(entry.scheduleType) === areaId : areaId === 'oncePerRun';
+        });
+        if (inGroup.length > 0) groups.push({ id: areaId, title: AREA_LABELS[areaId], rows: inGroup });
+      }
+    } else if (rows.length > 0) {
+      groups.push({ id: 'all', title: null, rows });
+    }
     return (
       <section className="phone-queue-detail" data-testid="phone-queue-detail">
-        <button type="button" className="phone-queue-detail__back" onClick={close}>← Back</button>
         {!detail && !message && <p role="status">Loading…</p>}
         {message && <p className="form-hint" role="alert">{message}</p>}
         {detail && (
           <>
-            <h2 className="phone-queue-detail__name">{detail.name}</h2>
             <div className="phone-queue-detail__row">
-              <QueueStatusChip status={detail.status} />
+              <QueueStatusChip status={detail.status} operatorPause={detail.health?.operatorPause ?? detail.operatorPause} />
               {detail.health?.deviceLiveness?.state === 'not_live' && <NotLiveBadge />}
-              <button type="button" onClick={() => void toggleRun(detail)} disabled={busy || lost}>
-                {runLabel(detail.status)}
-              </button>
-            </div>
-            {detail.status === 'Running' && (
-              <>
-                <QueuePauseControls queueId={detail.id} health={detail.health ?? null} onChanged={() => void loadDetail()} />
-                <TemplateChangesNotice
-                  queueId={detail.id}
-                  hasTemplate={Boolean(detail.linkedTemplateId)}
-                  paused={detail.health?.operatorPause === 'paused'}
-                  refreshKey={templateSaves}
-                  enabled={!lost}
-                  onChanged={() => void loadDetail()}
-                />
-              </>
-            )}
-            <div className="phone-queue-activity" aria-label="Queue activity">
               {detailStale && <StaleMark />}
-              <p className="phone-queue-activity__now" data-testid="queue-now">
-                <span className="phone-queue-activity__label">Now: </span>{describeNow(monitor)}
-              </p>
-              {monitor?.lastOutcome && (
-                <p className="phone-queue-activity__last" data-testid="queue-last-outcome">
-                  <span className="phone-queue-activity__label">Last result: </span>
-                  {monitor.lastOutcome.status}
-                  {monitor.lastOutcome.summary ? ` - ${monitor.lastOutcome.summary}` : ''}
-                </p>
-              )}
             </div>
-            <h3>Schedule</h3>
-            {rows.length === 0 ? (
-              <p className="form-hint">This queue has no entries.</p>
-            ) : (
-              <>
-                {!template && (
-                  <p className="form-hint">
-                    {detail.linkedTemplateId
-                      ? 'The linked template did not load. The switches are read-only.'
-                      : 'No template is linked to this queue. The switches are read-only.'}
-                  </p>
-                )}
-                <ul className="phone-card-list" aria-label="Queue schedule">
-                  {rows.map((row) => (
-                    <li key={row.key} className={row.enabled ? 'phone-card phone-schedule-row' : 'phone-card phone-schedule-row phone-schedule-row--disabled'}>
-                      {row.entryId ? (
-                        <button
-                          type="button"
-                          className="phone-card__body phone-schedule-row__open"
-                          aria-label={`Entry settings for ${row.name}`}
-                          onClick={() => openEntry(detail.id, row.entryId as string)}
-                        >
-                          <span className="phone-card__title" title={row.name}>{row.name}</span>
-                          <span className="phone-card__summary" title={row.timingText}>
-                            {row.enabled ? row.timingText : 'disabled'}
-                          </span>
-                          <span className="phone-schedule-row__chevron" aria-hidden="true">›</span>
-                        </button>
-                      ) : (
-                        <div className="phone-card__body">
-                          <span className="phone-card__title" title={row.name}>{row.name}</span>
-                          <span className="phone-card__summary" title={row.timingText}>
-                            {row.enabled ? row.timingText : 'disabled'}
-                          </span>
-                          {template?.needsUpgrade && <span className="phone-schedule-row__hint">{UPGRADE_HINT}</span>}
-                        </div>
-                      )}
-                      {detail.status === 'Running' && row.enabled && row.entryId && (
-                        <IconButton
-                          icon="runNext"
-                          label={`Run next ${row.name}`}
-                          title={row.entryState === 'idle' ? 'Run next' : row.timingText}
-                          size="touch"
-                          disabled={busy || lost || row.entryState !== 'idle'}
-                          onClick={() => void runNext(detail.id, row.entryId as string)}
-                        />
-                      )}
-                      <input
-                        type="checkbox"
-                        role="switch"
-                        aria-label={row.name}
-                        checked={row.enabled}
-                        disabled={!template || busy || lost}
-                        readOnly={!template}
-                        onChange={() => void toggleEntry(row.index)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </>
+            {running && (
+              <TemplateChangesNotice
+                queueId={detail.id}
+                hasTemplate={Boolean(detail.linkedTemplateId)}
+                paused={detail.health?.operatorPause === 'paused'}
+                refreshKey={templateSaves}
+                enabled={!lost}
+                onChanged={() => void loadDetail()}
+              />
             )}
-            {template && detail.status !== 'Running' && <p className="form-hint">Changes apply when the queue starts again.</p>}
-            <p className="form-hint">Use a larger screen to edit schedules.</p>
+            {running ? (
+              <NowRunningCard snapshot={monitor ?? undefined} phone />
+            ) : (
+              <section className="ui-card-block phone-queue-activity" aria-label="Queue activity">
+                <h3>Activity</h3>
+                <dl className="ui-kv">
+                  <div className="ui-kv__row">
+                    <dt className="ui-kv__label">Now</dt>
+                    <dd className="ui-kv__value" data-testid="queue-now">{describeNow(monitor)}</dd>
+                  </div>
+                  {monitor?.lastOutcome && (
+                    <div className="ui-kv__row" data-testid="queue-last-outcome">
+                      <dt className="ui-kv__label">Last result</dt>
+                      <dd className="ui-kv__value">
+                        {monitor.lastOutcome.status}
+                        {monitor.lastOutcome.summary ? ` - ${monitor.lastOutcome.summary}` : ''}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </section>
+            )}
+            <section className="ui-card-block phone-sequences" aria-label="Sequences">
+              <h3>Sequences</h3>
+              {rows.length === 0 ? (
+                <p className="form-hint">This queue has no entries.</p>
+              ) : (
+                <>
+                  {!template && (
+                    <p className="form-hint">
+                      {detail.linkedTemplateId
+                        ? 'The linked template did not load. The switches are read-only.'
+                        : 'No template is linked to this queue. The switches are read-only.'}
+                    </p>
+                  )}
+                  <ul className="phone-card-list phone-sequences__list" aria-label="Queue schedule">
+                  {groups.map((group) => (
+                    <React.Fragment key={group.id}>
+                      {group.title && <li role="presentation" className="phone-sequences__title">{group.title}</li>}
+                        {group.rows.map((row) => (
+                          <li key={row.key} className={row.enabled ? 'phone-schedule-row' : 'phone-schedule-row phone-schedule-row--disabled'}>
+                            {row.entryId ? (
+                              <button
+                                type="button"
+                                className="phone-card__body phone-schedule-row__open"
+                                aria-label={`Entry settings for ${row.name}`}
+                                onClick={() => openEntry(detail.id, row.entryId as string)}
+                              >
+                                <span className="phone-card__title" title={row.name}>{row.name}</span>
+                                <span className="phone-card__summary" title={row.timingText}>
+                                  {row.enabled ? row.timingText : 'disabled'}
+                                </span>
+                              </button>
+                            ) : (
+                              <div className="phone-card__body">
+                                <span className="phone-card__title" title={row.name}>{row.name}</span>
+                                <span className="phone-card__summary" title={row.timingText}>
+                                  {row.enabled ? row.timingText : 'disabled'}
+                                </span>
+                                {template?.needsUpgrade && <span className="phone-schedule-row__hint">{UPGRADE_HINT}</span>}
+                              </div>
+                            )}
+                            {running && row.enabled && row.entryId && (
+                              <UiIconButton
+                                icon="runNext"
+                                label={`Run next ${row.name}`}
+                                title={row.entryState === 'idle' ? 'Run next' : row.timingText}
+                                size="touch"
+                                disabled={busy || lost || row.entryState !== 'idle'}
+                                onClick={() => void runNext(detail.id, row.entryId as string)}
+                              />
+                            )}
+                            {row.entryId && <Icon name="open" />}
+                            <Toggle
+                              checked={row.enabled}
+                              hideLabel
+                              label={row.name}
+                              disabled={!template || busy || lost}
+                              onChange={() => void toggleEntry(row.index)}
+                            />
+                          </li>
+                        ))}
+                    </React.Fragment>
+                  ))}
+                  </ul>
+                </>
+              )}
+              {template && !running && <p className="form-hint">Changes apply when the queue starts again.</p>}
+              <p className="form-hint">Use a larger screen to edit schedules.</p>
+            </section>
+            <QueueSummaryCard detail={detail} running={Boolean(running)} phone />
+            <FooterBar
+              right={running ? (
+                <>
+                  <QueuePauseControls variant="button" queueId={detail.id} health={detail.health ?? null} onChanged={() => void loadDetail()} />
+                  <Button variant="danger-outline" icon="stop" disabled={busy || lost} onClick={() => void toggleRun(detail)}>Stop</Button>
+                </>
+              ) : (
+                <Button variant="primary" icon="play" className="ui-button--block" disabled={busy || lost} onClick={() => void toggleRun(detail)}>Start</Button>
+              )}
+            />
           </>
         )}
       </section>

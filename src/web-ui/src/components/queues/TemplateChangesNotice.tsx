@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePolling } from '../../hooks/usePolling';
 import { getTemplateDiff } from '../../services/queues';
+import { Button } from '../ui';
 import { ReviewTemplateChangesDialog } from './ReviewTemplateChangesDialog';
 import './TemplateChangesNotice.css';
 
@@ -72,7 +73,7 @@ export const TemplateChangesNotice: React.FC<TemplateChangesNoticeProps> = ({
               ? 'The template needs an upgrade before its changes can apply.'
               : `${state.count === 1 ? '1 change waits' : `${state.count} changes wait`} in the template.`}
           </span>
-          {!reviewOpen && <button type="button" onClick={() => setReviewOpen(true)}>Review changes</button>}
+          {!reviewOpen && <Button onClick={() => setReviewOpen(true)}>Review changes</Button>}
         </div>
       )}
       {reviewOpen && (

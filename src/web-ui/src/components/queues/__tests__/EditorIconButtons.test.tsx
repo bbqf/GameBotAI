@@ -8,9 +8,11 @@ import { EntrySchedule } from '../QueueEntryList';
 import { QueueEntryDto } from '../../../services/queues';
 import { SequenceDto } from '../../../services/sequences';
 import { getQueueTemplate, listQueueTemplates } from '../../../services/queueTemplates';
+import { listGames } from '../../../services/games';
 
 jest.mock('../../../services/queues');
 jest.mock('../../../services/queueTemplates');
+jest.mock('../../../services/games');
 jest.mock('../TemplateUpgradeNotice', () => ({ TemplateUpgradeNotice: () => null }));
 
 const sequences = [{ id: 'seq-a', name: 'Alpha', steps: [] }] as unknown as SequenceDto[];
@@ -33,22 +35,22 @@ const buttonsWithText = (container: HTMLElement): string[] =>
     .filter((button) => (button.textContent ?? '').trim() !== '')
     .map((button) => (button.textContent ?? '').trim());
 
-describe('Parameters and Remove of a sequence row (feature 184, US3)', () => {
+describe('Buttons of an entry row (feature 184, US3; feature 210)', () => {
   const renderRow = (schedule: EntrySchedule = { scheduleType: 'OncePerRun', timerTimeOfDay: '' }) => {
     const props = baseProps();
     render(<QueueSchedulingAreas entries={[entry('a')]} entrySchedule={{ a: schedule }} {...props} />);
     return { props, row: screen.getByTestId('queue-entry') };
   };
 
-  it('are icon buttons with the names "Entry settings for <label>" and "Remove <label>" and the tooltips "Entry settings" and "Remove"', () => {
+  it('are icon buttons with the names "Edit <label>" and "More actions for <label>" and a tooltip', () => {
     const { row } = renderRow();
 
-    const parameters = within(row).getByRole('button', { name: 'Entry settings for A' });
-    const remove = within(row).getByRole('button', { name: 'Remove A' });
-    expect(parameters).toHaveAttribute('title', 'Entry settings');
-    expect(remove).toHaveAttribute('title', 'Remove');
-    expect(parameters.querySelector('svg')).not.toBeNull();
-    expect(remove.querySelector('svg')).not.toBeNull();
+    const edit = within(row).getByRole('button', { name: 'Edit A' });
+    const more = within(row).getByRole('button', { name: 'More actions for A' });
+    expect(edit).toHaveAttribute('title', 'Edit');
+    expect(more).toHaveAttribute('title', 'More actions for A');
+    expect(edit.querySelector('svg')).not.toBeNull();
+    expect(more.querySelector('svg')).not.toBeNull();
   });
 
   it('shows no visible button text in the row', () => {
@@ -57,86 +59,86 @@ describe('Parameters and Remove of a sequence row (feature 184, US3)', () => {
     expect(buttonsWithText(row)).toEqual([]);
   });
 
-  it('gives Remove the destructive tone', () => {
+  it('gives Remove the danger tone and puts it last in the menu', () => {
     const { row } = renderRow();
 
-    expect(within(row).getByRole('button', { name: 'Remove A' })).toHaveClass('icon-button--destructive');
-    expect(within(row).getByRole('button', { name: 'Entry settings for A' })).not.toHaveClass('icon-button--destructive');
+    fireEvent.click(within(row).getByRole('button', { name: 'More actions for A' }));
+    const items = screen.getAllByRole('menuitem');
+
+    expect(items[items.length - 1]).toHaveTextContent('Remove');
+    expect(items[items.length - 1]).toHaveClass('ui-menu__item--danger');
   });
 
-  it('keeps aria-expanded on Entry settings and opens the panel on a press', () => {
+  it('keeps aria-expanded on Edit and opens the side panel on a press', () => {
     const { row } = renderRow();
-    const parameters = within(row).getByRole('button', { name: 'Entry settings for A' });
-    expect(parameters).toHaveAttribute('aria-expanded', 'false');
+    const edit = within(row).getByRole('button', { name: 'Edit A' });
+    expect(edit).toHaveAttribute('aria-expanded', 'false');
 
-    fireEvent.click(parameters);
+    fireEvent.click(edit);
 
-    expect(parameters).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('dialog', { name: 'Edit A' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('queue-entry')).getByRole('button', { name: 'Edit A' })).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('calls onRemove with the entry ID for a press on Remove', () => {
+  it('calls onRemove with the entry ID after the confirmation of Remove', () => {
     const { props, row } = renderRow();
 
-    fireEvent.click(within(row).getByRole('button', { name: 'Remove A' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'More actions for A' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    expect(props.onRemove).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
 
     expect(props.onRemove).toHaveBeenCalledWith('a');
   });
 
   it('keeps the form fields and the enable switch (no function is lost)', () => {
     const { row } = renderRow({ scheduleType: 'Timer', timerTimeOfDay: '15:30', timerMode: 'timeOfDay', enabled: true });
-    fireEvent.click(within(row).getByRole('button', { name: 'Entry settings for A' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit A' }));
 
     expect(within(row).getByRole('switch', { name: 'Disable A' })).toBeInTheDocument();
-    expect(within(row).getByLabelText('Schedule type for A')).toBeInTheDocument();
-    expect(within(row).getByLabelText('Timer time for A')).toBeInTheDocument();
+    const panel = within(screen.getByRole('dialog', { name: 'Edit A' }));
+    expect(panel.getByLabelText('Schedule type for A')).toBeInTheDocument();
+    expect(panel.getByLabelText('Timer time for A')).toBeInTheDocument();
   });
 });
 
-describe('Buttons of the template editor page (feature 184, FR-011)', () => {
-  it('the scheduling areas show the Add button as an icon with a name and a tooltip', () => {
-    const { container } = render(<QueueSchedulingAreas entries={[entry('a')]} entrySchedule={{}} {...baseProps()} />);
+describe('Buttons of the cards of the queue detail page (feature 210)', () => {
+  it('the scheduling areas show the Add button with its text and an icon', () => {
+    render(<QueueSchedulingAreas entries={[entry('a')]} entrySchedule={{}} {...baseProps()} />);
 
     const add = screen.getByRole('button', { name: 'Add' });
-    expect(add).toHaveAttribute('title', 'Add sequence');
     expect(add.querySelector('svg')).not.toBeNull();
-    // The dropdown of the Add control is a component of its own. It is not an action button.
-    expect(buttonsWithText(container).filter((text) => text === 'Add')).toEqual([]);
   });
 
-  it('the template controls show Save Template and Reload Template as icons with a name and a tooltip', () => {
+  it('the template card shows Save to template and Load… as text buttons', () => {
     const { container } = render(
       <QueueTemplateControls
         associatedTemplateName="Daily"
         status="Stopped"
         onSaveTemplate={jest.fn().mockResolvedValue(undefined)}
         onLoadTemplate={jest.fn()}
-        onReload={jest.fn()}
       />
     );
 
-    const save = screen.getByRole('button', { name: 'Save Template' });
-    const reload = screen.getByRole('button', { name: 'Reload Template' });
-    expect(save).toHaveAttribute('title', 'Save changes to "Daily".');
-    expect(reload).toHaveAttribute('title', 'Reload Template');
-    expect(save.querySelector('svg')).not.toBeNull();
-    expect(reload.querySelector('svg')).not.toBeNull();
-    // The template name is a link-style button that shows the name. It is not an action button.
-    expect(buttonsWithText(container)).toEqual(['Daily']);
+    expect(screen.getByRole('button', { name: 'Save to template' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Load…' })).toBeInTheDocument();
+    expect(buttonsWithText(container)).toEqual(['Save to template', 'Load…']);
   });
 
-  it('the game controls show Unlink as an icon with a name and a tooltip', () => {
-    const { container } = render(
-      <QueueGameControls linkedGameId="g1" linkedGameName="Game" status="Stopped" onLink={jest.fn()} onUnlink={jest.fn()} />
-    );
+  it('the game field of the settings form is a select that links the chosen game', async () => {
+    (listGames as jest.Mock).mockResolvedValue([{ id: 'g1', name: 'Game' }, { id: 'g2', name: 'Other' }]);
+    const onLink = jest.fn();
+    render(<QueueGameControls linkedGameId="g1" linkedGameName="Game" onLink={onLink} />);
 
-    const unlink = screen.getByRole('button', { name: 'Unlink' });
-    expect(unlink).toHaveAttribute('title', 'Unlink');
-    expect(unlink.querySelector('svg')).not.toBeNull();
-    expect(buttonsWithText(container)).toEqual(['Game']);
+    const select = await screen.findByLabelText('Game');
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'Other' })).toBeInTheDocument());
+    expect(select).toHaveValue('g1');
+    fireEvent.change(select, { target: { value: 'g2' } });
+    expect(onLink).toHaveBeenCalledWith('g2');
   });
 });
 
-describe('Audit of the running queue editor (feature 184, FR-011, SC-005)', () => {
+describe('Audit of the running queue editor (feature 184, FR-011, SC-005; feature 210)', () => {
   const getTemplateMock = getQueueTemplate as jest.MockedFunction<typeof getQueueTemplate>;
   const listTemplatesMock = listQueueTemplates as jest.MockedFunction<typeof listQueueTemplates>;
 
@@ -149,17 +151,17 @@ describe('Audit of the running queue editor (feature 184, FR-011, SC-005)', () =
     listTemplatesMock.mockResolvedValue([]);
   });
 
-  it('has no action button with visible text, and each icon button has an accessible name and a tooltip', async () => {
+  it('has no text button in the entry rows, and each icon button has an accessible name and a tooltip', async () => {
     const queue = {
       id: 'q1', linkedTemplateId: 't1', linkedTemplateName: 'Daily Farm',
       entries: [{ entryId: 'r1', sequenceId: 'seq-a', sequenceName: 'Alpha', stale: false }],
     };
-    const { container } = render(<RunningQueueEditor queue={queue as any} sequences={sequences} />);
-    await screen.findByRole('region', { name: 'Queue sequences' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeInTheDocument());
+    render(<RunningQueueEditor queue={queue as any} sequences={sequences} />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Alpha' })).toBeInTheDocument());
 
-    expect(buttonsWithText(container)).toEqual([]);
-    const buttons = Array.from(container.querySelectorAll('button'));
+    const row = screen.getByTestId('queue-entry');
+    expect(buttonsWithText(row)).toEqual([]);
+    const buttons = Array.from(row.querySelectorAll('button')).filter((button) => button.getAttribute('role') !== 'switch');
     expect(buttons.length).toBeGreaterThan(0);
     buttons.forEach((button) => {
       expect(button.getAttribute('aria-label') ?? '').not.toBe('');

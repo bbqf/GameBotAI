@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueuesPage } from '../QueuesPage';
 import { listQueues, getQueue, updateQueue } from '../../services/queues';
 import { listSequences } from '../../services/sequences';
+import { openDetail, openSettings } from '../../testUtils/queuesPage';
 
 jest.mock('../../services/queues');
 jest.mock('../../services/sequences');
@@ -31,30 +32,59 @@ beforeEach(() => {
 
 const openEdit = async () => {
   render(<QueuesPage />);
-  await screen.findByText('Daily');
-  fireEvent.click(screen.getByText('Daily'));
-  await screen.findByText('Edit Queue');
+  await openSettings();
 };
 
 const follows = (a: Node, b: Node) =>
   Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-describe('QueuesPage edit layout', () => {
-  it('renders the edit controls in new order: name+emulator → cycle → Save/Cancel → template section → sequences', async () => {
+describe('QueuesPage detail page layout (feature 210)', () => {
+  it('shows the header with the state chip, Settings, Start, and the menu, and the cards of the two columns', async () => {
+    render(<QueuesPage />);
+    await openDetail();
+
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Status: Stopped' })).toBeInTheDocument();
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    const start = screen.getByRole('button', { name: 'Start' });
+    expect(follows(settings, start)).toBe(true);
+    expect(screen.getByRole('button', { name: 'More actions for Daily' })).toBeInTheDocument();
+    const sequences = screen.getByRole('region', { name: 'Sequences' });
+    const summary = screen.getByRole('region', { name: 'Queue' });
+    const templates = screen.getByRole('region', { name: 'Queue templates' });
+    expect(follows(sequences, summary)).toBe(true);
+    expect(follows(summary, templates)).toBe(true);
+    // The old inline form and the old titles are gone.
+    expect(screen.queryByText('Edit Queue')).not.toBeInTheDocument();
+    expect(screen.queryByText('← Back to list')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Name *')).not.toBeInTheDocument();
+  });
+
+  it('Back shows the list again', async () => {
+    render(<QueuesPage />);
+    await openDetail();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('heading', { name: 'Queues', level: 2 })).toBeInTheDocument();
+  });
+});
+
+describe('QueuesPage settings page layout', () => {
+  it('renders the settings controls in this order: name, emulator, cycle, then Cancel and Save in the footer', async () => {
     await openEdit();
     const name = screen.getByLabelText('Name *');
     const emulator = screen.getByLabelText('Emulator *');
-    const cycle = screen.getByLabelText('Cycle execution');
-    const save = screen.getByText('Save');
-    const templates = screen.getByRole('region', { name: 'Queue templates' });
-    const sequences = screen.getByRole('region', { name: 'Queue sequences' });
+    const cycle = screen.getByRole('switch', { name: 'Cycle execution' });
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const save = screen.getByRole('button', { name: 'Save' });
 
     expect(follows(name, emulator)).toBe(true);
     expect(follows(emulator, cycle)).toBe(true);
-    expect(follows(cycle, save)).toBe(true);
-    expect(follows(save, templates)).toBe(true);
-    // sequences are inside the template section
-    expect(follows(templates, sequences)).toBe(true);
+    expect(follows(cycle, cancel)).toBe(true);
+    // Save is last.
+    expect(follows(cancel, save)).toBe(true);
+    // The template and the sequences are on the detail page.
+    expect(screen.queryByRole('region', { name: 'Queue templates' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sequences' })).not.toBeInTheDocument();
   });
 
   it('shows the emulator read-only with no "cannot be changed" hint', async () => {
@@ -68,17 +98,18 @@ describe('QueuesPage edit layout', () => {
   it('Save commits only name + cycle execution', async () => {
     await openEdit();
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Daily Renamed' } });
-    fireEvent.click(screen.getByLabelText('Cycle execution'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Cycle execution' }));
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() =>
       expect(updateQueueMock).toHaveBeenCalledWith('q1', { name: 'Daily Renamed', cycleExecution: true, emulatorInstanceName: null, emulatorInstanceIndex: null, resumeOnServiceStart: false, smartScheduling: false, smartSchedulingWindowMinutes: 15 })
     );
   });
 
-  it('Cancel closes the edit page', async () => {
+  it('Cancel closes the settings page and shows the detail page', async () => {
     await openEdit();
     fireEvent.click(screen.getByText('Cancel'));
-    await waitFor(() => expect(screen.queryByText('Edit Queue')).not.toBeInTheDocument());
+    expect(await screen.findByRole('heading', { name: 'Daily', level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Settings · Daily' })).not.toBeInTheDocument();
   });
 });
 

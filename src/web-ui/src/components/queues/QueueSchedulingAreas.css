@@ -1,109 +1,185 @@
-/* Four-area scheduling editor layout.
-   Row 1: full-width "Start of execution".
-   Row 2: left column stacks "Once per run" over "Scheduled"; right column "After every step". */
-.scheduling-areas__grid {
-  display: grid;
+/* The Sequences card of the queue detail page (feature 210). Tokens only. */
+.queue-sequences h3 {
+  margin: 0 0 var(--gb-space-1);
+}
+
+.queue-sequences__hint {
+  margin: 0 0 var(--gb-space-3);
+}
+
+.queue-groups {
+  display: flex;
+  flex-direction: column;
   gap: var(--gb-space-3);
-  margin: var(--gb-space-2) 0;
 }
 
-.scheduling-areas__body {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--gb-space-3);
-  /* Size each area to its content instead of stretching every area to match the
-     tallest one — a sparse area should not inflate to fill dead space. */
-  align-items: start;
-}
-
-.scheduling-areas__left {
-  display: grid;
-  /* Rows size to content so "Once per run" and "Scheduled" no longer split the
-     column into two equal (mostly empty) halves. */
-  grid-template-rows: auto auto;
-  gap: var(--gb-space-3);
-  align-content: start;
-}
-
-.scheduling-areas__right {
-  display: grid;
-  align-content: start;
-}
-
-.scheduling-area {
-  border: 1px solid var(--gb-color-border);
-  border-radius: var(--gb-radius-lg);
-  background: var(--gb-color-surface);
-  padding: var(--gb-space-3);
-  /* Compact when empty (heading + a small drop target); grows with its cards. */
-  min-height: 0;
+.queue-group {
+  border-radius: var(--gb-radius-md);
 }
 
 .scheduling-area--over {
-  border-color: var(--gb-color-primary, #2563eb);
-  background: var(--gb-color-surface-alt, #f5f7fb);
+  background: var(--gb-color-primary-soft);
 }
 
-.scheduling-area__heading {
-  margin: 0 0 var(--gb-space-2);
-  font-size: 0.85rem;
+.queue-group__title {
+  margin: 0 0 var(--gb-space-1);
+  color: var(--gb-color-muted);
+  font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--gb-color-text-muted, #888);
+  text-transform: uppercase;
 }
 
-.scheduling-area__list {
-  min-height: 32px;
-}
-
-.scheduling-card {
-  display: block;
-  padding: var(--gb-space-2);
-  border: 1px solid var(--gb-color-border);
-  border-radius: var(--gb-radius-md);
-  background: var(--gb-color-surface-alt, #fafafa);
-}
-
-/* Feature 185: the main row is one line. The schedule controls are in the Entry settings panel. */
-.scheduling-card__row {
+.queue-group__empty {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--gb-space-2);
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 40px;
+  border: 1px dashed var(--gb-color-border-strong);
+  border-radius: var(--gb-radius-md);
+  color: var(--gb-color-muted);
+  font-size: 13px;
 }
 
-/* Feature 185: one line of schedule text on the closed row. It is muted and ends with an ellipsis. */
-.scheduling-card__summary {
-  flex: 0 1 auto;
-  max-width: 14rem;
+/* One entry row. It is 56 px high. */
+.queue-entry-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gb-space-2);
+  box-sizing: border-box;
+  height: var(--gb-size-row);
+  padding: 0 var(--gb-space-2);
+  border-bottom: 1px solid var(--gb-color-border);
+  background: var(--gb-color-surface);
+}
+
+.queue-entry-row__handle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--gb-color-muted);
+  cursor: grab;
+  user-select: none;
+}
+
+.queue-entry-row__handle--off {
+  cursor: not-allowed;
+}
+
+.queue-entry-row .ui-toggle {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.queue-entry-row__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.queue-entry-row__name {
   overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.85rem;
-  color: var(--gb-color-text-muted, #666);
 }
 
-/* Feature 185: the open panel sits under the row, indented, with a separator line. */
+.queue-entry-row__detail {
+  overflow: hidden;
+  color: var(--gb-color-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Feature 184: the reason of an off Run next button, as short text on the row. */
+.queue-entry-row__note {
+  flex: 0 1 auto;
+  max-width: 10rem;
+  overflow: hidden;
+  color: var(--gb-color-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-entry-row--off .queue-entry-row__text {
+  opacity: 0.6;
+}
+
+.queue-entry-row--selected {
+  background: var(--gb-color-primary-soft);
+}
+
+/* The entry that runs now: a soft background and a line at the left edge. */
+.queue-entry-row--running {
+  background: var(--gb-color-success-soft);
+  box-shadow: inset 3px 0 0 var(--gb-color-success);
+}
+
+@media (hover: hover) {
+  .queue-entry-row:hover {
+    background: var(--gb-color-surface-alt);
+  }
+}
+
+.queue-entry-add {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gb-space-2);
+  margin-top: var(--gb-space-3);
+}
+
+.queue-entry-add > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Feature 184: the hint above the sequences when the queue does not run. */
+.scheduling-areas__run-next-hint {
+  margin: 0 0 var(--gb-space-2);
+}
+
+/* The side panel fields (feature 185, moved in feature 210). */
 .entry-settings-panel {
-  margin: var(--gb-space-2) 0 0 var(--gb-space-4, 1rem);
-  padding-top: var(--gb-space-2);
-  border-top: 1px solid var(--gb-color-border);
   display: grid;
+  gap: var(--gb-space-3);
+}
+
+.entry-settings-panel__schedule {
+  padding: var(--gb-space-3) var(--gb-space-4);
+  border: 1px solid var(--gb-color-border);
+  border-radius: var(--gb-radius-md);
+  background: var(--gb-color-surface);
+}
+
+.entry-settings-panel__heading {
+  margin: 0 0 var(--gb-space-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.entry-settings-panel__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--gb-space-2);
 }
 
 /* The shared parameter form has little own style. In the panel it has no bullets and one block for each row. */
 .entry-settings-panel .parameter-bindings h4 {
-  margin: 0 0 var(--gb-space-1, 4px);
+  margin: 0 0 var(--gb-space-1);
 }
 
 .entry-settings-panel .parameter-bindings-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: grid;
   gap: var(--gb-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .entry-settings-panel .parameter-binding-row {
@@ -121,79 +197,41 @@
   gap: var(--gb-space-2);
 }
 
-.entry-settings-panel__heading {
-  margin: 0 0 var(--gb-space-1, 4px);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--gb-color-text-muted, #888);
-}
-
-.entry-settings-panel__controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--gb-space-2);
-}
-
-/* Disabled entry: retained in place but visibly "off" at a glance (FR-010). The toggle
-   itself stays fully interactive so it can be switched back on. */
-.scheduling-card--disabled {
-  opacity: 0.55;
-  background: var(--gb-color-surface, #f1f1f1);
-  border-style: dashed;
-}
-
-.scheduling-card__toggle {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-}
-
-.badge-muted {
-  background: var(--gb-color-border, #d0d0d0);
-  color: var(--gb-color-text-muted, #555);
-}
-
-.scheduling-card__handle {
-  flex-shrink: 0;
-  line-height: 1;
-}
-
-.scheduling-card__name {
-  flex: 1 1 8rem;
-  min-width: 0;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Feature 184: the controls of a row are icon buttons, so a row fits on one line on a big screen. */
-.scheduling-card .icon-button {
-  margin: 0;
-}
-
-/* Feature 184: the reason of an off Run next button, as short text on the row. */
-.scheduling-card__run-next-note {
-  flex: 0 1 auto;
-  max-width: 14rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.8rem;
-  color: var(--gb-color-text-muted, #666);
-}
-
-/* Feature 184: the hint above the sequences when the queue does not run. */
-.scheduling-areas__run-next-hint {
-  margin: 0 0 var(--gb-space-2);
-}
-
-/* Narrow viewports: collapse the two columns into a single stacked column. */
-@media (max-width: 720px) {
-  .scheduling-areas__body {
-    grid-template-columns: 1fr;
+/* While the entry panel is open, the detail page makes room for it (desktop). */
+@media (min-width: 1100px) {
+  .queue-detail:has(.ui-side-panel) {
+    margin-right: calc(var(--gb-size-side-panel) + var(--gb-space-4));
   }
+}
+
+/* The add row: the label is hidden, the search field and the select share the width of the row (feature 210). */
+.queue-entry-add .searchable-dropdown {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--gb-space-2);
+  min-width: 0;
+}
+
+.queue-entry-add .dropdown-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.queue-entry-add .dropdown-search,
+.queue-entry-add .dropdown {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--gb-size-control);
+  padding: 0 var(--gb-space-3);
+  border: 1px solid var(--gb-color-border-strong);
+  border-radius: var(--gb-radius-control);
+  background: var(--gb-color-surface);
+  color: var(--gb-color-text);
+  font: inherit;
+  font-size: 14px;
 }

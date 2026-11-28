@@ -125,11 +125,12 @@ test.describe('Queues list layout (desktop)', () => {
     await expect(page.locator('tr.queues-row')).toHaveCount(4);
   });
 
-  test('opens the edit form with a click on the name', async ({ page }) => {
+  test('opens the detail page with a click on the name', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockQueuesApi(page);
     await page.goto('/?area=queues');
     await page.getByRole('button', { name: 'PNS Daily', exact: true }).click();
-    await expect(page.getByText('Edit Queue')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'PNS Daily', level: 2 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
   });
 });

@@ -15,6 +15,7 @@ import {
   updateQueue,
 } from '../../services/queues';
 import { listSequences } from '../../services/sequences';
+import { openSettings, removeEntry } from '../../testUtils/queuesPage';
 import { getQueueTemplate, listQueueTemplates, saveQueueTemplate } from '../../services/queueTemplates';
 
 jest.mock('../../services/queues');
@@ -89,7 +90,8 @@ const openRunningQueue = async () => {
   await screen.findByText('Daily');
   fireEvent.click(screen.getByRole('button', { name: 'Daily' }));
   await screen.findByTestId('queue-monitor-stub');
-  await screen.findByRole('region', { name: 'Queue sequences' });
+  await screen.findByRole('region', { name: 'Sequences' });
+  await screen.findByRole('button', { name: 'Edit Alpha' });
 };
 
 describe('Edit page of a running queue (feature 173, US1)', () => {
@@ -101,23 +103,24 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
     expect(screen.getByRole('button', { name: 'Daily' })).toBeEnabled();
   });
 
-  it('opens the page with the monitor and the template editor', async () => {
+  it('opens the detail page with the Now running card and the template editor', async () => {
     render(<QueuesPage />);
     await screen.findByText('Daily');
 
     fireEvent.click(screen.getByRole('button', { name: /^Edit( Daily)?$/ }));
 
     expect(await screen.findByTestId('queue-monitor-stub')).toBeInTheDocument();
-    expect(await screen.findByRole('region', { name: 'Queue sequences' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Edit Queue' })).toBeInTheDocument();
-    expect(getTemplateMock).toHaveBeenCalledWith('t1');
+    expect(await screen.findByRole('region', { name: 'Sequences' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Daily', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    await waitFor(() => expect(getTemplateMock).toHaveBeenCalledWith('t1'));
   });
 
   it('saves a template change without a queue entry call', async () => {
     await openRunningQueue();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove Alpha' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    removeEntry('Alpha');
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(1));
     expect(saveTemplateMock.mock.calls[0][0]).toEqual({
@@ -132,6 +135,8 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
 
   it('saves the settings with updateQueue', async () => {
     await openRunningQueue();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'Settings · Daily', level: 2 });
 
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Daily 2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -143,6 +148,8 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
 
   it('shows the emulator as read-only and the note near Save', async () => {
     await openRunningQueue();
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'Settings · Daily', level: 2 });
 
     const emulator = screen.getByLabelText('Emulator *');
     expect(emulator).toHaveAttribute('readonly');
@@ -154,8 +161,7 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
     currentStatus = 'Stopped';
     render(<QueuesPage />);
     await screen.findByText('Daily');
-    fireEvent.click(screen.getByRole('button', { name: 'Daily' }));
-    await screen.findByRole('heading', { name: 'Edit Queue' });
+    await openSettings();
 
     expect(screen.queryByText('Settings apply at the next start. Smart scheduling applies to the next booking. Device recovery applies within 1 minute.')).not.toBeInTheDocument();
     expect(screen.queryByTestId('queue-monitor-stub')).not.toBeInTheDocument();
@@ -168,8 +174,9 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to editor' }));
 
     await waitFor(() => expect(screen.queryByTestId('queue-monitor-stub')).not.toBeInTheDocument());
-    expect(screen.getByRole('heading', { name: 'Edit Queue' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '← Back to list' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Start' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Daily', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
   });
 
   describe('pause controls and the notice of waiting changes (US5)', () => {
@@ -193,7 +200,7 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
       (applyTemplate as jest.Mock).mockImplementation(async () => { waiting = 0; return { applied: ['added:e9'], planVersion: 2 }; });
     });
 
-    it('shows the pause controls and the notice above the monitor', async () => {
+    it('shows the pause controls in the header and the notice above the monitor', async () => {
       await openRunningQueue();
 
       expect(await screen.findByTestId('queue-pause-controls')).toBeInTheDocument();
@@ -214,7 +221,7 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
     it('lets the operator pause, review, apply, and resume', async () => {
       await openRunningQueue();
       fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
-      await screen.findByText(/Paused \(between sequences\)/);
+      expect(await screen.findByRole('status', { name: 'Status: Paused' })).toBeInTheDocument();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Review changes' }));
       const apply = await screen.findByRole('button', { name: 'Apply 1 change' });
@@ -235,8 +242,8 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
       await screen.findByText(/1 change waits/);
       const calls = (getTemplateDiff as jest.Mock).mock.calls.length;
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Remove Alpha' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+      removeEntry('Alpha');
+      fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
       await waitFor(() => expect((getTemplateDiff as jest.Mock).mock.calls.length).toBeGreaterThan(calls));
     });
@@ -250,15 +257,15 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
 
       await openRunningQueue();
 
-      expect(await screen.findByRole('switch', { name: 'Enable Alpha' })).not.toBeChecked();
-      expect(screen.getByRole('switch', { name: 'Disable Bravo' })).toBeChecked();
+      expect(await screen.findByRole('switch', { name: 'Enable Alpha' })).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByRole('switch', { name: 'Disable Bravo' })).toHaveAttribute('aria-checked', 'true');
     });
 
     it('saves an entry that the operator turns off, and shows it as disabled after a refresh', async () => {
       await openRunningQueue();
 
       fireEvent.click(await screen.findByRole('switch', { name: 'Disable Bravo' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
       await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(1));
       expect(saveTemplateMock.mock.calls[0][0].entries).toEqual([
@@ -273,7 +280,7 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
       getTemplateMock.mockResolvedValue(tpl as any);
       document.body.innerHTML = '';
       await openRunningQueue();
-      expect(await screen.findByRole('switch', { name: 'Enable Bravo' })).not.toBeChecked();
+      expect(await screen.findByRole('switch', { name: 'Enable Bravo' })).toHaveAttribute('aria-checked', 'false');
     });
   });
 
@@ -286,16 +293,17 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
       render(<QueuesPage />);
       await screen.findByText('Daily');
       fireEvent.click(screen.getByRole('button', { name: 'Daily' }));
-      await screen.findByRole('heading', { name: 'Edit Queue' });
-      fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Unsaved name' } });
+      await screen.findByRole('heading', { name: 'Daily', level: 2 });
+      // An unsaved edit of the stopped detail page: the entry Alpha is turned off.
+      fireEvent.click(await screen.findByRole('switch', { name: 'Disable Alpha' }));
 
       currentStatus = 'Running';
       await act(async () => { jest.advanceTimersByTime(5000); });
 
       expect(await screen.findByTestId('queue-monitor-stub')).toBeInTheDocument();
-      expect(screen.getByLabelText('Name *')).toHaveValue('Unsaved name');
-      const sequences = within(await screen.findByRole('region', { name: 'Queue sequences' }));
-      expect(sequences.getByRole('button', { name: 'Remove Alpha' })).toBeInTheDocument();
+      const sequences = within(await screen.findByRole('region', { name: 'Sequences' }));
+      expect(sequences.getByRole('button', { name: 'Edit Alpha' })).toBeInTheDocument();
+      expect(sequences.getByRole('switch', { name: 'Enable Alpha' })).toHaveAttribute('aria-checked', 'false');
     });
   });
 });
