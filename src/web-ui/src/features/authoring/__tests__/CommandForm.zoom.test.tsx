@@ -1,6 +1,7 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import { CommandForm, CommandFormValue, StepEntry } from '../../../components/commands/CommandForm';
+import { answerStepDialog, chooseStepMenuItem } from '../../../testUtils/stepEditor';
 
 jest.mock('@dnd-kit/core', () => {
   const React = jest.requireActual('react');
@@ -190,7 +191,7 @@ describe('CommandForm drag-and-drop reordering', () => {
     );
 
     screen.getAllByLabelText('Drag to reorder').forEach((handle) => {
-      expect(handle).toHaveStyle({ cursor: 'not-allowed' });
+      expect(handle).toHaveClass('step-row__handle--disabled');
     });
   });
 
@@ -241,8 +242,8 @@ describe('CommandForm drag-and-drop reordering', () => {
       />
     );
 
-    const deleteButtons = screen.getAllByText('Delete');
-    fireEvent.click(deleteButtons[0]);
+    chooseStepMenuItem('Command: cmd-a', 'Delete');
+    answerStepDialog('Delete');
 
     expect(onChange).toHaveBeenCalledTimes(1);
     const updated = onChange.mock.calls[0][0] as CommandFormValue;

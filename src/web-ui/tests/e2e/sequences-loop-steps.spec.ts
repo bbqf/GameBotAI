@@ -46,7 +46,7 @@ test.describe('Sequence loop step management', () => {
     await addCommandStep(page);
 
     // There should now be a step item outside the loop-body (loop-block itself + new step = 2 items in the list)
-    const stepItems = page.locator('.reorderable-list__item');
+    const stepItems = page.getByTestId('step-list').locator('> .sortable-step-item');
     await expect(stepItems).toHaveCount(2);
   });
 
@@ -66,7 +66,7 @@ test.describe('Sequence loop step management', () => {
     await page.getByTestId('add-loop-buttons').getByRole('button', { name: 'Count' }).click();
 
     // All top-level items should have a drag handle
-    const handles = page.locator('.sortable-step-item__handle');
+    const handles = page.locator('.step-row__handle');
     const count = await handles.count();
     expect(count).toBeGreaterThanOrEqual(2);
   });
@@ -76,7 +76,7 @@ test.describe('Sequence loop step management', () => {
     await addCommandStep(page);
     await page.getByTestId('add-loop-buttons').getByRole('button', { name: 'Count' }).click();
 
-    const handle = page.locator('.reorderable-list__item').first().locator('.sortable-step-item__handle');
+    const handle = page.getByTestId('step-list').locator('> .sortable-step-item').first().locator('.step-row__handle').first();
     const loopBody = page.getByTestId('loop-body');
 
     // Start dragging the top-level step over the loop body
@@ -94,7 +94,7 @@ test.describe('Sequence loop step management', () => {
     // The drop targets are the steps of the same level only. The loop body stays empty,
     // and the loop and the step stay at the top level.
     await expect(page.getByTestId('loop-body-step')).toHaveCount(0);
-    await expect(page.locator('.reorderable-list__item')).toHaveCount(2);
+    await expect(page.getByTestId('step-list').locator('> .sortable-step-item')).toHaveCount(2);
   });
 
   test('US3: in-loop Add step button still adds steps inside the loop after refactor', async ({ page }) => {

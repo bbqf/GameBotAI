@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SequencesPage } from '../SequencesPage';
 import { createSequence, listSequences } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { applyStepEditor, openStepEditor } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -48,10 +49,11 @@ describe('SequencesPage mixed conditional authoring', () => {
     fireEvent.change(screen.getByLabelText('Add command'), { target: { value: 'cmd-final' } });
     fireEvent.click(screen.getByText('Add to steps'));
 
-    const conditionTypeFields = screen.getAllByLabelText('Condition Type');
-    fireEvent.change(conditionTypeFields[1], { target: { value: 'imageVisible' } });
+    openStepEditor('Command B');
+    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
     fireEvent.change(screen.getByLabelText('Image Id'), { target: { value: 'image-a' } });
     fireEvent.change(screen.getByLabelText('Min Similarity'), { target: { value: '0.82' } });
+    applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
 

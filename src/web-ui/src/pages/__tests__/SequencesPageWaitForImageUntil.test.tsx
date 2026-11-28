@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SequencesPage } from '../SequencesPage';
 import { listSequences, createSequence, getSequence, updateSequence } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { applyStepEditor, openStepEditor } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -37,6 +38,8 @@ describe('SequencesPage WaitForImage until option (feature 175)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create sequence' }));
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Wait Seq' } });
     fireEvent.click(screen.getByText('Add wait step'));
+    // The fields are in the side panel. The tests apply the draft before they save.
+    openStepEditor('Wait for image: any image');
     fireEvent.change(screen.getByLabelText('Wait image ID'), { target: { value: 'toast' } });
     fireEvent.change(screen.getByLabelText('Wait timeout (ms)'), { target: { value: '6000' } });
   };
@@ -57,6 +60,7 @@ describe('SequencesPage WaitForImage until option (feature 175)', () => {
 
   it('leaves both fields out of the save body in present mode', async () => {
     await addWaitStep();
+    applyStepEditor();
     createSequenceMock.mockResolvedValue({} as any);
     fireEvent.click(screen.getByText('Save'));
 
@@ -70,6 +74,7 @@ describe('SequencesPage WaitForImage until option (feature 175)', () => {
     await addWaitStep();
     fireEvent.change(screen.getByLabelText('Wait until'), { target: { value: 'absent' } });
     fireEvent.change(screen.getByLabelText('Absent captures'), { target: { value: '3' } });
+    applyStepEditor();
     createSequenceMock.mockResolvedValue({} as any);
     fireEvent.click(screen.getByText('Save'));
 
@@ -81,6 +86,7 @@ describe('SequencesPage WaitForImage until option (feature 175)', () => {
   it('omits absentCaptures when the field is empty', async () => {
     await addWaitStep();
     fireEvent.change(screen.getByLabelText('Wait until'), { target: { value: 'absent' } });
+    applyStepEditor();
     createSequenceMock.mockResolvedValue({} as any);
     fireEvent.click(screen.getByText('Save'));
 
@@ -94,6 +100,7 @@ describe('SequencesPage WaitForImage until option (feature 175)', () => {
     await addWaitStep();
     fireEvent.change(screen.getByLabelText('Wait until'), { target: { value: 'absent' } });
     fireEvent.change(screen.getByLabelText('Absent captures'), { target: { value: '0' } });
+    applyStepEditor();
     fireEvent.click(screen.getByText('Save'));
 
     // The save is blocked by the page check, so no request goes out.
@@ -132,6 +139,7 @@ describe('SequencesPage WaitForImage until option (feature 175)', () => {
     await screen.findByRole('button', { name: 'Back' });
 
     expect(screen.getByText('Wait until image is gone: toast')).toBeInTheDocument();
+    openStepEditor('Wait until image is gone: toast');
     expect((screen.getByLabelText('Wait until') as HTMLSelectElement).value).toBe('absent');
     expect((screen.getByLabelText('Absent captures') as HTMLInputElement).value).toBe('3');
 

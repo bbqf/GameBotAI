@@ -4,14 +4,14 @@ import { COMMAND_STEP_OUTCOME_STATES } from '../../types/sequenceFlow';
 import { SimilarityInput } from './SimilarityInput';
 import { ImageSelectorDropdown } from '../images/ImageSelectorDropdown';
 
-export type BreakStepRowProps = {
+export type BreakConditionFieldsProps = {
   breakCondition?: SequenceStepCondition;
   onChange: (breakCondition: SequenceStepCondition | undefined) => void;
-  onRemove: () => void;
   disabled?: boolean;
 };
 
-export const BreakStepRow: React.FC<BreakStepRowProps> = ({ breakCondition, onChange, onRemove, disabled }) => {
+/** The fields of a break step: "Always break" or a condition. They show in the side panel (feature 208). */
+export const BreakConditionFields: React.FC<BreakConditionFieldsProps> = ({ breakCondition, onChange, disabled }) => {
   const isUnconditional = breakCondition == null;
 
   return (
@@ -34,7 +34,6 @@ export const BreakStepRow: React.FC<BreakStepRowProps> = ({ breakCondition, onCh
           />
           Always break
         </label>
-        <button type="button" onClick={onRemove} disabled={disabled} data-testid="break-remove">Remove</button>
       </div>
       {!isUnconditional && (
         <div className="break-step-row__condition" data-testid="break-condition-editor">

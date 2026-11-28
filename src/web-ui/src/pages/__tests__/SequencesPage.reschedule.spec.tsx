@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SequencesPage } from '../SequencesPage';
 import { createSequence, getSequence, listSequences } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { applyStepEditor, openStepEditor } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -45,13 +46,14 @@ describe('SequencesPage self-reschedule action (feature 065)', () => {
     // The self-reschedule action step.
     fireEvent.click(screen.getByText('Add reschedule step'));
 
-    // Default option is Once Per Run.
+    // Default option is Once Per Run. The fields are in the side panel.
+    openStepEditor('Reschedule this sequence');
     expect(screen.getByLabelText('Reschedule option')).toHaveValue('OncePerRun');
 
     // Place it under an IF: gate on the prior step's outcome.
-    const conditionTypes = screen.getAllByLabelText('Condition Type');
-    fireEvent.change(conditionTypes[1], { target: { value: 'commandOutcome' } });
+    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'commandOutcome' } });
     fireEvent.change(screen.getByLabelText('Step Ref'), { target: { value: 'step-1' } });
+    applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
 
@@ -78,6 +80,7 @@ describe('SequencesPage self-reschedule action (feature 065)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create sequence' }));
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Reschedule timer' } });
     fireEvent.click(screen.getByText('Add reschedule step'));
+    openStepEditor('Reschedule this sequence');
 
     const optionSelect = screen.getByLabelText('Reschedule option');
     const optionLabels = Array.from(optionSelect.querySelectorAll('option')).map((o) => o.textContent);
@@ -121,6 +124,7 @@ describe('SequencesPage self-reschedule action (feature 065)', () => {
     expect(await screen.findByText('Add reschedule step')).toBeInTheDocument();
 
     // The existing reschedule step loaded its option and timer field back into the editor.
+    openStepEditor('Reschedule this sequence');
     expect(screen.getByLabelText('Reschedule option')).toHaveValue('Timer');
     expect(screen.getByLabelText('Relative offset (HH:mm:ss)')).toHaveValue('00:15:00');
   });
@@ -132,6 +136,7 @@ describe('SequencesPage self-reschedule action (feature 065)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create sequence' }));
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Reschedule cancel' } });
     fireEvent.click(screen.getByText('Add reschedule step'));
+    openStepEditor('Reschedule this sequence');
 
     const optionSelect = screen.getByLabelText('Reschedule option');
     fireEvent.change(optionSelect, { target: { value: 'Timer' } });
@@ -140,6 +145,7 @@ describe('SequencesPage self-reschedule action (feature 065)', () => {
     fireEvent.change(optionSelect, { target: { value: 'Cancel' } });
     expect(screen.queryByLabelText('Timer mode')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Relative offset (HH:mm:ss)')).not.toBeInTheDocument();
+    applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
 
@@ -169,6 +175,8 @@ describe('SequencesPage self-reschedule action (feature 065)', () => {
     await screen.findByText('Existing cancel');
     fireEvent.click(screen.getByText('Existing cancel'));
 
+    await screen.findByText('Reschedule this sequence');
+    openStepEditor('Reschedule this sequence');
     expect(await screen.findByLabelText('Reschedule option')).toHaveValue('Cancel');
     expect(screen.queryByLabelText('Timer mode')).not.toBeInTheDocument();
   });
@@ -180,8 +188,10 @@ describe('SequencesPage self-reschedule action (feature 065)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create sequence' }));
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Reschedule timer' } });
     fireEvent.click(screen.getByText('Add reschedule step'));
+    openStepEditor('Reschedule this sequence');
     fireEvent.change(screen.getByLabelText('Reschedule option'), { target: { value: 'Timer' } });
     fireEvent.change(screen.getByLabelText('Relative offset (HH:mm:ss)'), { target: { value: '00:05:00' } });
+    applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
 

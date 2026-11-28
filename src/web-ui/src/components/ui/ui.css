@@ -1066,6 +1066,16 @@ tr.ui-list__row.ui-list__row--selected {
   max-width: 880px;
 }
 
+/* Feature 208: while a step panel is open, the form moves left so the step rows stay visible. */
+@media (min-width: 1100px) {
+  .ui-form--with-panel,
+  .ui-form:has(.command-form--panel-open) {
+    margin-left: 0;
+    margin-right: calc(var(--gb-size-side-panel) + var(--gb-space-5));
+    max-width: min(880px, calc(100% - var(--gb-size-side-panel) - var(--gb-space-5)));
+  }
+}
+
 /* A muted text, for example the Options column of a list. */
 .ui-muted {
   color: var(--gb-color-text-muted);

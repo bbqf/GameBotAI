@@ -3,9 +3,11 @@ import { ImageSelectorDropdown } from '../images/ImageSelectorDropdown';
 import { DndContext, DragEndEvent, DragOverEvent, DragStartEvent, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { FormSection } from '../unified/FormLayout';
-import { Button, FooterBar } from '../ui';
+import { Button, ConfirmDialog, FooterBar, SidePanel } from '../ui';
 import type { SearchableOption } from '../SearchableDropdown';
-import type { ReorderableListItem } from '../ReorderableList';
+import type { IconName } from '../ui/icons';
+import { stepMenu } from '../steps/StepRow';
+import type { StepListItem } from '../steps/stepListTypes';
 import { SortableSequenceStepList } from '../SortableSequenceStepList';
 import { ActionTypeSelector, PrimitiveActionType } from './ActionTypeSelector';
 import { TapPanel } from './TapPanel';
@@ -89,7 +91,12 @@ export type CommandFormProps = {
   deleting?: boolean;
 };
 
-const toStepItems = (steps: StepEntry[], commandOpts: SearchableOption[]): ReorderableListItem[] => {
+type CommandStepSummary = { id: string; label: string; description?: string };
+
+const iconForCommandStep = (type: string): IconName =>
+  type === 'PrimitiveTap' ? 'tap' : type === 'WaitForImage' ? 'image' : type === 'Command' || !EDITABLE_TYPES.has(type) ? 'play' : 'runNext';
+
+const toStepItems = (steps: StepEntry[], commandOpts: SearchableOption[]): CommandStepSummary[] => {
   const commandMap = new Map(commandOpts.map((o) => [o.value, o] as const));
   return steps.map((step) => {
     if (step.type === 'PrimitiveTap') {
@@ -198,6 +205,7 @@ export const CommandForm: React.FC<CommandFormProps> = ({
   const [activeStepId, setActiveStepId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
 
   // Feature 078: the names the insert-parameter picker may offer. Computed from the declarations
   // being edited rather than fetched, so it works on an unsaved draft too; the backend still has the
@@ -240,8 +248,8 @@ export const CommandForm: React.FC<CommandFormProps> = ({
     setEditingStepId(null);
   };
 
-  const handleEditStep = (item: ReorderableListItem) => {
-    const step = value.steps.find((s) => s.id === item.id);
+  const handleEditStep = (itemId: string) => {
+    const step = value.steps.find((s) => s.id === itemId);
     if (!step || !EDITABLE_TYPES.has(step.type)) return;
     setEditingStepId(step.id);
     setPendingActionType(step.type as PrimitiveActionType);
@@ -280,6 +288,47 @@ export const CommandForm: React.FC<CommandFormProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepFieldErrors]);
 
+  const duplicateStepById = (itemId: string) => {
+    const index = value.steps.findIndex((s) => s.id === itemId);
+    if (index === -1) return;
+    const copy: StepEntry = { ...JSON.parse(JSON.stringify(value.steps[index])), id: makeId() };
+    const next = [...value.steps];
+    next.splice(index + 1, 0, copy);
+    onChange({ ...value, steps: next });
+  };
+
+  const moveStepById = (itemId: string, delta: -1 | 1) => {
+    const index = value.steps.findIndex((s) => s.id === itemId);
+    const target = index + delta;
+    if (index === -1 || target < 0 || target >= value.steps.length) return;
+    onChange({ ...value, steps: arrayMove(value.steps, index, target) });
+  };
+
+  const listItems: StepListItem[] = stepItems.map((item, index) => {
+    const step = value.steps[index];
+    return {
+      id: item.id,
+      number: String(index + 1),
+      kind: 'action',
+      icon: iconForCommandStep(step.type),
+      title: item.label,
+      detail: item.description,
+      selected: editingStepId === item.id,
+      editDisabled: !EDITABLE_TYPES.has(step.type),
+      menu: stepMenu({
+        canUp: index > 0,
+        canDown: index < value.steps.length - 1,
+        onUp: () => moveStepById(item.id, -1),
+        onDown: () => moveStepById(item.id, 1),
+        onDelete: () => setDeleteTarget({ id: item.id, title: item.label }),
+      }),
+      onEdit: () => handleEditStep(item.id),
+      onDuplicate: () => duplicateStepById(item.id),
+    };
+  });
+
+  const panelOpen = pendingActionType !== '';
+
   const handleDragStart = (event: DragStartEvent) => {
     setActiveStepId(event.active.id as string);
     setOverId(null);
@@ -307,7 +356,7 @@ export const CommandForm: React.FC<CommandFormProps> = ({
 
   return (
     <form
-      className="command-form"
+      className={`command-form${panelOpen ? ' command-form--panel-open' : ''}`}
       aria-label="Command form"
       onSubmit={(e) => {
         e.preventDefault();
@@ -397,154 +446,159 @@ export const CommandForm: React.FC<CommandFormProps> = ({
           </Button>
         </div>
 
-        {pendingActionType === 'PrimitiveTap' && (
-          <TapPanel
-            key={editingStepId ?? 'new'}
-            parameters={declaredParameters}
-            fieldTemplates={editingStep?.fieldTemplates}
-            fieldErrors={editingStepErrors}
-            initialValue={
-              editingStep?.primitiveTap
-                ? { ...editingStep.primitiveTap.detectionTarget, holdMs: editingStep.primitiveTap.holdMs }
-                : undefined
-            }
-            onConfirm={({ holdMs, fieldTemplates, ...detectionTarget }) =>
-              handlePanelConfirm({
-                type: 'PrimitiveTap',
-                primitiveTap: { detectionTarget, holdMs },
-                fieldTemplates,
-              })
-            }
-            onCancel={handlePanelCancel}
-            disabled={submitting}
-          />
-        )}
+        <SidePanel open={panelOpen} title={editingStepId ? 'Edit step' : 'New step'} onClose={handlePanelCancel}>
+          <div className="ui-side-panel__form-content">
+            {pendingActionType === 'PrimitiveTap' && (
+              <TapPanel
+                key={editingStepId ?? 'new'}
+                parameters={declaredParameters}
+                fieldTemplates={editingStep?.fieldTemplates}
+                fieldErrors={editingStepErrors}
+                initialValue={
+                  editingStep?.primitiveTap
+                    ? { ...editingStep.primitiveTap.detectionTarget, holdMs: editingStep.primitiveTap.holdMs }
+                    : undefined
+                }
+                onConfirm={({ holdMs, fieldTemplates, ...detectionTarget }) =>
+                  handlePanelConfirm({
+                    type: 'PrimitiveTap',
+                    primitiveTap: { detectionTarget, holdMs },
+                    fieldTemplates,
+                  })
+                }
+                onCancel={handlePanelCancel}
+                disabled={submitting}
+              />
+            )}
 
-        {pendingActionType === 'WaitForImage' && (
-          <WaitForImagePanel
-            key={editingStepId ?? 'new'}
-            parameters={declaredParameters}
-            fieldTemplates={editingStep?.fieldTemplates}
-            fieldErrors={editingStepErrors}
-            initialValue={
-              editingStep?.waitForImage
-                ? {
-                    timeoutMs: editingStep.waitForImage.timeoutMs,
-                    referenceImageId: editingStep.waitForImage.detectionTarget?.referenceImageId,
-                    confidence: editingStep.waitForImage.detectionTarget?.confidence,
-                  }
-                : undefined
-            }
-            onConfirm={(wfValue) =>
-              handlePanelConfirm({
-                type: 'WaitForImage',
-                waitForImage: {
-                  timeoutMs: wfValue.timeoutMs,
-                  detectionTarget: wfValue.referenceImageId?.trim()
-                    ? { referenceImageId: wfValue.referenceImageId, confidence: wfValue.confidence }
-                    : undefined,
-                },
-                fieldTemplates: wfValue.fieldTemplates,
-              })
-            }
-            onCancel={handlePanelCancel}
-            disabled={submitting}
-          />
-        )}
+            {pendingActionType === 'WaitForImage' && (
+              <WaitForImagePanel
+                key={editingStepId ?? 'new'}
+                parameters={declaredParameters}
+                fieldTemplates={editingStep?.fieldTemplates}
+                fieldErrors={editingStepErrors}
+                initialValue={
+                  editingStep?.waitForImage
+                    ? {
+                        timeoutMs: editingStep.waitForImage.timeoutMs,
+                        referenceImageId: editingStep.waitForImage.detectionTarget?.referenceImageId,
+                        confidence: editingStep.waitForImage.detectionTarget?.confidence,
+                      }
+                    : undefined
+                }
+                onConfirm={(wfValue) =>
+                  handlePanelConfirm({
+                    type: 'WaitForImage',
+                    waitForImage: {
+                      timeoutMs: wfValue.timeoutMs,
+                      detectionTarget: wfValue.referenceImageId?.trim()
+                        ? { referenceImageId: wfValue.referenceImageId, confidence: wfValue.confidence }
+                        : undefined,
+                    },
+                    fieldTemplates: wfValue.fieldTemplates,
+                  })
+                }
+                onCancel={handlePanelCancel}
+                disabled={submitting}
+              />
+            )}
 
-        {pendingActionType === 'EnsureGameRunning' && (
-          <EnsureGameRunningPanel
-            initialForceRestart={editingStep?.ensureGameRunning?.forceRestart ?? false}
-            onConfirm={(forceRestart) =>
-              handlePanelConfirm(
-                forceRestart
-                  ? { type: 'EnsureGameRunning', ensureGameRunning: { forceRestart: true } }
-                  : { type: 'EnsureGameRunning' }
-              )
-            }
-            onCancel={handlePanelCancel}
-            disabled={submitting}
-          />
-        )}
+            {pendingActionType === 'EnsureGameRunning' && (
+              <EnsureGameRunningPanel
+                initialForceRestart={editingStep?.ensureGameRunning?.forceRestart ?? false}
+                onConfirm={(forceRestart) =>
+                  handlePanelConfirm(
+                    forceRestart
+                      ? { type: 'EnsureGameRunning', ensureGameRunning: { forceRestart: true } }
+                      : { type: 'EnsureGameRunning' }
+                  )
+                }
+                onCancel={handlePanelCancel}
+                disabled={submitting}
+              />
+            )}
 
-        {pendingActionType === 'GoToHomeScreen' && (
-          <GoToHomeScreenPanel
-            onConfirm={() => handlePanelConfirm({ type: 'GoToHomeScreen' })}
-            onCancel={handlePanelCancel}
-            disabled={submitting}
-          />
-        )}
+            {pendingActionType === 'GoToHomeScreen' && (
+              <GoToHomeScreenPanel
+                onConfirm={() => handlePanelConfirm({ type: 'GoToHomeScreen' })}
+                onCancel={handlePanelCancel}
+                disabled={submitting}
+              />
+            )}
 
-        {pendingActionType === 'EnsureEmulatorRunning' && (
-          <EnsureEmulatorRunningPanel
-            key={editingStepId ?? 'new'}
-            initialValue={editingStep?.ensureEmulatorRunning}
-            parameterScope={parameterScope}
-            parameters={declaredParameters}
-            fieldTemplates={editingStep?.fieldTemplates}
-            fieldErrors={editingStepErrors}
-            onConfirm={(v) =>
-              handlePanelConfirm({
-                type: 'EnsureEmulatorRunning',
-                ensureEmulatorRunning: {
-                  instanceName: v.instanceName,
-                  instanceIndex: v.instanceIndex,
-                  adbSerial: v.adbSerial,
-                },
-                fieldTemplates: v.fieldTemplates,
-              })
-            }
-            onCancel={handlePanelCancel}
-            disabled={submitting}
-          />
-        )}
+            {pendingActionType === 'EnsureEmulatorRunning' && (
+              <EnsureEmulatorRunningPanel
+                key={editingStepId ?? 'new'}
+                initialValue={editingStep?.ensureEmulatorRunning}
+                parameterScope={parameterScope}
+                parameters={declaredParameters}
+                fieldTemplates={editingStep?.fieldTemplates}
+                fieldErrors={editingStepErrors}
+                onConfirm={(v) =>
+                  handlePanelConfirm({
+                    type: 'EnsureEmulatorRunning',
+                    ensureEmulatorRunning: {
+                      instanceName: v.instanceName,
+                      instanceIndex: v.instanceIndex,
+                      adbSerial: v.adbSerial,
+                    },
+                    fieldTemplates: v.fieldTemplates,
+                  })
+                }
+                onCancel={handlePanelCancel}
+                disabled={submitting}
+              />
+            )}
 
-        {pendingActionType === 'KeyInput' && (
-          <KeyInputPanel
-            initialValue={editingStep?.keyInput}
-            onConfirm={(v) => handlePanelConfirm({ type: 'KeyInput', keyInput: { key: v.key } })}
-            onCancel={handlePanelCancel}
-            disabled={submitting}
-          />
-        )}
+            {pendingActionType === 'KeyInput' && (
+              <KeyInputPanel
+                initialValue={editingStep?.keyInput}
+                onConfirm={(v) => handlePanelConfirm({ type: 'KeyInput', keyInput: { key: v.key } })}
+                onCancel={handlePanelCancel}
+                disabled={submitting}
+              />
+            )}
 
-        {pendingActionType === 'TextInput' && (
-          <TextInputPanel
-            key={editingStepId ?? 'new'}
-            initialValue={editingStep?.textInput}
-            parameters={declaredParameters}
-            fieldTemplates={editingStep?.fieldTemplates}
-            fieldErrors={editingStepErrors}
-            onConfirm={(v) =>
-              handlePanelConfirm({
-                type: 'TextInput',
-                textInput: { text: v.text },
-                fieldTemplates: v.fieldTemplates,
-              })
-            }
-            onCancel={handlePanelCancel}
-            disabled={submitting}
-          />
-        )}
+            {pendingActionType === 'TextInput' && (
+              <TextInputPanel
+                key={editingStepId ?? 'new'}
+                initialValue={editingStep?.textInput}
+                parameters={declaredParameters}
+                fieldTemplates={editingStep?.fieldTemplates}
+                fieldErrors={editingStepErrors}
+                onConfirm={(v) =>
+                  handlePanelConfirm({
+                    type: 'TextInput',
+                    textInput: { text: v.text },
+                    fieldTemplates: v.fieldTemplates,
+                  })
+                }
+                onCancel={handlePanelCancel}
+                disabled={submitting}
+              />
+            )}
 
-        {pendingActionType === 'Swipe' && (
-          <SwipePanel
-            key={editingStepId ?? 'new'}
-            initialValue={editingStep?.swipe}
-            parameters={declaredParameters}
-            fieldTemplates={editingStep?.fieldTemplates}
-            fieldErrors={editingStepErrors}
-            onConfirm={(v) =>
-              handlePanelConfirm({
-                type: 'Swipe',
-                swipe: { startX: v.startX, startY: v.startY, endX: v.endX, endY: v.endY, durationMs: v.durationMs },
-                fieldTemplates: v.fieldTemplates,
-              })
-            }
-            onCancel={handlePanelCancel}
-            disabled={submitting}
-          />
-        )}
+            {pendingActionType === 'Swipe' && (
+              <SwipePanel
+                key={editingStepId ?? 'new'}
+                initialValue={editingStep?.swipe}
+                parameters={declaredParameters}
+                fieldTemplates={editingStep?.fieldTemplates}
+                fieldErrors={editingStepErrors}
+                onConfirm={(v) =>
+                  handlePanelConfirm({
+                    type: 'Swipe',
+                    swipe: { startX: v.startX, startY: v.startY, endX: v.endX, endY: v.endY, durationMs: v.durationMs },
+                    fieldTemplates: v.fieldTemplates,
+                  })
+                }
+                onCancel={handlePanelCancel}
+                disabled={submitting}
+              />
+            )}
+
+          </div>
+        </SidePanel>
 
         <DndContext
           sensors={sensors}
@@ -554,9 +608,7 @@ export const CommandForm: React.FC<CommandFormProps> = ({
           onDragCancel={handleDragCancel}
         >
           <SortableSequenceStepList
-            items={stepItems}
-            onDelete={(item) => removeStep(item.id)}
-            onEdit={handleEditStep}
+            items={listItems}
             disabled={submitting || loading}
             emptyMessage="No steps yet. Select an action type above to add steps."
             activeId={activeStepId}
@@ -636,6 +688,18 @@ export const CommandForm: React.FC<CommandFormProps> = ({
             <Button type="submit" variant="primary" disabled={submitting}>Save</Button>
           </>
         )}
+      />
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title={`Delete ${deleteTarget?.title ?? ''}?`}
+        message="The step goes away from this form. Save to keep the change."
+        confirmText="Delete"
+        danger
+        onConfirm={() => {
+          if (deleteTarget) removeStep(deleteTarget.id);
+          setDeleteTarget(null);
+        }}
+        onCancel={() => setDeleteTarget(null)}
       />
     </form>
   );

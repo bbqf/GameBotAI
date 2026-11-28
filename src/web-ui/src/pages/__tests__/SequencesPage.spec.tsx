@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { SequencesPage } from '../SequencesPage';
 import { listSequences, createSequence, getSequence, updateSequence } from '../../services/sequences';
 import { listCommands } from '../../services/commands';
+import { applyStepEditor, cancelStepEditor, chooseStepMenuItem, deleteStepRow, openStepEditor, stepEditorPanel } from '../../testUtils/stepEditor';
 
 jest.mock('../../services/sequences');
 jest.mock('../../services/commands');
@@ -109,9 +110,7 @@ describe('SequencesPage', () => {
 
     await screen.findByRole('button', { name: 'Back' });
 
-    const stepsSection = screen.getByRole('heading', { name: 'Steps', level: 3 }).closest('section')!;
-    const deleteButtons = within(stepsSection).getAllByText('Delete');
-    fireEvent.click(deleteButtons[0]);
+    deleteStepRow('Command One');
 
     fireEvent.click(screen.getByText('Save'));
 
@@ -145,9 +144,11 @@ describe('SequencesPage', () => {
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Wait Seq' } });
     // Wait steps are now added first, then configured inline on the step itself.
     fireEvent.click(screen.getByText('Add wait step'));
+    openStepEditor('Wait for image: any image');
     fireEvent.change(screen.getByLabelText('Wait image ID'), { target: { value: 'mail_icon' } });
     fireEvent.change(screen.getByLabelText('Wait confidence (0-1)'), { target: { value: '0.88' } });
     fireEvent.change(screen.getByLabelText('Wait timeout (ms)'), { target: { value: '2400' } });
+    applyStepEditor();
 
     createSequenceMock.mockResolvedValue({} as any);
     fireEvent.click(screen.getByText('Save'));
@@ -280,8 +281,10 @@ describe('SequencesPage', () => {
 
     await screen.findByRole('button', { name: 'Back' });
 
-    const bodyCommandSelect = screen.getByTestId('loop-body-command-select') as HTMLSelectElement;
+    openStepEditor('Command Two');
+    const bodyCommandSelect = within(stepEditorPanel()).getByTestId('loop-body-command-select') as HTMLSelectElement;
     expect(bodyCommandSelect.value).toBe('c2');
+    cancelStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
 
@@ -346,17 +349,23 @@ describe('SequencesPage', () => {
 
     fireEvent.click(within(screen.getByTestId('add-loop-buttons')).getByText('If'));
 
-    // Configure the condition image.
+    // Configure the condition image in the side panel.
+    openStepEditor('If image (none) is visible');
     fireEvent.change(screen.getByTestId('if-condition-imageId'), { target: { value: 'img-9' } });
+    applyStepEditor();
 
     // Then branch: one command step.
     fireEvent.click(screen.getByTestId('if-then-add-step'));
+    openStepEditor('Select a command');
     fireEvent.change(screen.getByTestId('if-then-command-select'), { target: { value: 'c1' } });
+    applyStepEditor();
 
     // Else branch: reveal and add one command step.
-    fireEvent.click(screen.getByTestId('if-add-else'));
+    chooseStepMenuItem('If image img-9 is visible', 'Add else');
     fireEvent.click(screen.getByTestId('if-else-add-step'));
+    openStepEditor('Select a command');
     fireEvent.change(screen.getByTestId('if-else-command-select'), { target: { value: 'c2' } });
+    applyStepEditor();
 
     createSequenceMock.mockResolvedValue({} as any);
     fireEvent.click(screen.getByText('Save'));
@@ -432,8 +441,10 @@ describe('SequencesPage', () => {
 
     // The nested if renders inside the loop block with its then step.
     expect(screen.getByTestId('if-block')).toBeInTheDocument();
-    const thenSelect = screen.getByTestId('if-then-command-select') as HTMLSelectElement;
+    openStepEditor('Command Two');
+    const thenSelect = within(stepEditorPanel()).getByTestId('if-then-command-select') as HTMLSelectElement;
     expect(thenSelect.value).toBe('c2');
+    cancelStepEditor();
     // Nested inside a loop, branches may add break steps.
     expect(screen.getByTestId('if-then-add-break')).toBeInTheDocument();
 

@@ -1,10 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { LoopBlockHeader } from '../LoopBlockHeader';
-import { BreakStepRow } from '../BreakStepRow';
+import { BreakConditionFields } from '../BreakConditionFields';
 import { LoopBlock } from '../LoopBlock';
-import type { LoopStepEntry } from '../../../types/stepEntry';
-import type { CommandOption } from '../LoopBlock';
+import type { LoopStepEntry, StepEntry } from '../../../types/stepEntry';
+import type { StepTreeActions } from '../StepChildList';
+import { summarizeEntry } from '../../steps/sequenceStepSummary';
 
 // LoopBlock now uses SortableContext and SortableStepItem (dnd-kit).
 // Mock dnd-kit to avoid needing a full DndContext in unit tests.
@@ -37,10 +38,21 @@ jest.mock('../../images/ImageSelectorDropdown', () => ({
   ),
 }));
 
-const testCommands: CommandOption[] = [
-  { value: 'cmd-a', label: 'Command A' },
-  { value: 'cmd-b', label: 'Command B' },
-];
+const commandLookup = new Map([['cmd-a', 'Command A'], ['cmd-b', 'Command B']]);
+
+const makeActions = (overrides: Partial<StepTreeActions> = {}): StepTreeActions => ({
+  numbers: new Map(),
+  selectedId: null,
+  summarize: (entry: StepEntry) => summarizeEntry(entry, commandLookup),
+  onEdit: jest.fn(),
+  onDuplicate: jest.fn(),
+  onMove: jest.fn(),
+  onDelete: jest.fn(),
+  onAddElse: jest.fn(),
+  onRemoveElse: jest.fn(),
+  onAddChild: jest.fn(),
+  ...overrides,
+});
 
 describe('LoopBlockHeader', () => {
   it('renders count loop header with editable count input', () => {
@@ -169,10 +181,10 @@ describe('LoopBlockHeader', () => {
   });
 });
 
-describe('BreakStepRow', () => {
+describe('BreakConditionFields', () => {
   it('renders unconditional break with Always break checked', () => {
     const onChange = jest.fn();
-    render(<BreakStepRow breakCondition={undefined} onChange={onChange} onRemove={() => {}} />);
+    render(<BreakConditionFields breakCondition={undefined} onChange={onChange} />);
     const toggle = screen.getByTestId('always-break-toggle') as HTMLInputElement;
     expect(toggle.checked).toBe(true);
     expect(screen.queryByTestId('break-condition-editor')).not.toBeInTheDocument();
@@ -180,7 +192,7 @@ describe('BreakStepRow', () => {
 
   it('toggling Always break off fires onChange with default condition', () => {
     const onChange = jest.fn();
-    render(<BreakStepRow breakCondition={undefined} onChange={onChange} onRemove={() => {}} />);
+    render(<BreakConditionFields breakCondition={undefined} onChange={onChange} />);
     fireEvent.click(screen.getByTestId('always-break-toggle'));
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'imageVisible' })
@@ -190,10 +202,10 @@ describe('BreakStepRow', () => {
   it('toggling Always break on fires onChange with undefined', () => {
     const onChange = jest.fn();
     render(
-      <BreakStepRow
+      <BreakConditionFields
         breakCondition={{ type: 'imageVisible', imageId: 'x', minSimilarity: null }}
         onChange={onChange}
-        onRemove={() => {}}
+       
       />
     );
     expect(screen.getByTestId('break-condition-editor')).toBeInTheDocument();
@@ -201,20 +213,13 @@ describe('BreakStepRow', () => {
     expect(onChange).toHaveBeenCalledWith(undefined);
   });
 
-  it('calls onRemove when remove button clicked', () => {
-    const onRemove = jest.fn();
-    render(<BreakStepRow breakCondition={undefined} onChange={() => {}} onRemove={onRemove} />);
-    fireEvent.click(screen.getByTestId('break-remove'));
-    expect(onRemove).toHaveBeenCalled();
-  });
-
   it('renders commandOutcome condition fields when condition is commandOutcome', () => {
     const onChange = jest.fn();
     render(
-      <BreakStepRow
+      <BreakConditionFields
         breakCondition={{ type: 'commandOutcome', stepRef: 'step-2', expectedState: 'failed' }}
         onChange={onChange}
-        onRemove={() => {}}
+       
       />
     );
     expect(screen.getByTestId('break-condition-editor')).toBeInTheDocument();
@@ -225,10 +230,10 @@ describe('BreakStepRow', () => {
   it('changing condition type to imageVisible resets fields', () => {
     const onChange = jest.fn();
     render(
-      <BreakStepRow
+      <BreakConditionFields
         breakCondition={{ type: 'commandOutcome', stepRef: 'step-2', expectedState: 'failed' }}
         onChange={onChange}
-        onRemove={() => {}}
+       
       />
     );
     fireEvent.change(screen.getByTestId('break-condition-type'), { target: { value: 'imageVisible' } });
@@ -238,10 +243,10 @@ describe('BreakStepRow', () => {
   it('editing imageId fires onChange', () => {
     const onChange = jest.fn();
     render(
-      <BreakStepRow
+      <BreakConditionFields
         breakCondition={{ type: 'imageVisible', imageId: '', minSimilarity: null }}
         onChange={onChange}
-        onRemove={() => {}}
+       
       />
     );
     fireEvent.change(screen.getByTestId('break-image-id'), { target: { value: 'img-abc' } });
@@ -251,10 +256,10 @@ describe('BreakStepRow', () => {
   it('editing step ref fires onChange', () => {
     const onChange = jest.fn();
     render(
-      <BreakStepRow
+      <BreakConditionFields
         breakCondition={{ type: 'commandOutcome', stepRef: '', expectedState: 'success' }}
         onChange={onChange}
-        onRemove={() => {}}
+       
       />
     );
     fireEvent.change(screen.getByTestId('break-step-ref'), { target: { value: 'step-5' } });
@@ -264,10 +269,10 @@ describe('BreakStepRow', () => {
   it('changing expected state fires onChange', () => {
     const onChange = jest.fn();
     render(
-      <BreakStepRow
+      <BreakConditionFields
         breakCondition={{ type: 'commandOutcome', stepRef: 'step-1', expectedState: 'success' }}
         onChange={onChange}
-        onRemove={() => {}}
+       
       />
     );
     fireEvent.change(screen.getByTestId('break-expected-state'), { target: { value: 'skipped' } });
@@ -284,166 +289,113 @@ describe('LoopBlock', () => {
     count: 3,
     body: [],
   };
+  const action = (id: string, commandId: string): StepEntry => ({
+    type: 'Action', id, stepId: id, commandId, conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success',
+  });
+  const header = <div data-testid="block-header">Header row</div>;
 
-  it('renders loop block with header', () => {
-    render(<LoopBlock loop={baseLoop} onChange={() => {}} onRemove={() => {}} />);
-    expect(screen.getByTestId('loop-block')).toBeInTheDocument();
-    expect(screen.getByTestId('loop-block-header')).toBeInTheDocument();
+  it('renders the block with the header row and the empty text', () => {
+    render(<LoopBlock loop={baseLoop} header={header} actions={makeActions()} />);
+    expect(screen.getByTestId('loop-block')).toHaveClass('step-block--loop');
+    expect(screen.getByTestId('block-header')).toBeInTheDocument();
     expect(screen.getByTestId('loop-body-empty')).toHaveTextContent('No body steps yet.');
+    expect(screen.getByText('Add step to loop')).toBeInTheDocument();
   });
 
-  it('renders break step inside loop body', () => {
-    const loop: LoopStepEntry = {
-      ...baseLoop,
-      body: [
-        { type: 'Break', id: 'brk-1', stepId: 'brk-1', breakCondition: undefined },
-      ],
-    };
-    render(<LoopBlock loop={loop} onChange={() => {}} onRemove={() => {}} />);
-    expect(screen.getByTestId('break-step-row')).toBeInTheDocument();
+  it('renders each child as a step row with its number and summary', () => {
+    const loop: LoopStepEntry = { ...baseLoop, body: [action('a1', 'cmd-a'), { type: 'Break', id: 'brk-1', stepId: 'brk-1', breakCondition: undefined }] };
+    const numbers = new Map([['a1', '2.1'], ['brk-1', '2.2']]);
+    render(<LoopBlock loop={loop} header={header} actions={makeActions({ numbers })} />);
+    const rows = screen.getAllByTestId('step-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('2.1');
+    expect(rows[0]).toHaveTextContent('Command A');
+    expect(rows[1]).toHaveTextContent('2.2');
+    expect(rows[1]).toHaveTextContent('Break');
+    expect(screen.getAllByTestId('loop-body-step')).toHaveLength(2);
   });
 
-  it('adding a body step calls onChange with new step appended', () => {
-    const onChange = jest.fn();
-    render(<LoopBlock loop={baseLoop} onChange={onChange} onRemove={() => {}} />);
+  it('has the three add buttons that ask the page to add a child', () => {
+    const onAddChild = jest.fn();
+    render(<LoopBlock loop={baseLoop} header={header} actions={makeActions({ onAddChild })} />);
     fireEvent.click(screen.getByTestId('add-body-step'));
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const updated = onChange.mock.calls[0][0] as LoopStepEntry;
-    expect(updated.body).toHaveLength(1);
-    expect(updated.body[0].type).toBe('Action');
-  });
-
-  it('adding a break step calls onChange with break appended', () => {
-    const onChange = jest.fn();
-    render(<LoopBlock loop={baseLoop} onChange={onChange} onRemove={() => {}} />);
     fireEvent.click(screen.getByTestId('add-break-step'));
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const updated = onChange.mock.calls[0][0] as LoopStepEntry;
-    expect(updated.body).toHaveLength(1);
-    expect(updated.body[0].type).toBe('Break');
+    fireEvent.click(screen.getByTestId('add-if-step'));
+    expect(onAddChild.mock.calls).toEqual([
+      ['loop-1', 'body', 'action'],
+      ['loop-1', 'body', 'break'],
+      ['loop-1', 'body', 'if'],
+    ]);
+    expect(screen.getByTestId('add-body-step')).toHaveTextContent('Add step');
+    expect(screen.getByTestId('add-break-step')).toHaveTextContent('Add break');
+    expect(screen.getByTestId('add-if-step')).toHaveTextContent('Add if');
   });
 
-  it('calls onRemove when Remove Loop clicked', () => {
-    const onRemove = jest.fn();
-    render(<LoopBlock loop={baseLoop} onChange={() => {}} onRemove={onRemove} />);
-    fireEvent.click(screen.getByTestId('loop-remove'));
-    expect(onRemove).toHaveBeenCalled();
+  it('calls the row actions with the id of the child', () => {
+    const actions = makeActions();
+    const loop: LoopStepEntry = { ...baseLoop, body: [action('a1', 'cmd-a'), action('a2', 'cmd-b')] };
+    render(<LoopBlock loop={loop} header={header} actions={actions} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Command B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Command A' }));
+    expect(actions.onEdit).toHaveBeenCalledWith('a2');
+    expect(actions.onDuplicate).toHaveBeenCalledWith('a1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Command A' }));
+    expect(screen.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
+    expect(actions.onMove).toHaveBeenCalledWith('a1', 1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Command B' }));
+    expect(screen.getByRole('menuitem', { name: 'Move down' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    expect(actions.onDelete).toHaveBeenCalledWith('a2');
   });
 
-  it('deleting an action step from body calls onChange with that step removed', () => {
-    const onChange = jest.fn();
-    const loop: LoopStepEntry = {
-      ...baseLoop,
-      body: [
-        { type: 'Action', id: 'a1', stepId: 'a1', commandId: 'cmd-a', conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success' },
-        { type: 'Action', id: 'a2', stepId: 'a2', commandId: 'cmd-b', conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success' },
-      ],
-    };
-    render(<LoopBlock loop={loop} onChange={onChange} onRemove={() => {}} commandOptions={testCommands} />);
-    const deleteButtons = screen.getAllByText('Delete');
-    fireEvent.click(deleteButtons[0]);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const updated = onChange.mock.calls[0][0] as LoopStepEntry;
-    expect(updated.body).toHaveLength(1);
-    expect(updated.body[0].id).toBe('a2');
+  it('marks the selected child row', () => {
+    const loop: LoopStepEntry = { ...baseLoop, body: [action('a1', 'cmd-a'), action('a2', 'cmd-b')] };
+    render(<LoopBlock loop={loop} header={header} actions={makeActions({ selectedId: 'a2' })} />);
+    const rows = screen.getAllByTestId('step-row');
+    expect(rows[0]).not.toHaveClass('step-row--selected');
+    expect(rows[1]).toHaveClass('step-row--selected');
   });
 
-  it('renders command dropdown for action step in body with options', () => {
-    const loop: LoopStepEntry = {
-      ...baseLoop,
-      body: [
-        { type: 'Action', id: 'a1', stepId: 'a1', commandId: 'cmd-a', conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success' },
-      ],
-    };
-    render(<LoopBlock loop={loop} onChange={() => {}} onRemove={() => {}} commandOptions={testCommands} />);
-    const select = screen.getByTestId('loop-body-command-select') as HTMLSelectElement;
-    expect(select.value).toBe('cmd-a');
-    expect(screen.getByText('Command A')).toBeInTheDocument();
-    expect(screen.getByText('Command B')).toBeInTheDocument();
-  });
-
-  it('changing command in body step fires onChange with updated commandId', () => {
-    const onChange = jest.fn();
-    const loop: LoopStepEntry = {
-      ...baseLoop,
-      body: [
-        { type: 'Action', id: 'a1', stepId: 'a1', commandId: 'cmd-a', conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success' },
-      ],
-    };
-    render(<LoopBlock loop={loop} onChange={onChange} onRemove={() => {}} commandOptions={testCommands} />);
-    fireEvent.change(screen.getByTestId('loop-body-command-select'), { target: { value: 'cmd-b' } });
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const updated = onChange.mock.calls[0][0] as LoopStepEntry;
-    expect(updated.body[0].type).toBe('Action');
-    expect((updated.body[0] as any).commandId).toBe('cmd-b');
-  });
-
-  it('editing break condition inside body calls onChange with updated body', () => {
-    const onChange = jest.fn();
-    const loop: LoopStepEntry = {
-      ...baseLoop,
-      body: [
-        { type: 'Break', id: 'brk-1', stepId: 'brk-1', breakCondition: { type: 'imageVisible', imageId: 'x', minSimilarity: null } },
-      ],
-    };
-    render(<LoopBlock loop={loop} onChange={onChange} onRemove={() => {}} />);
-    fireEvent.click(screen.getByTestId('always-break-toggle'));
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const updated = onChange.mock.calls[0][0] as LoopStepEntry;
-    expect(updated.body[0].type).toBe('Break');
-    expect((updated.body[0] as any).breakCondition).toBeUndefined();
-  });
-
-  it('does not render move-up or move-down buttons (reordering is drag-and-drop only)', () => {
-    const loop: LoopStepEntry = {
-      ...baseLoop,
-      body: [
-        { type: 'Action', id: 'a1', stepId: 'a1', commandId: 'cmd', conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success' },
-        { type: 'Action', id: 'a2', stepId: 'a2', commandId: 'cmd', conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success' },
-      ],
-    };
-    render(<LoopBlock loop={loop} onChange={() => {}} onRemove={() => {}} />);
+  it('has no inline editor fields and no text buttons in the rows', () => {
+    const loop: LoopStepEntry = { ...baseLoop, body: [action('a1', 'cmd-a')] };
+    render(<LoopBlock loop={loop} header={header} actions={makeActions()} />);
+    expect(screen.queryByTestId('loop-body-command-select')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('loop-remove')).not.toBeInTheDocument();
+    expect(screen.queryByText('Delete')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Move up')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Move down')).not.toBeInTheDocument();
   });
 
   it('applies loop-block--drop-invalid class when isDropInvalid is true', () => {
-    render(<LoopBlock loop={baseLoop} onChange={() => {}} onRemove={() => {}} isDropInvalid />);
+    render(<LoopBlock loop={baseLoop} header={header} actions={makeActions({ isDropInvalid: true })} />);
     expect(screen.getByTestId('loop-body')).toHaveClass('loop-block--drop-invalid');
   });
 
   it('does not apply loop-block--drop-invalid class when isDropInvalid is false', () => {
-    render(<LoopBlock loop={baseLoop} onChange={() => {}} onRemove={() => {}} isDropInvalid={false} />);
+    render(<LoopBlock loop={baseLoop} header={header} actions={makeActions({ isDropInvalid: false })} />);
     expect(screen.getByTestId('loop-body')).not.toHaveClass('loop-block--drop-invalid');
   });
 
-  it('removing a break step from body via its Remove button calls onChange without that step', () => {
-    const onChange = jest.fn();
-    const loop: LoopStepEntry = {
-      ...baseLoop,
-      body: [
-        { type: 'Action', id: 'a1', stepId: 'a1', commandId: 'cmd', conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success' },
-        { type: 'Break', id: 'brk-1', stepId: 'brk-1', breakCondition: undefined },
-      ],
-    };
-    render(<LoopBlock loop={loop} onChange={onChange} onRemove={() => {}} />);
-    fireEvent.click(screen.getByTestId('break-remove'));
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const updated = onChange.mock.calls[0][0] as LoopStepEntry;
-    expect(updated.body).toHaveLength(1);
-    expect(updated.body[0].id).toBe('a1');
-  });
-
-  it('disables all controls when disabled prop is true', () => {
-    const loop: LoopStepEntry = {
-      ...baseLoop,
-      body: [
-        { type: 'Action', id: 'a1', stepId: 'a1', commandId: 'cmd', conditionType: 'none', imageId: '', minSimilarity: '', outcomeStepRef: '', expectedState: 'success' },
-      ],
-    };
-    render(<LoopBlock loop={loop} onChange={() => {}} onRemove={() => {}} disabled />);
-    expect(screen.getByTestId('loop-remove')).toBeDisabled();
+  it('disables the add buttons and the row buttons when disabled', () => {
+    const loop: LoopStepEntry = { ...baseLoop, body: [action('a1', 'cmd-a')] };
+    render(<LoopBlock loop={loop} header={header} actions={makeActions({ disabled: true })} />);
     expect(screen.getByTestId('add-body-step')).toBeDisabled();
     expect(screen.getByTestId('add-break-step')).toBeDisabled();
+    expect(screen.getByTestId('add-if-step')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit Command A' })).toBeDisabled();
+  });
+
+  it('shows an if child as a nested if block with the break button in its branches', () => {
+    const loop: LoopStepEntry = {
+      ...baseLoop,
+      body: [{ type: 'If', id: 'if-1', stepId: 'if-1', condition: { type: 'imageVisible', imageId: 'x', minSimilarity: null }, body: [action('t1', 'cmd-a')] }],
+    };
+    render(<LoopBlock loop={loop} header={header} actions={makeActions({ numbers: new Map([['if-1', '1.1'], ['t1', '1.1.1']]) })} />);
+    expect(screen.getByTestId('if-block')).toHaveClass('step-block--if');
+    expect(screen.getByText('If image x is visible')).toBeInTheDocument();
+    expect(screen.getByText('1.1.1')).toBeInTheDocument();
+    expect(screen.getByTestId('if-then-add-break')).toBeInTheDocument();
   });
 });

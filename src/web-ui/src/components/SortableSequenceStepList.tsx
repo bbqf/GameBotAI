@@ -2,12 +2,11 @@ import React from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { SortableStepItem } from './SortableStepItem';
 import { DropIndicator, dropIndicatorBefore } from './DropIndicator';
-import type { ReorderableListItem } from './ReorderableList';
+import { StepRow } from './steps/StepRow';
+import type { StepListItem } from './steps/stepListTypes';
 
 type SortableSequenceStepListProps = {
-  items: ReorderableListItem[];
-  onDelete: (item: ReorderableListItem) => void;
-  onEdit?: (item: ReorderableListItem) => void;
+  items: StepListItem[];
   disabled?: boolean;
   emptyMessage?: string;
   activeId?: string | null;
@@ -16,8 +15,6 @@ type SortableSequenceStepListProps = {
 
 export const SortableSequenceStepList: React.FC<SortableSequenceStepListProps> = ({
   items,
-  onDelete,
-  onEdit,
   disabled,
   emptyMessage = 'No steps added yet.',
   activeId,
@@ -27,28 +24,37 @@ export const SortableSequenceStepList: React.FC<SortableSequenceStepListProps> =
   const indicatorBefore = dropIndicatorBefore(ids, activeId ?? null, overId ?? null);
 
   if (items.length === 0) {
-    return <div className="reorderable-list"><div className="empty-state">{emptyMessage}</div></div>;
+    return <div className="step-list"><div className="empty-state">{emptyMessage}</div></div>;
   }
 
   return (
-    <div className="reorderable-list">
+    <div className="step-list" data-testid="step-list">
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {items.map((item, index) => (
           <React.Fragment key={item.id}>
             {indicatorBefore === index && <DropIndicator />}
-            <div className="reorderable-list__item">
-              <SortableStepItem id={item.id} scopeId="root" disabled={disabled}>
-                <div className="reorderable-list__content">
-                  <div className="reorderable-list__label">{item.label}</div>
-                  {item.description && <div className="reorderable-list__description">{item.description}</div>}
-                  {item.details && <div className="reorderable-list__details">{item.details}</div>}
-                </div>
-                <div className="reorderable-list__controls">
-                  {onEdit && <button type="button" onClick={() => onEdit(item)} disabled={disabled}>Edit</button>}
-                  <button type="button" onClick={() => onDelete(item)} disabled={disabled}>Delete</button>
-                </div>
-              </SortableStepItem>
-            </div>
+            <SortableStepItem id={item.id} scopeId="root" disabled={disabled}>
+              {(handle) => {
+                const row = (
+                  <StepRow
+                    id={item.id}
+                    number={item.number}
+                    kind={item.kind}
+                    icon={item.icon}
+                    title={item.title}
+                    detail={item.detail}
+                    selected={item.selected}
+                    editDisabled={item.editDisabled}
+                    disabled={disabled}
+                    dragHandle={handle}
+                    onEdit={item.onEdit}
+                    onDuplicate={item.onDuplicate}
+                    menu={item.menu}
+                  />
+                );
+                return item.renderBlock ? item.renderBlock(row) : row;
+              }}
+            </SortableStepItem>
           </React.Fragment>
         ))}
         {indicatorBefore === items.length && <DropIndicator />}

@@ -156,27 +156,11 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 /* The dropdown keeps an accessible "Add command" label, but the visible column header is "Command". */
 .sequence-add-col .dropdown-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* Compact single-row steps: name + inline condition/dropdown + delete on one line (wraps if needed) */
-.sortable-step-item { align-items: center; }
-.sortable-step-item .reorderable-list__content { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gb-space-2) var(--gb-space-3); flex: 1 1 auto; min-width: 0; }
-.sortable-step-item .reorderable-list__label { flex: 0 0 auto; }
-.sortable-step-item .reorderable-list__details { flex: 1 1 auto; align-items: center; flex-wrap: wrap; overflow-x: visible; }
-/* Condition fields render label-beside-control so a simple step is a single line; they wrap when a condition adds fields. */
-.sortable-step-item .reorderable-list__details .sequence-step-condition-field { flex-direction: row; align-items: center; gap: 6px; flex: 0 0 auto; }
-.sortable-step-item .reorderable-list__details .sequence-step-condition-field label { margin-bottom: 0; white-space: nowrap; }
 /* Keep logical condition pairs together (image id + similarity, step ref + expected state):
    the pair stays on one line and wraps to the next line as a single unit. */
 .sequence-step-condition-pair { display: flex; align-items: center; gap: var(--gb-space-3); flex: 0 0 auto; }
 
-/* Between-step separators — dashed + muted, to distinguish from the solid top/bottom section separators */
-#sequence-steps .reorderable-list__item:not(:last-child),
-#sequence-edit-steps .reorderable-list__item:not(:last-child) {
-  border-bottom: 1px dashed var(--gb-color-border);
-  padding-bottom: var(--gb-space-2);
-}
-
-/* Loop header on one line: "Count × <n>  Remove Loop" (condition loops wrap their fields) */
-.loop-block__header-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gb-space-2); }
+/* The loop header fields in the step panel (feature 208) */
 .loop-block-header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gb-space-2); }
 .loop-block-header__badge { font-weight: 600; }
 .loop-block-header__count-field,
@@ -195,11 +179,9 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 .queue-entries .queue-entry-add { margin-top: var(--gb-space-2); margin-left: 40px; display: inline-flex; align-items: center; gap: var(--gb-space-2); }
 
 /* Drag-and-drop */
-.loop-block--drop-invalid { outline: 2px solid #d32f2f; opacity: 0.7; }
-.sortable-step-item { display: flex; align-items: flex-start; }
-.sortable-step-item__handle { flex-shrink: 0; line-height: 1; padding-top: 2px; }
-.drop-indicator { height: 2px; background: #4a90d9; border-radius: 1px; margin: 2px 4px; position: relative; pointer-events: none; }
-.drop-indicator::before { content: ''; display: block; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; background: #4a90d9; border-radius: 50%; }
+.loop-block--drop-invalid { outline: 2px solid var(--gb-color-danger); opacity: 0.7; }
+.drop-indicator { height: 2px; background: var(--gb-color-primary); border-radius: 1px; margin: 2px 4px; position: relative; pointer-events: none; }
+.drop-indicator::before { content: ''; display: block; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; background: var(--gb-color-primary); border-radius: 50%; }
 
 /* Feature 168: friendly parameters. The card, the field components, the preview, and the phone rules. */
 .parameter-declarations-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gb-space-4); align-items: start; }

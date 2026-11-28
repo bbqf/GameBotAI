@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-11-28 (features 203, 204, 205, 206, and 207)
+Last reviewed: 2026-11-28 (features 203, 204, 205, 206, 207, and 208)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -177,6 +177,13 @@ The buttons are flat. They have no gradient and do not move on hover.
 - **E5. Row actions.** Desktop: Edit, Duplicate, and "⋮". Phone: "⋮" only.
 - **E6. Edit a step.** On the desktop a side panel opens (rule D2). On the phone a form page opens.
 
+Implementation (feature 208): `StepRow` is the row and `StepBlock` is the block (E1 to E3). The number follows the tree: "2", "2.1",
+and the else steps of an if continue the count after the then steps. Add rows ("Add step to loop", "Add step to then") end each
+child list. The side panel is `StepEditorPanel`. It edits a draft copy; Cancel, the close icon, and Escape drop the draft, and
+**Apply** writes it into the form. Edit on another row with a changed draft asks "Drop the changes to this step?". The Sequences
+page and the command form use the same rows. The block colors are the tokens `--gb-color-block-loop` and `--gb-color-block-if`
+(with `-soft` and `-bg` forms).
+
 ## 11. Dialogs and panels
 
 - **D1. Confirmation dialog.** One design for all confirmations. The title is a question with the number of items
@@ -210,7 +217,9 @@ Use this list together with the [phone checklist](mobile-ui-principles.md#checkl
 The shared components are in `src/web-ui/src/components/ui/`. Import them from `components/ui`. Each component uses
 only the tokens of section 1, and each hover rule is inside `@media (hover: hover)`.
 
-- **Icon, icons.ts**: the one icon set. Rule: all icons come from the shared icon set (checklist).
+- **Icon, icons.ts**: the one icon set. Rule: all icons come from the shared icon set (checklist). Feature 208 adds `loop`, `branch`, `tap`, `timer`, and `image`.
+- **StepRow, StepBlock, StepAddRow** (`components/steps/`): one 56 px step row, the block with a colored left border, and the add row (rules E1 to E3).
+- **StepEditorPanel** (`components/steps/`): the side panel of one step with a draft, Cancel, and Apply (rules E6 and D2).
 - **Button**: variants `primary`, `secondary`, `danger-outline`, and `danger`. 40 px high. Rule: the red color
   is for danger only (section 11, D1).
 - **IconButton**: an icon with a required accessible name and a tooltip. 36 px, and 44 px on the phone. Rule: row
