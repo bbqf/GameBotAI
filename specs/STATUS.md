@@ -236,6 +236,7 @@ Status vocabulary:
 | 206 | Commands and Games pages on the shared UI components | Implemented |
 | 207 | Sequences list and form page on the shared UI components | Implemented |
 | 208 | New step editor (rows, blocks, side panel) for Sequences and the command form | Implemented |
+| 209 | Images and Backup & Restore pages on the shared UI components | Implemented |
 
 ## Numbering notes
 

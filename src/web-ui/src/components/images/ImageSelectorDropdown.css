@@ -163,7 +163,10 @@
 /* ImageThumbnail */
 
 .image-thumbnail--placeholder {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gb-color-text-muted);
   width: 32px;
   height: 32px;
   background: var(--gb-color-surface-strong);

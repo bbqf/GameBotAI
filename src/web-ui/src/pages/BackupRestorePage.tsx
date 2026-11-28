@@ -9,18 +9,33 @@ import {
 } from '../services/backup';
 import { listCommands, CommandDto } from '../services/commands';
 import { getJson } from '../lib/api';
+import { FormSection } from '../components/unified/FormLayout';
+import { Button, CheckboxList, ConfirmDialog, FooterBar, PageHeader, SegmentedControl } from '../components/ui';
 
 type SequenceItem = { id: string; name: string };
+
+type Mode = 'backup' | 'restore';
 
 type RestorePhase =
   | { kind: 'idle' }
   | { kind: 'uploading' }
   | { kind: 'conflict_report'; report: ConflictReport; file: File }
-  | { kind: 'applying' }
+  | { kind: 'applying'; report: ConflictReport }
   | { kind: 'success'; result: RestoreResult }
   | { kind: 'error'; message: string };
 
+const MODE_OPTIONS: Array<{ value: Mode; label: string }> = [
+  { value: 'backup', label: 'Backup' },
+  { value: 'restore', label: 'Restore' },
+];
+
+const conflictCount = (report: ConflictReport) =>
+  report.conflictingCommandNames.length + report.conflictingSequenceNames.length + report.conflictingImageIds.length;
+
+const totalCount = (report: ConflictReport) => report.totalCommands + report.totalSequences + report.totalImages;
+
 export const BackupRestorePage: React.FC = () => {
+  const [mode, setMode] = useState<Mode>('backup');
   const [commands, setCommands] = useState<CommandDto[]>([]);
   const [sequences, setSequences] = useState<SequenceItem[]>([]);
   const [loadingLists, setLoadingLists] = useState(true);
@@ -32,6 +47,8 @@ export const BackupRestorePage: React.FC = () => {
   const [backupError, setBackupError] = useState<string | null>(null);
 
   const [restorePhase, setRestorePhase] = useState<RestorePhase>({ kind: 'idle' });
+  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -56,31 +73,8 @@ export const BackupRestorePage: React.FC = () => {
     return () => { cancelled = true; };
   }, []);
 
-  const toggleCommand = (id: string) =>
-    setSelectedCommandIds(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-
-  const toggleSequence = (id: string) =>
-    setSelectedSequenceIds(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-
-  const selectAllCommands = () =>
-    setSelectedCommandIds(prev =>
-      prev.size === commands.length ? new Set() : new Set(commands.map(c => c.id))
-    );
-
-  const selectAllSequences = () =>
-    setSelectedSequenceIds(prev =>
-      prev.size === sequences.length ? new Set() : new Set(sequences.map(s => s.id))
-    );
-
-  const nothingSelected = selectedCommandIds.size === 0 && selectedSequenceIds.size === 0;
+  const selectedCount = selectedCommandIds.size + selectedSequenceIds.size;
+  const nothingSelected = selectedCount === 0;
   const nothingAvailable = commands.length === 0 && sequences.length === 0;
 
   const handleDownloadBackup = async () => {
@@ -102,6 +96,7 @@ export const BackupRestorePage: React.FC = () => {
   const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setSelectedFileName(file.name);
     setRestorePhase({ kind: 'uploading' });
     try {
       const report = await validateRestore(file);
@@ -113,9 +108,10 @@ export const BackupRestorePage: React.FC = () => {
   }, []);
 
   const handleConfirmRestore = async () => {
+    setConfirmOpen(false);
     if (restorePhase.kind !== 'conflict_report') return;
-    const { file } = restorePhase;
-    setRestorePhase({ kind: 'applying' });
+    const { file, report } = restorePhase;
+    setRestorePhase({ kind: 'applying', report });
     try {
       const result = await applyRestore(file);
       if (result.rolledBack) {
@@ -128,160 +124,176 @@ export const BackupRestorePage: React.FC = () => {
     }
   };
 
-  const handleCancelRestore = () => setRestorePhase({ kind: 'idle' });
+  const handleCancelRestore = () => {
+    setConfirmOpen(false);
+    setSelectedFileName(null);
+    setRestorePhase({ kind: 'idle' });
+  };
 
-  return (
-    <div className="backup-restore-page">
-      <section className="backup-section">
-        <h2>Backup</h2>
-        {loadingLists && <p>Loading...</p>}
-        {listsError && <p className="error">{listsError}</p>}
-        {!loadingLists && !listsError && nothingAvailable && (
-          <p className="empty-state">No commands or sequences exist yet. Create some content first.</p>
-        )}
-        {!loadingLists && !listsError && !nothingAvailable && (
-          <>
-            <div className="selection-groups">
-              {commands.length > 0 && (
-                <div className="selection-group">
-                  <div className="group-header">
-                    <strong>Commands</strong>
-                    <button type="button" onClick={selectAllCommands}>
-                      {selectedCommandIds.size === commands.length ? 'Deselect All' : 'Select All'}
-                    </button>
-                  </div>
-                  {commands.map(c => (
-                    <label key={c.id}>
-                      <input
-                        type="checkbox"
-                        checked={selectedCommandIds.has(c.id)}
-                        onChange={() => toggleCommand(c.id)}
-                      />
-                      {c.name}
-                    </label>
-                  ))}
-                </div>
-              )}
-              {sequences.length > 0 && (
-                <div className="selection-group">
-                  <div className="group-header">
-                    <strong>Sequences</strong>
-                    <button type="button" onClick={selectAllSequences}>
-                      {selectedSequenceIds.size === sequences.length ? 'Deselect All' : 'Select All'}
-                    </button>
-                  </div>
-                  {sequences.map(s => (
-                    <label key={s.id}>
-                      <input
-                        type="checkbox"
-                        checked={selectedSequenceIds.has(s.id)}
-                        onChange={() => toggleSequence(s.id)}
-                      />
-                      {s.name}
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={handleDownloadBackup}
-              disabled={nothingSelected || backupLoading}
-            >
-              {backupLoading ? 'Generating backup…' : 'Download Backup'}
-            </button>
-            {backupError && <p className="error">{backupError}</p>}
-          </>
-        )}
-      </section>
+  const report = restorePhase.kind === 'conflict_report' || restorePhase.kind === 'applying' ? restorePhase.report : null;
+  const applying = restorePhase.kind === 'applying';
+  const total = report ? totalCount(report) : 0;
+  const conflicts = report ? conflictCount(report) : 0;
+  const showFileCard = restorePhase.kind === 'idle' || restorePhase.kind === 'uploading' || report !== null;
 
-      <section className="restore-section">
-        <h2>Restore</h2>
-
-        {restorePhase.kind === 'idle' && (
-          <>
-            <p>Select a backup archive (.zip) to restore commands, sequences, and images.</p>
-            <label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".zip"
-                onChange={handleFileChange}
-                style={{ display: 'none' }}
-                data-testid="restore-file-input"
+  const renderBackup = () => (
+    <>
+      {loadingLists && <p>Loading...</p>}
+      {!loadingLists && !listsError && nothingAvailable && (
+        <p className="empty-state">No commands or sequences exist yet. Create some content first.</p>
+      )}
+      {!loadingLists && !listsError && !nothingAvailable && (
+        <>
+          <FormSection title="What to include" id="backup-include">
+            {commands.length > 0 && (
+              <CheckboxList
+                ariaLabel="Commands to include"
+                title="Commands"
+                items={commands.map((c) => ({ id: c.id, label: c.name }))}
+                selected={selectedCommandIds}
+                onChange={setSelectedCommandIds}
+                disabled={backupLoading}
               />
-              <button type="button" onClick={() => fileInputRef.current?.click()}>
-                Upload &amp; Check Archive
-              </button>
-            </label>
-          </>
-        )}
+            )}
+            {sequences.length > 0 && (
+              <CheckboxList
+                ariaLabel="Sequences to include"
+                title="Sequences"
+                items={sequences.map((s) => ({ id: s.id, label: s.name }))}
+                selected={selectedSequenceIds}
+                onChange={setSelectedSequenceIds}
+                disabled={backupLoading}
+              />
+            )}
+          </FormSection>
+          <FooterBar
+            left={<span className="ui-muted">{selectedCount} items selected</span>}
+            right={(
+              <Button
+                variant="primary"
+                icon="download"
+                onClick={() => void handleDownloadBackup()}
+                disabled={nothingSelected || backupLoading}
+              >
+                {backupLoading ? 'Generating backup…' : 'Download backup'}
+              </Button>
+            )}
+          />
+        </>
+      )}
+    </>
+  );
 
-        {restorePhase.kind === 'uploading' && <p>Checking archive for conflicts…</p>}
+  const renderRestore = () => (
+    <>
+      {showFileCard && (
+        <FormSection title="1. Select a backup file" description="Select a backup file (.zip) to restore commands, sequences, and images." id="restore-select">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".zip"
+            onChange={handleFileChange}
+            style={{ display: 'none' }}
+            data-testid="restore-file-input"
+          />
+          <div className="ui-capture-actions">
+            <Button
+              variant="secondary"
+              icon="upload"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={restorePhase.kind === 'uploading' || applying}
+            >
+              Select file…
+            </Button>
+            {selectedFileName && <span className="ui-mono" data-testid="restore-file-name">{selectedFileName}</span>}
+          </div>
+          {restorePhase.kind === 'uploading' && <p role="status">Checking the file for conflicts…</p>}
+        </FormSection>
+      )}
 
-        {restorePhase.kind === 'applying' && <p>Restoring… please wait.</p>}
-
-        {restorePhase.kind === 'conflict_report' && (
-          <div className="conflict-dialog" role="dialog" aria-modal="true">
-            <h3>Restore Confirmation</h3>
+      {report && (
+        <>
+          <FormSection title="2. Check the content" id="restore-check">
             <p>
-              Archive contains {restorePhase.report.totalCommands} command(s),{' '}
-              {restorePhase.report.totalSequences} sequence(s), and{' '}
-              {restorePhase.report.totalImages} image(s).
+              {report.totalCommands} commands, {report.totalSequences} sequences, {report.totalImages} images
             </p>
-            {restorePhase.report.hasConflicts && (
+            {report.hasConflicts ? (
               <div className="conflict-details">
-                <p className="warning">
-                  The following existing objects will be <strong>overwritten</strong>:
-                </p>
-                {restorePhase.report.conflictingCommandNames.length > 0 && (
+                <p>These items exist and will be replaced:</p>
+                {report.conflictingCommandNames.length > 0 && (
                   <>
-                    <strong>Commands:</strong>
-                    <ul>{restorePhase.report.conflictingCommandNames.map(n => <li key={n}>{n}</li>)}</ul>
+                    <strong>Commands</strong>
+                    <ul>{report.conflictingCommandNames.map(n => <li key={n}>{n}</li>)}</ul>
                   </>
                 )}
-                {restorePhase.report.conflictingSequenceNames.length > 0 && (
+                {report.conflictingSequenceNames.length > 0 && (
                   <>
-                    <strong>Sequences:</strong>
-                    <ul>{restorePhase.report.conflictingSequenceNames.map(n => <li key={n}>{n}</li>)}</ul>
+                    <strong>Sequences</strong>
+                    <ul>{report.conflictingSequenceNames.map(n => <li key={n}>{n}</li>)}</ul>
                   </>
                 )}
-                {restorePhase.report.conflictingImageIds.length > 0 && (
+                {report.conflictingImageIds.length > 0 && (
                   <>
-                    <strong>Images:</strong>
-                    <ul>{restorePhase.report.conflictingImageIds.map(id => <li key={id}>{id}</li>)}</ul>
+                    <strong>Images</strong>
+                    <ul>{report.conflictingImageIds.map(id => <li key={id}>{id}</li>)}</ul>
                   </>
                 )}
               </div>
+            ) : (
+              <p>No conflicts.</p>
             )}
-            {!restorePhase.report.hasConflicts && <p>No conflicts detected.</p>}
-            <div className="dialog-actions">
-              <button type="button" onClick={handleCancelRestore}>Cancel</button>
-              <button type="button" onClick={handleConfirmRestore}>
-                {restorePhase.report.hasConflicts ? 'Confirm Overwrite' : 'Confirm Restore'}
-              </button>
-            </div>
-          </div>
-        )}
+          </FormSection>
+          <FooterBar
+            left={<span className="ui-muted">{total} items · {conflicts} replaced</span>}
+            right={(
+              <>
+                <Button variant="secondary" onClick={handleCancelRestore} disabled={applying}>Cancel</Button>
+                <Button variant="primary" onClick={() => setConfirmOpen(true)} disabled={applying}>Restore</Button>
+              </>
+            )}
+          />
+        </>
+      )}
+    </>
+  );
 
-        {restorePhase.kind === 'success' && (
-          <div className="restore-success">
-            <p>
-              Restore complete: {restorePhase.result.restoredCommands} command(s),{' '}
-              {restorePhase.result.restoredSequences} sequence(s),{' '}
-              {restorePhase.result.restoredImages} image(s) restored.
-            </p>
-            <button type="button" onClick={handleCancelRestore}>Restore Another</button>
+  return (
+    <div className="backup-restore-page">
+      <PageHeader title="Backup & Restore" />
+      <SegmentedControl ariaLabel="Mode" options={MODE_OPTIONS} value={mode} onChange={setMode} />
+      <div className="ui-message-area">
+        {listsError && <div className="form-error" role="alert">{listsError}</div>}
+        {backupError && mode === 'backup' && <div className="form-error" role="alert">{backupError}</div>}
+        {mode === 'restore' && applying && <div className="form-hint" role="status">Restoring…</div>}
+        {mode === 'restore' && restorePhase.kind === 'success' && (
+          <div className="form-hint" role="status">
+            <span>
+              Restore complete: {restorePhase.result.restoredCommands} commands,{' '}
+              {restorePhase.result.restoredSequences} sequences,{' '}
+              {restorePhase.result.restoredImages} images restored.
+            </span>{' '}
+            <Button variant="secondary" onClick={handleCancelRestore}>Restore another file</Button>
           </div>
         )}
-
-        {restorePhase.kind === 'error' && (
-          <div className="restore-error">
-            <p className="error">{restorePhase.message}</p>
-            <button type="button" onClick={handleCancelRestore}>Try Again</button>
+        {mode === 'restore' && restorePhase.kind === 'error' && (
+          <div className="form-error" role="alert">
+            <span>{restorePhase.message}</span>{' '}
+            <Button variant="secondary" onClick={handleCancelRestore}>Try again</Button>
           </div>
         )}
-      </section>
+      </div>
+      <div className="ui-form">
+        {mode === 'backup' ? renderBackup() : renderRestore()}
+      </div>
+      <ConfirmDialog
+        open={confirmOpen}
+        title={`Restore ${total} items?`}
+        message={conflicts > 0 ? `${conflicts} items will be replaced. You cannot undo this.` : 'No item will be replaced.'}
+        confirmText="Restore"
+        danger={conflicts > 0}
+        onConfirm={() => void handleConfirmRestore()}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 };

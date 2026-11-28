@@ -1,3 +1,4 @@
+import { Buffer } from 'buffer';
 import type { Page } from '@playwright/test';
 
 /**
@@ -28,7 +29,32 @@ export type AuthoringMockState = {
   calls: string[];
   /** The ids whose delete answers 409 with references. */
   conflictIds: Set<string>;
+  /** Feature 209: the ids that `GET /api/images` returns. The default is none. */
+  imageIds: string[];
+  /** Feature 209: the answer of the restore check. */
+  restoreReport: {
+    hasConflicts: boolean;
+    conflictingCommandNames: string[];
+    conflictingSequenceNames: string[];
+    conflictingImageIds: string[];
+    totalCommands: number;
+    totalSequences: number;
+    totalImages: number;
+  };
 };
+
+/** A valid 1 x 1 PNG. */
+const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+export const defaultRestoreReport = (): AuthoringMockState['restoreReport'] => ({
+  hasConflicts: true,
+  conflictingCommandNames: ['Open shop', 'Close shop'],
+  conflictingSequenceNames: ['Daily farm'],
+  conflictingImageIds: [],
+  totalCommands: 100,
+  totalSequences: 100,
+  totalImages: 9,
+});
 
 export const defaultGames = (): MockGame[] => [
   { id: 'g1', name: 'Alpha Game', packageName: 'com.example.alpha' },
@@ -55,7 +81,7 @@ export const defaultSequences = (): MockSequence[] => [
 const references = { sequences: [{ id: 's1', name: 'Daily farm' }, { id: 's2', name: 'Night farm' }] };
 
 export const mockAuthoringApi = async (page: Page): Promise<AuthoringMockState> => {
-  const state: AuthoringMockState = { games: defaultGames(), commands: defaultCommands(), sequences: defaultSequences(), calls: [], conflictIds: new Set() };
+  const state: AuthoringMockState = { games: defaultGames(), commands: defaultCommands(), sequences: defaultSequences(), calls: [], conflictIds: new Set(), imageIds: [], restoreReport: defaultRestoreReport() };
 
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) =>
     route.fulfill({ status: 200, headers: { 'content-type': 'text/css' }, body: '' }));
@@ -67,6 +93,32 @@ export const mockAuthoringApi = async (page: Page): Promise<AuthoringMockState> 
     const method = request.method();
     state.calls.push(`${method} ${path}`);
     const ok = (body: unknown) => route.fulfill({ status: 200, headers: json, body: JSON.stringify(body) });
+
+    // Feature 209: the images routes. A test fills `state.imageIds` to get a list.
+    if (path === '/api/images' && method === 'GET') return ok({ ids: state.imageIds });
+    const imageMeta = /^\/api\/images\/([^/]+)\/metadata$/.exec(path);
+    if (imageMeta && method === 'GET') {
+      return ok({ id: decodeURIComponent(imageMeta[1]), contentType: 'image/png', sizeBytes: tinyPng.length, filename: 'image.png', updatedAtUtc: '2026-01-02T03:04:05Z' });
+    }
+    const imageItem = /^\/api\/images\/([^/]+)$/.exec(path);
+    if (imageItem && imageItem[1] !== 'detect' && imageItem[1] !== 'crop') {
+      const imageId = decodeURIComponent(imageItem[1]);
+      if (method === 'GET') return route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: tinyPng });
+      if (method === 'DELETE') {
+        state.imageIds = state.imageIds.filter((x) => x.toLowerCase() !== imageId.toLowerCase());
+        return route.fulfill({ status: 204, headers: json, body: '' });
+      }
+    }
+    if (path === '/api/images' && method === 'POST') return route.fulfill({ status: 201, headers: json, body: JSON.stringify({ id: 'new', overwrite: false }) });
+
+    // Feature 209: the backup and restore routes.
+    if (path === '/api/authoring/backup' && method === 'POST') {
+      return route.fulfill({ status: 200, headers: { 'content-type': 'application/zip', 'content-disposition': 'attachment; filename="backup.zip"' }, body: 'zip' });
+    }
+    if (path === '/api/authoring/restore/dry-run' && method === 'POST') return ok(state.restoreReport);
+    if (path === '/api/authoring/restore/apply' && method === 'POST') {
+      return ok({ restoredCommands: state.restoreReport.totalCommands, restoredSequences: state.restoreReport.totalSequences, restoredImages: state.restoreReport.totalImages, rolledBack: false });
+    }
 
     const match = /^\/api\/(games|commands|sequences)(?:\/([^/]+))?$/.exec(path);
     if (!match) return ok([]);

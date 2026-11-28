@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../../lib/api';
+import { Button } from '../ui/Button';
 import { CropResponse, cropImageFromCapture, fetchEmulatorScreenshot } from '../../services/images';
 
 const MIN_SIZE = 16;
@@ -251,11 +252,10 @@ export const EmulatorCaptureCropper: React.FC<EmulatorCaptureCropperProps> = ({ 
 
   return (
     <section className="capture-panel" aria-label="Capture and crop emulator screenshot">
-      <h3>Capture from emulator</h3>
       <div className="row">
-        <button type="button" onClick={() => void handleCapture()} disabled={capturing}>
+        <Button onClick={() => void handleCapture()} disabled={capturing}>
           {capturing ? 'Capturing…' : 'Capture emulator screenshot'}
-        </button>
+        </Button>
         {capture && capture.naturalWidth > 0 && (
           <div className="capture-meta">Captured {capture.naturalWidth}×{capture.naturalHeight}px</div>
         )}
@@ -320,12 +320,12 @@ export const EmulatorCaptureCropper: React.FC<EmulatorCaptureCropperProps> = ({ 
       {error && <div className="form-error" role="alert">{error}</div>}
       {status && <div className="form-hint" role="status">{status}</div>}
       <div className="row">
-        <button type="button" onClick={() => void handleSave()} disabled={!canSave || saving}>
+        <Button variant="primary" onClick={() => void handleSave()} disabled={!canSave || saving}>
           {saving ? 'Saving…' : 'Save crop'}
-        </button>
-        <button type="button" onClick={() => setSelection(null)} disabled={!capture}>
+        </Button>
+        <Button onClick={() => setSelection(null)} disabled={!capture}>
           Clear selection
-        </button>
+        </Button>
       </div>
     </section>
   );

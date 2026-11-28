@@ -18,6 +18,6 @@ test('shows not found state when image missing', async ({ page }) => {
   });
 
   await page.goto('/?tab=Images');
-  await page.getByRole('button', { name: 'ghost' }).click();
+  await page.getByTestId('image-row-ghost').click();
   await expect(page.getByText(/Image not found/i)).toBeVisible();
 });
