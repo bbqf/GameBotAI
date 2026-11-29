@@ -93,21 +93,26 @@ describe('Execution page layout (feature 212)', () => {
     await screen.findByRole('list', { name: 'Running sessions' });
     // The first game and device are selected, so the help names the session of Game One on emu-1.
     // findBy: the game list and the device list load after the session list, so the text can come one render later.
-    expect(await screen.findByText('Runs in the selected session: Game One · emu-1.')).toBeInTheDocument();
+    expect(await screen.findByText('Runs in the selected session: Game One · emu-1.', undefined, { timeout: 5000 })).toBeInTheDocument();
     first.unmount();
 
     runningMock.mockResolvedValue([] as any);
     render(<ExecutionPage />);
-    expect(await screen.findByText('Start or select a session first.')).toBeInTheDocument();
+    // The waits are long because the lists load slowly when all test suites run at the same time.
+    expect(await screen.findByText('Start or select a session first.', undefined, { timeout: 5000 })).toBeInTheDocument();
+    // The button is disabled until the command list loads; a click before that does nothing.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run command' })).toBeEnabled(), { timeout: 5000 });
     fireEvent.click(screen.getByRole('button', { name: 'Run command' }));
-    expect(await screen.findByText('No running session available. Start a session first.')).toBeInTheDocument();
+    expect(await screen.findByText('No running session available. Start a session first.', undefined, { timeout: 5000 })).toBeInTheDocument();
     expect(forceMock).not.toHaveBeenCalled();
-  });
+    // The test renders the page two times, so it can take more than the 5 s default when all suites run together.
+  }, 20000);
 
   it('shows a command error in the card of the command, not in the session card', async () => {
     forceMock.mockRejectedValue(new Error('Command failed'));
     render(<ExecutionPage />);
     await screen.findByRole('list', { name: 'Running sessions' });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Run command' })).toBeEnabled());
 
     fireEvent.click(screen.getByRole('button', { name: 'Run command' }));
 

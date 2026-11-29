@@ -20,7 +20,7 @@ const formatDate = (value?: string) => {
 export const RunDetails: React.FC<RunDetailsProps> = ({ loading, session, gameName }) => {
   if (loading) {
     return (
-      <div className="run-details" aria-busy="true" aria-label="Run details loading">
+      <div className="run-details run-details--loading" aria-busy="true" aria-label="Run details loading">
         <div className="run-details__header">
           <div className="skeleton-line skeleton-line--wide" />
           <div className="skeleton-line" style={{ width: 120 }} />
@@ -39,34 +39,24 @@ export const RunDetails: React.FC<RunDetailsProps> = ({ loading, session, gameNa
     return <div className="form-hint">Select a running session to see details.</div>;
   }
 
+  // The shared key-value block (rule P3): the muted label on the left, the value on the right.
+  const rows: Array<[string, React.ReactNode]> = [
+    ['Session', <span key="v" className="run-details__mono">{session.sessionId}</span>],
+    // The shared chip, the same as in the session row (feature 212).
+    ['Status', <StatusChip key="v" {...sessionStatusChip(session.status)} testId="run-details-status" />],
+    ['Game', gameName || session.gameId],
+    ['Device', <span key="v" className="run-details__mono">{session.emulatorId || '—'}</span>],
+    ['Started', formatDate(session.startedAtUtc)],
+    ['Last heartbeat', formatDate(session.lastHeartbeatUtc)]
+  ];
   return (
-    <div className="run-details" aria-label="Run details">
-      <div className="run-details__header">
-        <div>
-          <div className="run-details__label">Session</div>
-          <div className="run-details__value">{session.sessionId}</div>
+    <dl className="ui-kv run-details" aria-label="Run details">
+      {rows.map(([label, value]) => (
+        <div className="ui-kv__row" key={label}>
+          <dt className="ui-kv__label">{label}</dt>
+          <dd className="ui-kv__value">{value}</dd>
         </div>
-        {/* The shared chip, the same as in the session row (feature 212). */}
-        <StatusChip {...sessionStatusChip(session.status)} testId="run-details-status" />
-      </div>
-      <div className="run-details__meta">
-        <div>
-          <div className="run-details__label">Game</div>
-          <div className="run-details__value">{gameName || session.gameId}</div>
-        </div>
-        <div>
-          <div className="run-details__label">Emulator</div>
-          <div className="run-details__value">{session.emulatorId || '—'}</div>
-        </div>
-        <div>
-          <div className="run-details__label">Started</div>
-          <div className="run-details__value">{formatDate(session.startedAtUtc)}</div>
-        </div>
-        <div>
-          <div className="run-details__label">Last heartbeat</div>
-          <div className="run-details__value">{formatDate(session.lastHeartbeatUtc)}</div>
-        </div>
-      </div>
-    </div>
+      ))}
+    </dl>
   );
 };

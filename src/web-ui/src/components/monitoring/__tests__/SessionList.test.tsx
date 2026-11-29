@@ -21,7 +21,9 @@ describe('SessionList desktop', () => {
     const first = screen.getByTestId('session-row-1');
     expect(within(first).getByText('Farm gold')).toBeInTheDocument();
     expect(within(first).getByText('Daily')).toBeInTheDocument();
-    expect(within(first).getByText('Live', { selector: 'td' })).toBeInTheDocument();
+    // The device state is the shared chip, in the same color as the Live state chip (rule S1).
+    expect(within(first).getByTestId('device-live-chip')).toHaveTextContent('Live');
+    expect(within(first).getByTestId('device-live-chip')).toHaveClass('ui-chip--done');
     const second = screen.getByTestId('session-row-2');
     expect(within(second).getAllByText('—')).toHaveLength(3);
   });
@@ -58,6 +60,7 @@ describe('SessionList desktop', () => {
         sessions={[makeSession('1', { ownerQueueDeviceLiveness: 'not_live' }), makeSession('2', { ownerQueueDeviceLiveness: 'live' }), makeSession('3')]}
       />
     );
+    expect(within(screen.getByTestId('session-row-1')).getByTestId('not-live-chip')).toHaveClass('ui-chip--failed');
     expect(within(screen.getByTestId('session-row-1')).getByText('Not live')).toBeInTheDocument();
     expect(within(screen.getByTestId('session-row-2')).queryByText('Not live')).toBeNull();
     expect(within(screen.getByTestId('session-row-3')).queryByText('Not live')).toBeNull();

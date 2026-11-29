@@ -414,7 +414,7 @@ export const App: React.FC = () => {
           )}
         </>
       )}
-      <main className={SETTINGS_SUB_TABS.includes(activeArea) ? 'content content--plain' : 'content'}>
+      <main className="content">
         {phone && (
           <ConnectionBanner
             state={connectionState}

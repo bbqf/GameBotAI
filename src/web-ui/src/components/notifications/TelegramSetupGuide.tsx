@@ -5,7 +5,8 @@ import React from 'react';
  * (feature 120). Each step that gives a value names the form field that gets it.
  */
 export const TelegramSetupGuide: React.FC = () => (
-  <section className="telegram-setup-guide" aria-label="Telegram setup guide">
+  // A card with a heading, as the other help and form blocks (rule F2).
+  <section className="ui-card-block telegram-setup-guide" aria-label="Telegram setup guide">
     <h3>How to set up Telegram</h3>
     <ol>
       <li>Open Telegram and search for <strong>@BotFather</strong>. Open the chat with it.</li>
