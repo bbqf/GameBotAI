@@ -125,6 +125,35 @@ test.describe('Queues list layout (desktop)', () => {
     await expect(page.locator('tr.queues-row')).toHaveCount(4);
   });
 
+  test('has the filter bar on one row under the header, with 40 px controls (mockup 1)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockQueuesApi(page);
+    await page.goto('/?area=queues');
+    await expect(page.locator('tr.queues-row')).toHaveCount(5);
+
+    const search = page.getByRole('searchbox', { name: 'Filter by name' });
+    const status = page.getByRole('combobox', { name: 'Status' });
+    const searchBox = (await search.boundingBox())!;
+    const statusBox = (await status.boundingBox())!;
+    near(searchBox.height, 40);
+    near(statusBox.height, 40);
+    near(searchBox.y, statusBox.y);
+    const headerBottom = (await page.locator('.ui-page-header').first().boundingBox())!;
+    const tableTop = (await page.locator('table.queues-table').boundingBox())!.y;
+    expect(searchBox.y).toBeGreaterThanOrEqual(headerBottom.y + headerBottom.height - 1);
+    expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(tableTop + 1);
+
+    await status.selectOption('paused');
+    await expect(page.locator('tr.queues-row')).toHaveCount(1);
+    await expect(page.locator('tr.queues-row').getByTestId('queue-status')).toHaveText('Paused');
+    await status.selectOption('');
+    await search.fill('daily');
+    await expect(page.locator('tr.queues-row')).toHaveCount(1);
+    await expect(rowOf(page, 'PNS Daily')).toBeVisible();
+    await search.fill('no queue has this name');
+    await expect(page.getByText('No queues agree with the filters.')).toBeVisible();
+  });
+
   test('opens the detail page with a click on the name', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockQueuesApi(page);

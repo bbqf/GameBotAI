@@ -3,24 +3,14 @@
 /* ---- Execution logs ---- */
 .execution-logs-list { min-width: 0; }
 
-.execution-logs-filter-bar { flex-wrap: nowrap; align-items: center; }
-.execution-logs-filter-bar input,
-.execution-logs-filter-bar select {
-  flex: 0 1 auto;
-  min-width: 0;
-  height: var(--gb-size-control);
-  padding: 0 var(--gb-space-3);
-  border: 1px solid var(--gb-color-border-strong);
-  border-radius: var(--gb-radius-md);
-  background: var(--gb-color-surface);
-  color: var(--gb-color-text);
-  font: inherit;
-  font-size: 14px;
-}
-.execution-logs-filter-bar input { width: 200px; }
-.execution-logs-filter-bar select { width: 140px; }
-.execution-logs-filter-bar input[type="text"] { width: 160px; }
-.execution-logs-filter-bar .execution-logs-filter-bar__end { margin-inline-start: auto; width: 170px; }
+/* The shared filter bar styles the controls (ui.css). These rules set only the widths of this bar. */
+.ui-filter-bar.execution-logs-filter-bar { flex-wrap: nowrap; align-items: center; }
+.ui-filter-bar.execution-logs-filter-bar input,
+.ui-filter-bar.execution-logs-filter-bar select { flex: 0 1 auto; min-width: 0; }
+.ui-filter-bar.execution-logs-filter-bar input { width: 200px; }
+.ui-filter-bar.execution-logs-filter-bar select { width: 140px; }
+.ui-filter-bar.execution-logs-filter-bar input[type="text"] { width: 160px; }
+.ui-filter-bar.execution-logs-filter-bar .execution-logs-filter-bar__end { margin-inline-start: auto; width: 170px; }
 
 .execution-logs-scroll {
   width: 100%;

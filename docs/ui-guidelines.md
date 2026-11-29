@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages)
+Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages, with the Queues filter bar)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -91,7 +91,10 @@ The buttons are flat. They have no gradient and do not move on hover.
 - **H1.** The title is on the left. One primary button can be on the right. Other page actions are secondary buttons or
   go in a "⋮" menu.
 - **H2.** A detail page header has: back arrow, title, status chip (if the item has a state).
-- **H3.** The filter bar goes under the header. Filters are never inside a table header.
+- **H3.** The filter bar goes under the header. Filters are never inside a table header. The controls are 40 px high
+  and use 14 px text. Example (mockup 1): Queues has "Filter by name" and the select "Status" (All statuses, Running,
+  Paused, Stopped) on the desktop. On the phone it has only "Filter by name", over the full width and 44 px high. A
+  filter that finds no row shows an empty state; the list does not go away.
 - **H4. Page surface.** The page header and the page content are on the page background. There is no white card
   around the full page. Lists, forms, and help blocks have their own cards. The title is at the same height on all
   pages of the same navigation level.

@@ -57,6 +57,25 @@ test.describe('Queues list layout (phone)', () => {
     near((await card.boundingBox())!.height, 64);
   });
 
+  test('has the name filter over the full width, with a 44 px touch height (mockup 1)', async ({ page }) => {
+    await mockQueuesApi(page);
+    await page.goto('/?area=queues');
+    await expect(page.locator('[data-testid^="queue-card-"]')).toHaveCount(5);
+    const search = page.getByRole('searchbox', { name: 'Filter by name' });
+    const box = (await search.boundingBox())!;
+    // The list card (with its border) is the reference, not a row inside it.
+    const list = (await page.locator('ul.ui-list__phone').boundingBox())!;
+    near(box.height, 44);
+    near(box.x, list.x);
+    near(box.width, list.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(list.y + 1);
+    await expect(page.getByRole('combobox', { name: 'Status' })).toHaveCount(0);
+
+    await search.fill('paused');
+    await expect(page.locator('[data-testid^="queue-card-"]')).toHaveCount(1);
+    await expect(page.getByTestId('queue-card-q3')).toBeVisible();
+  });
+
   for (const width of [320, 360, 390]) {
     test(`has no horizontal scroll at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 640 });
