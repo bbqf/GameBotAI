@@ -124,7 +124,7 @@ describe('SequencesPage step editor (feature 208)', () => {
       openStepEditor('Command One');
       const panel = stepEditorPanel();
       expect(screen.getByRole('dialog', { name: 'Edit step' })).toBe(panel);
-      expect(within(panel).getByLabelText('Condition Type')).toBeInTheDocument();
+      expect(within(panel).getByLabelText('Condition')).toBeInTheDocument();
       expect(within(panel).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
       expect(within(panel).getByRole('button', { name: 'Apply' })).toBeInTheDocument();
       expect(screen.getByTestId('step-row')).toHaveClass('step-row--selected');
@@ -134,8 +134,8 @@ describe('SequencesPage step editor (feature 208)', () => {
       await openSequence([command('step-1', 'cmd-1')]);
       expect(screen.getByTestId('step-through-button')).toBeEnabled();
       openStepEditor('Command One');
-      fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
-      fireEvent.change(screen.getByLabelText('Image Id'), { target: { value: 'logo' } });
+      fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
+      fireEvent.change(screen.getByLabelText('Image'), { target: { value: 'logo' } });
       applyStepEditor();
 
       expect(screen.queryByRole('dialog', { name: 'Edit step' })).toBeNull();
@@ -151,7 +151,7 @@ describe('SequencesPage step editor (feature 208)', () => {
     it('Cancel keeps the step', async () => {
       await openSequence([command('step-1', 'cmd-1')]);
       openStepEditor('Command One');
-      fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
+      fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
       cancelStepEditor();
       expect(screen.queryByRole('dialog', { name: 'Edit step' })).toBeNull();
       expect(screen.getByText('No condition')).toBeInTheDocument();
@@ -161,12 +161,12 @@ describe('SequencesPage step editor (feature 208)', () => {
     it('Escape and the close icon drop the draft', async () => {
       await openSequence([command('step-1', 'cmd-1')]);
       openStepEditor('Command One');
-      fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
+      fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
       fireEvent.keyDown(stepEditorPanel(), { key: 'Escape' });
       expect(screen.queryByRole('dialog', { name: 'Edit step' })).toBeNull();
 
       openStepEditor('Command One');
-      fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
+      fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
       fireEvent.click(within(stepEditorPanel()).getByRole('button', { name: 'Close' }));
       expect(screen.queryByRole('dialog', { name: 'Edit step' })).toBeNull();
       expect(screen.getByText('No condition')).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe('SequencesPage step editor (feature 208)', () => {
       }]);
       openStepEditor('Break');
       expect(screen.getByRole('dialog', { name: 'Edit break' })).toBeInTheDocument();
-      expect(screen.getByTestId('always-break-toggle')).toBeChecked();
+      expect(screen.getByRole('radio', { name: 'Always' })).toHaveAttribute('aria-checked', 'true');
       cancelStepEditor();
 
       openStepEditor('If image x is visible');
@@ -221,8 +221,8 @@ describe('SequencesPage step editor (feature 208)', () => {
     it('edits a break condition inside a loop and applies it', async () => {
       await openSequence([{ stepId: 'loop-1', stepType: 'Loop', loop: { loopType: 'count', count: 2 }, body: [{ stepId: 'brk', stepType: 'Break', breakCondition: null }] }]);
       openStepEditor('Break');
-      fireEvent.click(screen.getByTestId('always-break-toggle'));
-      fireEvent.change(screen.getByTestId('break-image-id'), { target: { value: 'stop-sign' } });
+      fireEvent.click(screen.getByRole('radio', { name: 'When a condition is true' }));
+      fireEvent.change(screen.getByTestId('break-imageId'), { target: { value: 'stop-sign' } });
       applyStepEditor();
       expect(screen.getByText('If image stop-sign is visible')).toBeInTheDocument();
     });
@@ -230,7 +230,7 @@ describe('SequencesPage step editor (feature 208)', () => {
     it('asks "Drop the changes to this step?" when another row opens with a changed draft', async () => {
       await openSequence([command('step-1', 'cmd-1'), command('step-2', 'cmd-2')]);
       openStepEditor('Command One');
-      fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
+      fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
       fireEvent.click(screen.getByRole('button', { name: 'Edit Command Two' }));
 
       expect(within(confirmDialogElement()).getByText('Drop the changes to this step?')).toBeInTheDocument();
@@ -260,7 +260,7 @@ describe('SequencesPage step editor (feature 208)', () => {
       const hint = 'The open step has changes that are not applied.';
       openStepEditor('Command One');
       expect(screen.queryByText(hint)).toBeNull();
-      fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
+      fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
       expect(screen.getByText(hint)).toBeInTheDocument();
       // The hint goes away when the panel closes.
       cancelStepEditor();
@@ -270,7 +270,7 @@ describe('SequencesPage step editor (feature 208)', () => {
     it('Save saves the form data without the unapplied draft', async () => {
       await openSequence([command('step-1', 'cmd-1')]);
       openStepEditor('Command One');
-      fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
+      fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
       fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Daily 2' } });
       fireEvent.click(screen.getByText('Save'));
       await waitFor(() => expect(updateSequenceMock).toHaveBeenCalled());
@@ -297,7 +297,7 @@ describe('SequencesPage step editor (feature 208)', () => {
     it('the back arrow closes the page and the draft is gone', async () => {
       await openSequence([command('step-1', 'cmd-1')]);
       openStepEditor('Command One');
-      fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
+      fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
       fireEvent.click(screen.getByRole('button', { name: 'Back' }));
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Back' })).toBeNull());
       expect(screen.queryByTestId('step-editor-panel')).toBeNull();

@@ -12,10 +12,12 @@ export type ToggleProps = {
   invalid?: boolean;
   /** The id of an element that explains the switch (aria-describedby). */
   describedBy?: string;
+  /** The data-testid of the switch button. */
+  testId?: string;
 };
 
 /** An on/off switch with a text label. A click on the switch or on the label changes the value. */
-export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, label, id, disabled, hideLabel, invalid, describedBy }) => {
+export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, label, id, disabled, hideLabel, invalid, describedBy, testId }) => {
   const generated = useId();
   const switchId = id ?? generated;
   const labelId = `${switchId}-label`;
@@ -34,6 +36,7 @@ export const Toggle: React.FC<ToggleProps> = ({ checked, onChange, label, id, di
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}
         disabled={disabled}
+        data-testid={testId}
         onClick={change}
       >
         <span className="ui-toggle__knob" />

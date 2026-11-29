@@ -7,6 +7,20 @@ import type {
 import { COMMAND_STEP_OUTCOME_STATES, PARAMETER_CONDITION_OPERATORS } from '../../types/sequenceFlow';
 import { SimilarityInput } from './SimilarityInput';
 import { ImageSelectorDropdown } from '../images/ImageSelectorDropdown';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { Toggle } from '../ui/Toggle';
+import {
+  ALL_CONDITION_TYPES,
+  COMMAND_OUTCOME_STATES,
+  COMMAND_OUTCOME_TEXT,
+  COMMAND_STEP_STATE_TEXT,
+  CONDITION_TYPE_TEXT,
+  OPERATOR_NAME,
+  OPERATOR_SIGN,
+  SIMILARITY_HELP,
+  type ConditionType,
+} from './conditionText';
+import { ConditionStepsContext, type StepOption } from './conditionSteps';
 
 /** A declared parameter of the sequence, as the parameter condition needs it (feature 193). */
 export type ConditionParameter = { name: string; type: 'text' | 'number' };
@@ -19,6 +33,12 @@ export type ConditionFieldsProps = {
   testIdPrefix?: string;
   /** The declared parameters of the sequence, for the name of a parameter condition (feature 193). */
   parameters?: ConditionParameter[];
+  /** The condition types in the type select. The default is all 5. */
+  allowedTypes?: readonly ConditionType[];
+  /** The help text under the NOT switch. No text shows when it is empty. */
+  negateHelp?: string;
+  /** The steps that the "Step" select lists. It has priority over ConditionStepsContext. */
+  steps?: StepOption[];
 };
 
 /**
@@ -47,201 +67,239 @@ export const toParameterConditionValue = (
 };
 
 /**
- * Shared condition editor used by while/repeat-until loop headers and if-block headers,
- * guaranteeing identical condition controls across both block types (feature 067, FR-008).
+ * Shared condition editor used by while/repeat-until loop headers, if-block headers, and the break
+ * panel, guaranteeing identical condition controls (feature 067, FR-008; feature 211).
+ * Each field has a label above it. The option texts are readable; the stored values do not change.
  */
 export const ConditionFields: React.FC<ConditionFieldsProps> = ({
   condition, disabled, onConditionChange, testIdPrefix = 'loop-condition', parameters: parametersProp,
+  allowedTypes = ALL_CONDITION_TYPES, negateHelp, steps: stepsProp,
 }) => {
   const parametersFromContext = React.useContext(ConditionParametersContext);
   const parameters = parametersProp ?? parametersFromContext;
-  return (
-  <div className="loop-block-header__condition-fields">
-    <label className="loop-block-header__negate-toggle">
-      <input
-        type="checkbox"
-        data-testid={`${testIdPrefix}-negate`}
-        checked={condition?.negate ?? false}
-        disabled={disabled}
-        onChange={(e) => {
-          if (condition) onConditionChange?.({ ...condition, negate: e.target.checked });
-        }}
-      />
-      NOT
-    </label>
-    <select
-      data-testid={`${testIdPrefix}-type`}
-      value={condition?.type ?? 'imageVisible'}
-      disabled={disabled}
-      onChange={(e) => {
-        const type = e.target.value as 'imageVisible' | 'commandOutcome' | 'commandStepOutcome' | 'matchedImage' | 'parameter';
-        if (type === 'parameter') {
-          onConditionChange?.(
-            condition?.type === 'parameter'
-              ? condition
-              : { type: 'parameter', name: '', operator: 'equals', value: '' }
-          );
-        } else if (type === 'imageVisible') {
-          onConditionChange?.({ type: 'imageVisible', imageId: condition?.type === 'imageVisible' ? condition.imageId : '', minSimilarity: null });
-        } else if (type === 'matchedImage') {
-          onConditionChange?.(
-            condition?.type === 'matchedImage'
-              ? condition
-              : { type: 'matchedImage', stepRef: '', imageId: '' }
-          );
-        } else if (type === 'commandStepOutcome') {
-          onConditionChange?.(
-            condition?.type === 'commandStepOutcome'
-              ? condition
-              : { type: 'commandStepOutcome', stepRef: '', commandStepOrder: 0, expectedState: '' }
-          );
-        } else {
-          onConditionChange?.({ type: 'commandOutcome', stepRef: condition?.type === 'commandOutcome' ? condition.stepRef : '', expectedState: condition?.type === 'commandOutcome' ? condition.expectedState : 'success' });
-        }
-      }}
-    >
-      <option value="imageVisible">imageVisible</option>
-      <option value="commandOutcome">commandOutcome</option>
-      <option value="commandStepOutcome">commandStepOutcome</option>
-      <option value="matchedImage">matchedImage</option>
-      <option value="parameter">parameter</option>
-    </select>
+  const stepsFromContext = React.useContext(ConditionStepsContext);
+  const stepOptions = stepsProp ?? stepsFromContext ?? [];
+  const id = (name: string) => `${testIdPrefix}-${name}-field`;
+  const type = condition?.type ?? 'imageVisible';
+  const change = (next: SequenceStepCondition) => onConditionChange?.(next);
 
-    {condition?.type === 'imageVisible' && (
-      <>
-        <ImageSelectorDropdown
-          data-testid={`${testIdPrefix}-imageId`}
-          value={condition.imageId}
-          onChange={(id) => onConditionChange?.({ ...condition, imageId: id })}
-          disabled={disabled}
-        />
-        <SimilarityInput
-          data-testid={`${testIdPrefix}-minSimilarity`}
-          value={condition.minSimilarity}
-          disabled={disabled}
-          onChange={(v) => onConditionChange?.({ ...condition, minSimilarity: v })}
-          style={{ width: '90px' }}
-        />
-      </>
-    )}
-    {condition?.type === 'commandOutcome' && (
-      <>
-        <input
-          data-testid={`${testIdPrefix}-stepRef`}
-          placeholder="Step ref"
-          value={condition.stepRef}
-          disabled={disabled}
-          onChange={(e) => onConditionChange?.({ ...condition, stepRef: e.target.value })}
-        />
+  const renderStepSelect = (stepRef: string, onPick: (value: string) => void) => (
+    <div className="field">
+      <label htmlFor={id('stepRef')}>Step</label>
+      <select
+        id={id('stepRef')}
+        data-testid={`${testIdPrefix}-stepRef`}
+        value={stepRef}
+        disabled={disabled}
+        onChange={(e) => onPick(e.target.value)}
+      >
+        <option value="">Select a step</option>
+        {stepOptions.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+        {stepRef !== '' && !stepOptions.some((option) => option.value === stepRef) && (
+          <option value={stepRef}>{stepRef}</option>
+        )}
+      </select>
+    </div>
+  );
+
+  const renderImage = (imageId: string, onPick: (value: string) => void) => (
+    <div className="field">
+      <ImageSelectorDropdown
+        id={id('imageId')}
+        label="Image"
+        data-testid={`${testIdPrefix}-imageId`}
+        value={imageId}
+        onChange={onPick}
+        disabled={disabled}
+      />
+    </div>
+  );
+
+  return (
+    <div className="step-fields">
+      <div className="field">
+        <label htmlFor={id('type')}>Condition</label>
         <select
-          data-testid={`${testIdPrefix}-expectedState`}
-          value={condition.expectedState}
-          disabled={disabled}
-          onChange={(e) => onConditionChange?.({ ...condition, expectedState: e.target.value as 'success' | 'failed' | 'skipped' })}
-        >
-          <option value="success">success</option>
-          <option value="failed">failed</option>
-          <option value="skipped">skipped</option>
-        </select>
-      </>
-    )}
-    {condition?.type === 'matchedImage' && (
-      <>
-        <input
-          data-testid={`${testIdPrefix}-stepRef`}
-          placeholder="Step ref"
-          value={condition.stepRef}
-          disabled={disabled}
-          onChange={(e) => onConditionChange?.({ ...condition, stepRef: e.target.value })}
-        />
-        <ImageSelectorDropdown
-          data-testid={`${testIdPrefix}-imageId`}
-          value={condition.imageId}
-          onChange={(id) => onConditionChange?.({ ...condition, imageId: id })}
-          disabled={disabled}
-        />
-      </>
-    )}
-    {condition?.type === 'parameter' && (
-      <>
-        <select
-          data-testid={`${testIdPrefix}-parameterName`}
-          value={condition.name}
+          id={id('type')}
+          data-testid={`${testIdPrefix}-type`}
+          value={type}
           disabled={disabled}
           onChange={(e) => {
-            const name = e.target.value;
-            onConditionChange?.({
-              ...condition,
-              name,
-              value: toParameterConditionValue(String(condition.value), name, parameters)
-            });
+            const next = e.target.value as ConditionType;
+            if (next === 'parameter') {
+              change(
+                condition?.type === 'parameter'
+                  ? condition
+                  : { type: 'parameter', name: '', operator: 'equals', value: '' }
+              );
+            } else if (next === 'imageVisible') {
+              change({ type: 'imageVisible', imageId: condition?.type === 'imageVisible' ? condition.imageId : '', minSimilarity: null });
+            } else if (next === 'matchedImage') {
+              change(
+                condition?.type === 'matchedImage'
+                  ? condition
+                  : { type: 'matchedImage', stepRef: '', imageId: '' }
+              );
+            } else if (next === 'commandStepOutcome') {
+              change(
+                condition?.type === 'commandStepOutcome'
+                  ? condition
+                  : { type: 'commandStepOutcome', stepRef: '', commandStepOrder: 0, expectedState: '' }
+              );
+            } else {
+              change({ type: 'commandOutcome', stepRef: condition?.type === 'commandOutcome' ? condition.stepRef : '', expectedState: condition?.type === 'commandOutcome' ? condition.expectedState : 'success' });
+            }
           }}
         >
-          <option value="">Select parameter</option>
-          {(parameters ?? []).map((p) => (
-            <option key={p.name} value={p.name}>{p.name}</option>
-          ))}
-          {condition.name !== '' && !(parameters ?? []).some((p) => p.name === condition.name) && (
-            <option value={condition.name}>{condition.name}</option>
-          )}
-        </select>
-        <select
-          data-testid={`${testIdPrefix}-operator`}
-          value={condition.operator}
-          disabled={disabled}
-          onChange={(e) => onConditionChange?.({ ...condition, operator: e.target.value as ParameterConditionOperator })}
-        >
-          {PARAMETER_CONDITION_OPERATORS.map((op) => (
-            <option key={op} value={op}>{op}</option>
+          {allowedTypes.map((value) => (
+            <option key={value} value={value}>{CONDITION_TYPE_TEXT[value]}</option>
           ))}
         </select>
-        <input
-          data-testid={`${testIdPrefix}-value`}
-          placeholder="Value"
-          value={String(condition.value)}
+      </div>
+
+      <div className="field">
+        <Toggle
+          id={id('negate')}
+          testId={`${testIdPrefix}-negate`}
+          label="Invert the condition (NOT)"
+          checked={condition?.negate ?? false}
           disabled={disabled}
-          onChange={(e) => onConditionChange?.({
-            ...condition,
-            value: toParameterConditionValue(e.target.value, condition.name, parameters)
-          })}
-        />
-      </>
-    )}
-    {condition?.type === 'commandStepOutcome' && (
-      <>
-        <input
-          data-testid={`${testIdPrefix}-stepRef`}
-          placeholder="Step ref"
-          value={condition.stepRef}
-          disabled={disabled}
-          onChange={(e) => onConditionChange?.({ ...condition, stepRef: e.target.value })}
-        />
-        <input
-          type="number"
-          min={1}
-          step={1}
-          data-testid={`${testIdPrefix}-commandStepOrder`}
-          placeholder="Step order"
-          value={condition.commandStepOrder > 0 ? condition.commandStepOrder : ''}
-          disabled={disabled}
-          onChange={(e) => {
-            const parsed = Number.parseInt(e.target.value, 10);
-            onConditionChange?.({ ...condition, commandStepOrder: Number.isNaN(parsed) ? 0 : parsed });
+          describedBy={negateHelp ? `${id('negate')}-help` : undefined}
+          onChange={(checked) => {
+            if (condition) change({ ...condition, negate: checked });
           }}
         />
-        <select
-          data-testid={`${testIdPrefix}-expectedState`}
-          value={condition.expectedState}
-          disabled={disabled}
-          onChange={(e) => onConditionChange?.({ ...condition, expectedState: e.target.value as CommandStepOutcomeExpectedState | '' })}
-        >
-          <option value="">Select state</option>
-          {COMMAND_STEP_OUTCOME_STATES.map((state) => (
-            <option key={state} value={state}>{state}</option>
-          ))}
-        </select>
-      </>
-    )}
-  </div>
+        {negateHelp && <p id={`${id('negate')}-help`} className="form-hint step-fields__help">{negateHelp}</p>}
+      </div>
+
+      {condition?.type === 'imageVisible' && (
+        <>
+          {renderImage(condition.imageId, (value) => change({ ...condition, imageId: value }))}
+          <div className="field">
+            <label htmlFor={id('minSimilarity')}>Minimum similarity</label>
+            <SimilarityInput
+              id={id('minSimilarity')}
+              aria-describedby={`${id('minSimilarity')}-help`}
+              data-testid={`${testIdPrefix}-minSimilarity`}
+              value={condition.minSimilarity}
+              disabled={disabled}
+              onChange={(v) => change({ ...condition, minSimilarity: v })}
+            />
+            <p id={`${id('minSimilarity')}-help`} className="form-hint step-fields__help">{SIMILARITY_HELP}</p>
+          </div>
+        </>
+      )}
+      {condition?.type === 'commandOutcome' && (
+        <>
+          {renderStepSelect(condition.stepRef, (value) => change({ ...condition, stepRef: value }))}
+          <div className="field">
+            <span className="step-fields__label" aria-hidden="true">Expected result</span>
+            <SegmentedControl
+              ariaLabel="Expected result"
+              testId={`${testIdPrefix}-expectedState`}
+              disabled={disabled}
+              value={condition.expectedState}
+              options={COMMAND_OUTCOME_STATES.map((state) => ({ value: state, label: COMMAND_OUTCOME_TEXT[state] }))}
+              onChange={(value) => change({ ...condition, expectedState: value })}
+            />
+          </div>
+        </>
+      )}
+      {condition?.type === 'matchedImage' && (
+        <>
+          {renderStepSelect(condition.stepRef, (value) => change({ ...condition, stepRef: value }))}
+          {renderImage(condition.imageId, (value) => change({ ...condition, imageId: value }))}
+        </>
+      )}
+      {condition?.type === 'parameter' && (
+        <>
+          <div className="field">
+            <label htmlFor={id('parameterName')}>Parameter</label>
+            <select
+              id={id('parameterName')}
+              data-testid={`${testIdPrefix}-parameterName`}
+              value={condition.name}
+              disabled={disabled}
+              onChange={(e) => {
+                const name = e.target.value;
+                change({
+                  ...condition,
+                  name,
+                  value: toParameterConditionValue(String(condition.value), name, parameters)
+                });
+              }}
+            >
+              <option value="">Select parameter</option>
+              {(parameters ?? []).map((p) => (
+                <option key={p.name} value={p.name}>{p.name}</option>
+              ))}
+              {condition.name !== '' && !(parameters ?? []).some((p) => p.name === condition.name) && (
+                <option value={condition.name}>{condition.name}</option>
+              )}
+            </select>
+          </div>
+          <div className="field">
+            <span className="step-fields__label" aria-hidden="true">Operator</span>
+            <SegmentedControl
+              ariaLabel="Operator"
+              testId={`${testIdPrefix}-operator`}
+              disabled={disabled}
+              value={condition.operator}
+              options={PARAMETER_CONDITION_OPERATORS.map((op) => ({ value: op, label: OPERATOR_SIGN[op], ariaLabel: OPERATOR_NAME[op] }))}
+              onChange={(value: ParameterConditionOperator) => change({ ...condition, operator: value })}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor={id('value')}>Value</label>
+            <input
+              id={id('value')}
+              data-testid={`${testIdPrefix}-value`}
+              value={String(condition.value)}
+              disabled={disabled}
+              onChange={(e) => change({
+                ...condition,
+                value: toParameterConditionValue(e.target.value, condition.name, parameters)
+              })}
+            />
+          </div>
+        </>
+      )}
+      {condition?.type === 'commandStepOutcome' && (
+        <>
+          <div className="step-fields__two">
+            {renderStepSelect(condition.stepRef, (value) => change({ ...condition, stepRef: value }))}
+            <div className="field">
+              <label htmlFor={id('commandStepOrder')}>Command step</label>
+              <input
+                id={id('commandStepOrder')}
+                type="number"
+                min={1}
+                step={1}
+                data-testid={`${testIdPrefix}-commandStepOrder`}
+                value={condition.commandStepOrder > 0 ? condition.commandStepOrder : ''}
+                disabled={disabled}
+                onChange={(e) => {
+                  const parsed = Number.parseInt(e.target.value, 10);
+                  change({ ...condition, commandStepOrder: Number.isNaN(parsed) ? 0 : parsed });
+                }}
+              />
+            </div>
+          </div>
+          <div className="field">
+            <span className="step-fields__label" aria-hidden="true">Expected result</span>
+            <SegmentedControl
+              ariaLabel="Expected result"
+              testId={`${testIdPrefix}-expectedState`}
+              disabled={disabled}
+              value={condition.expectedState}
+              options={COMMAND_STEP_OUTCOME_STATES.map((state) => ({ value: state, label: COMMAND_STEP_STATE_TEXT[state] }))}
+              onChange={(value: CommandStepOutcomeExpectedState) => change({ ...condition, expectedState: value })}
+            />
+          </div>
+        </>
+      )}
+    </div>
   );
 };

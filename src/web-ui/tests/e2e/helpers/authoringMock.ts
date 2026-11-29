@@ -208,3 +208,42 @@ export const stepEditorCommand = (): MockCommand => ({
     { type: 'WaitForImage', order: 1, waitForImage: { timeoutMs: 2000, detectionTarget: { referenceImageId: 'img-b', confidence: 0.8 } } },
   ] as MockCommand['steps'],
 });
+
+/**
+ * Feature 211: a sequence for the step panel field tests. It has a command step with a condition, an if, a count loop,
+ * and a while loop with a break. A test adds it to `state.sequences` after `mockAuthoringApi`.
+ */
+export const stepPanelFieldsSequence = (): MockSequence => {
+  const command = (stepId: string, commandId: string, condition: unknown = null) => ({
+    stepId,
+    stepType: 'Action',
+    primitiveAction: { type: 'command', schemaVersion: 'v1', payload: { commandId } },
+    condition,
+  });
+  return {
+    id: 's5',
+    name: 'Panel fields demo',
+    version: 1,
+    steps: [
+      command('step-1', 'c1'),
+      command('step-2', 'c2', { type: 'commandStepOutcome', stepRef: 'step-1', commandStepOrder: 1, expectedState: 'executed', negate: true }),
+      {
+        stepId: 'if-1',
+        stepType: 'If',
+        if: { condition: { type: 'imageVisible', imageId: 'popup', minSimilarity: 0.8 } },
+        body: [command('then-a', 'c1')],
+        elseBody: null,
+      },
+      { stepId: 'loop-1', stepType: 'Loop', loop: { loopType: 'count', count: 3 }, body: [command('loop-a', 'c2')] },
+      {
+        stepId: 'loop-2',
+        stepType: 'Loop',
+        loop: { loopType: 'while', condition: { type: 'imageVisible', imageId: 'popup', minSimilarity: null }, maxIterations: 5 },
+        body: [
+          command('loop-b', 'c3'),
+          { stepId: 'brk', stepType: 'Break', breakCondition: { type: 'commandOutcome', stepRef: 'loop-b', expectedState: 'failed' } },
+        ],
+      },
+    ],
+  };
+};

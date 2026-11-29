@@ -36,7 +36,7 @@ describe('SequencesPage commandOutcome authoring', () => {
     fireEvent.click(screen.getByText('Add to steps'));
 
     openStepEditor('Command Two');
-    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'commandOutcome' } });
+    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'commandOutcome' } });
     applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));
@@ -58,9 +58,9 @@ describe('SequencesPage commandOutcome authoring', () => {
     fireEvent.click(screen.getByText('Add to steps'));
 
     openStepEditor('Command Two');
-    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'commandOutcome' } });
-    fireEvent.change(screen.getByLabelText('Step Ref'), { target: { value: 'step-1' } });
-    fireEvent.change(screen.getByLabelText('Expected State'), { target: { value: 'success' } });
+    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'commandOutcome' } });
+    fireEvent.change(screen.getByLabelText('Step'), { target: { value: 'step-1' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Success' }));
     applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));

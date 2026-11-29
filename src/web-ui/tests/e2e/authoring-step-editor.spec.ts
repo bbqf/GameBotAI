@@ -129,7 +129,7 @@ test.describe('Sequence step rows and blocks (desktop)', () => {
     // E-13: the hint shows while the draft differs.
     const hint = page.getByText('The open step has changes that are not applied.');
     await expect(hint).toHaveCount(0);
-    await panel.getByLabel('Wait timeout (ms)').fill('3500');
+    await panel.getByLabel('Timeout (ms)').fill('3500');
     await expect(hint).toBeVisible();
 
     // E-06: Cancel keeps the row.
@@ -139,7 +139,7 @@ test.describe('Sequence step rows and blocks (desktop)', () => {
 
     // E-06: Apply changes the row.
     await row.getByRole('button', { name: /^Edit / }).click();
-    await page.getByRole('dialog', { name: 'Edit step' }).getByLabel('Wait timeout (ms)').fill('3500');
+    await page.getByRole('dialog', { name: 'Edit step' }).getByLabel('Timeout (ms)').fill('3500');
     await page.getByRole('dialog', { name: 'Edit step' }).getByRole('button', { name: 'Apply' }).click();
     await expect(page.getByRole('dialog', { name: 'Edit step' })).toHaveCount(0);
     await expect(row.locator('.step-row__detail')).toHaveText('timeout 3500 ms');
@@ -158,7 +158,7 @@ test.describe('Sequence step rows and blocks (desktop)', () => {
   test('E-07: Edit on another row with a changed draft asks "Drop the changes to this step?"', async ({ page }) => {
     await openSequence(page);
     await waitRow(page).getByRole('button', { name: /^Edit / }).click();
-    await page.getByRole('dialog', { name: 'Edit step' }).getByLabel('Wait timeout (ms)').fill('4000');
+    await page.getByRole('dialog', { name: 'Edit step' }).getByLabel('Timeout (ms)').fill('4000');
     await page.locator('.step-row').first().getByRole('button', { name: /^Edit / }).click();
     const dialog = page.getByRole('dialog', { name: 'Drop the changes to this step?' });
     await expect(dialog).toBeVisible();

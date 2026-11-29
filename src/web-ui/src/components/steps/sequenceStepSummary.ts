@@ -4,6 +4,7 @@ import type { ActionStepEntry, StepEntry } from '../../types/stepEntry';
 import { summarizePrimitiveAction } from '../sequences/PrimitiveActionFields';
 import { QUIZ_LEARN_TYPE, QUIZ_LOOKUP_TYPE } from '../sequences/QuizActionFields';
 import { isWaitForStillActionType } from '../sequences/WaitForStillFields';
+import { stateTextLower } from '../sequences/conditionText';
 import type { StepKind } from './StepRow';
 import { RESCHEDULE_OPTIONS, type SequenceStep } from './sequenceStepTypes';
 
@@ -45,9 +46,9 @@ export const describeCondition = (condition: SequenceStepCondition | null | unde
     case 'imageVisible':
       return `image ${condition.imageId.trim() || '(none)'} is ${not ? 'not ' : ''}visible`;
     case 'commandOutcome':
-      return `step ${condition.stepRef.trim() || '(none)'} is ${not ? 'not ' : ''}${condition.expectedState}`;
+      return `step ${condition.stepRef.trim() || '(none)'} is ${not ? 'not ' : ''}${stateTextLower(condition.expectedState)}`;
     case 'commandStepOutcome':
-      return `command step ${condition.commandStepOrder > 0 ? condition.commandStepOrder : '(none)'} is ${not ? 'not ' : ''}${condition.expectedState || '(none)'}`;
+      return `command step ${condition.commandStepOrder > 0 ? condition.commandStepOrder : '(none)'} is ${not ? 'not ' : ''}${condition.expectedState ? stateTextLower(condition.expectedState) : '(none)'}`;
     case 'matchedImage':
       return `matched image is ${not ? 'not ' : ''}${condition.imageId.trim() || '(none)'}`;
     case 'parameter':

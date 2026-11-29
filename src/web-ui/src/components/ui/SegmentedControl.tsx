@@ -1,23 +1,36 @@
 import React, { useRef } from 'react';
 
-export type SegmentedOption<T extends string> = { value: T; label: string };
+export type SegmentedOption<T extends string> = {
+  value: T;
+  label: string;
+  /** The accessible name of the option, when it differs from the visible text. */
+  ariaLabel?: string;
+};
 
 export type SegmentedControlProps<T extends string> = {
   ariaLabel: string;
   options: SegmentedOption<T>[];
-  value: T;
+  /** The selected value. An empty text means that no option is selected. */
+  value: T | '';
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** The data-testid of the radiogroup. */
+  testId?: string;
 };
 
-/** A group of equal-width options. Only one option is selected. The arrow keys move the selection. */
+/**
+ * A group of equal-width options. Only one option is selected. The arrow keys move the selection.
+ * A value that no option has means that no option is selected.
+ */
 export function SegmentedControl<T extends string>({
   ariaLabel,
   options,
   value,
   onChange,
   disabled,
+  testId,
 }: SegmentedControlProps<T>): React.ReactElement {
+  const hasSelection = options.some((option) => option.value === value);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const move = (index: number, step: number) => {
@@ -37,7 +50,7 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="ui-segmented">
+    <div role="radiogroup" aria-label={ariaLabel} className="ui-segmented" data-testid={testId}>
       {options.map((option, index) => {
         const selected = option.value === value;
         return (
@@ -47,7 +60,8 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={selected}
-            tabIndex={selected ? 0 : -1}
+            aria-label={option.ariaLabel}
+            tabIndex={selected || (!hasSelection && index === 0) ? 0 : -1}
             disabled={disabled}
             className="ui-segmented__option"
             onClick={() => onChange(option.value)}

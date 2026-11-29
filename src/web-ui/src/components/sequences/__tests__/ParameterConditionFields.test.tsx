@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ConditionFields, ConditionParametersContext, toParameterConditionValue } from '../ConditionFields';
 import type { ParameterStepCondition } from '../../../types/sequenceFlow';
 
@@ -36,8 +36,12 @@ describe('ConditionFields - parameter', () => {
     expect(names.value).toBe('fighterBatch');
     expect(Array.from(names.options).map((o) => o.value)).toEqual(['', 'fighterBatch', 'fighterTier']);
 
-    const operators = screen.getByTestId('if-condition-operator') as HTMLSelectElement;
-    expect(Array.from(operators.options).map((o) => o.value)).toEqual(['equals', 'notEquals', 'greaterThan', 'lessThan']);
+    const operators = screen.getByRole('radiogroup', { name: 'Operator' });
+    expect(operators).toBe(screen.getByTestId('if-condition-operator'));
+    const radios = within(operators).getAllByRole('radio');
+    expect(radios.map((r) => r.textContent)).toEqual(['=', '≠', '>', '<']);
+    expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['equals', 'not equals', 'greater than', 'less than']);
+    expect(screen.getByRole('radio', { name: 'equals' })).toHaveAttribute('aria-checked', 'true');
 
     expect((screen.getByTestId('if-condition-value') as HTMLInputElement).value).toBe('0');
   });
@@ -46,7 +50,7 @@ describe('ConditionFields - parameter', () => {
     const onConditionChange = jest.fn();
     render(<ConditionFields condition={batchCondition} parameters={parameters} onConditionChange={onConditionChange} testIdPrefix="if-condition" />);
 
-    fireEvent.change(screen.getByTestId('if-condition-operator'), { target: { value: 'greaterThan' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'greater than' }));
     expect(onConditionChange).toHaveBeenLastCalledWith({ ...batchCondition, operator: 'greaterThan' });
 
     fireEvent.change(screen.getByTestId('if-condition-value'), { target: { value: '250' } });

@@ -39,9 +39,9 @@ describe('SequencesPage per-step conditions', () => {
     expect(screen.queryByText('Per-Step Conditions')).not.toBeInTheDocument();
 
     openStepEditor('Back');
-    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'commandOutcome' } });
-    fireEvent.change(screen.getByLabelText('Step Ref'), { target: { value: 'step-1' } });
-    fireEvent.change(screen.getByLabelText('Expected State'), { target: { value: 'skipped' } });
+    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'commandOutcome' } });
+    fireEvent.change(screen.getByLabelText('Step'), { target: { value: 'step-1' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Skipped' }));
     applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));

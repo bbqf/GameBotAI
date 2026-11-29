@@ -6,6 +6,7 @@ import { LoopBlock } from '../LoopBlock';
 import type { LoopStepEntry, StepEntry } from '../../../types/stepEntry';
 import type { StepTreeActions } from '../StepChildList';
 import { summarizeEntry } from '../../steps/sequenceStepSummary';
+import { ConditionStepsContext } from '../conditionSteps';
 
 // LoopBlock now uses SortableContext and SortableStepItem (dnd-kit).
 // Mock dnd-kit to avoid needing a full DndContext in unit tests.
@@ -57,9 +58,13 @@ const makeActions = (overrides: Partial<StepTreeActions> = {}): StepTreeActions 
 describe('LoopBlockHeader', () => {
   it('renders count loop header with editable count input', () => {
     render(<LoopBlockHeader loopType="count" count={10} />);
-    expect(screen.getByTestId('loop-type-badge')).toHaveTextContent('Count');
-    const input = screen.getByTestId('loop-count-input') as HTMLInputElement;
+    expect(screen.queryByTestId('loop-type-badge')).not.toBeInTheDocument();
+    const input = screen.getByLabelText('Repeat count') as HTMLInputElement;
+    expect(input).toBe(screen.getByTestId('loop-count-input'));
     expect(input.value).toBe('10');
+    expect(screen.getByText('The loop runs its steps this number of times.')).toBeInTheDocument();
+    expect(screen.queryByText('\u00d7')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Limit' })).not.toBeInTheDocument();
     // A count loop is bounded by its count: no separate Max field and no {{iteration}} hint.
     expect(screen.queryByTestId('loop-iteration-hint')).not.toBeInTheDocument();
     expect(screen.queryByTestId('loop-max-iterations')).not.toBeInTheDocument();
@@ -79,7 +84,10 @@ describe('LoopBlockHeader', () => {
         condition={{ type: 'imageVisible', imageId: 'my-img', minSimilarity: null }}
       />
     );
-    expect(screen.getByTestId('loop-type-badge')).toHaveTextContent('While');
+    expect(screen.queryByTestId('loop-type-badge')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Condition' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Limit' })).toBeInTheDocument();
+    expect(screen.getByText('The loop runs while the condition is false.')).toBeInTheDocument();
     expect(screen.getByTestId('loop-condition-type')).toHaveValue('imageVisible');
     expect(screen.getByTestId('loop-condition-imageId')).toHaveValue('my-img');
     expect(screen.queryByTestId('loop-iteration-hint')).not.toBeInTheDocument();
@@ -92,14 +100,16 @@ describe('LoopBlockHeader', () => {
         condition={{ type: 'imageVisible', imageId: 'done', minSimilarity: null }}
       />
     );
-    expect(screen.getByTestId('loop-type-badge')).toHaveTextContent('Repeat‑Until');
+    expect(screen.queryByTestId('loop-type-badge')).not.toBeInTheDocument();
+    expect(screen.getByText('The loop stops when the condition is false.')).toBeInTheDocument();
     expect(screen.queryByTestId('loop-iteration-hint')).not.toBeInTheDocument();
   });
 
   it('renders editable max iterations input for while/repeat-until loops', () => {
     const onMaxChange = jest.fn();
     render(<LoopBlockHeader loopType="repeatUntil" condition={{ type: 'imageVisible', imageId: '', minSimilarity: null }} maxIterations={100} onMaxIterationsChange={onMaxChange} />);
-    const input = screen.getByTestId('loop-max-iterations') as HTMLInputElement;
+    const input = screen.getByLabelText('Maximum repeats') as HTMLInputElement;
+    expect(input).toBe(screen.getByTestId('loop-max-iterations'));
     expect(input.value).toBe('100');
     fireEvent.change(input, { target: { value: '50' } });
     expect(onMaxChange).toHaveBeenCalledWith(50);
@@ -112,8 +122,8 @@ describe('LoopBlockHeader', () => {
         condition={{ type: 'commandOutcome', stepRef: 'step-1', expectedState: 'success' }}
       />
     );
-    expect(screen.getByTestId('loop-condition-stepRef')).toHaveValue('step-1');
-    expect(screen.getByTestId('loop-condition-expectedState')).toHaveValue('success');
+    expect(screen.getByLabelText('Step')).toHaveValue('step-1');
+    expect(screen.getByRole('radio', { name: 'Success' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('fires onConditionChange when switching condition type', () => {
@@ -157,9 +167,10 @@ describe('LoopBlockHeader', () => {
     render(<LoopBlockHeader loopType="repeatUntil" condition={{ type: 'imageVisible', imageId: '', minSimilarity: null }} />);
     const input = screen.getByTestId('loop-max-iterations') as HTMLInputElement;
     expect(input.value).toBe('');
+    expect(input).toHaveAttribute('placeholder', 'No maximum');
   });
 
-  it('toggles the give-up-at-max option for while/repeat-until loops', () => {
+  it('sets the continue-at-the-maximum switch for while/repeat-until loops', () => {
     const onExitChange = jest.fn();
     render(
       <LoopBlockHeader
@@ -169,37 +180,49 @@ describe('LoopBlockHeader', () => {
         onExitOnMaxIterationsChange={onExitChange}
       />
     );
-    const toggle = screen.getByTestId('loop-exit-on-max') as HTMLInputElement;
-    expect(toggle.checked).toBe(false);
+    const toggle = screen.getByRole('switch', { name: 'Continue at the maximum' });
+    expect(toggle).toBe(screen.getByTestId('loop-exit-on-max'));
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText('The loop stops and the sequence continues. When off, the step fails.')).toBeInTheDocument();
     fireEvent.click(toggle);
     expect(onExitChange).toHaveBeenCalledWith(true);
   });
 
-  it('hides the give-up-at-max option for a count loop', () => {
+  it('shows no old texts in the loop panel', () => {
+    render(<LoopBlockHeader loopType="while" condition={{ type: 'imageVisible', imageId: '', minSimilarity: null }} />);
+    expect(screen.queryByText(/Max:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Give up at Max/)).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('\u221e')).not.toBeInTheDocument();
+  });
+
+  it('hides the continue-at-the-maximum switch for a count loop', () => {
     render(<LoopBlockHeader loopType="count" count={3} />);
     expect(screen.queryByTestId('loop-exit-on-max')).not.toBeInTheDocument();
   });
 });
 
 describe('BreakConditionFields', () => {
-  it('renders unconditional break with Always break checked', () => {
+  it('renders unconditional break with Always selected and no badge', () => {
     const onChange = jest.fn();
     render(<BreakConditionFields breakCondition={undefined} onChange={onChange} />);
-    const toggle = screen.getByTestId('always-break-toggle') as HTMLInputElement;
-    expect(toggle.checked).toBe(true);
+    const group = screen.getByRole('radiogroup', { name: 'Stop the loop' });
+    expect(group).toBe(screen.getByTestId('always-break-toggle'));
+    expect(screen.getByRole('radio', { name: 'Always' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'When a condition is true' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByTestId('break-condition-editor')).not.toBeInTheDocument();
+    expect(screen.queryByText('Break')).not.toBeInTheDocument();
   });
 
-  it('toggling Always break off fires onChange with default condition', () => {
+  it('choosing "When a condition is true" fires onChange with the default condition', () => {
     const onChange = jest.fn();
     render(<BreakConditionFields breakCondition={undefined} onChange={onChange} />);
-    fireEvent.click(screen.getByTestId('always-break-toggle'));
+    fireEvent.click(screen.getByRole('radio', { name: 'When a condition is true' }));
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'imageVisible' })
     );
   });
 
-  it('toggling Always break on fires onChange with undefined', () => {
+  it('choosing Always fires onChange with undefined', () => {
     const onChange = jest.fn();
     render(
       <BreakConditionFields
@@ -209,8 +232,28 @@ describe('BreakConditionFields', () => {
       />
     );
     expect(screen.getByTestId('break-condition-editor')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('always-break-toggle'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Always' }));
     expect(onChange).toHaveBeenCalledWith(undefined);
+  });
+
+  it('lists only the three break condition types', () => {
+    render(
+      <BreakConditionFields breakCondition={{ type: 'imageVisible', imageId: '', minSimilarity: null }} onChange={jest.fn()} />
+    );
+    const select = screen.getByTestId('break-type') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+      'Image shows', 'Result of a step', 'Result of a command step',
+    ]);
+  });
+
+  it('shows the NOT switch with no help text', () => {
+    const onChange = jest.fn();
+    render(
+      <BreakConditionFields breakCondition={{ type: 'imageVisible', imageId: '', minSimilarity: null }} onChange={onChange} />
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Invert the condition (NOT)' }));
+    expect(onChange).toHaveBeenCalledWith({ type: 'imageVisible', imageId: '', minSimilarity: null, negate: true });
+    expect(screen.queryByText(/runs when the condition is false/)).not.toBeInTheDocument();
   });
 
   it('renders commandOutcome condition fields when condition is commandOutcome', () => {
@@ -223,8 +266,8 @@ describe('BreakConditionFields', () => {
       />
     );
     expect(screen.getByTestId('break-condition-editor')).toBeInTheDocument();
-    expect(screen.getByTestId('break-step-ref')).toHaveValue('step-2');
-    expect(screen.getByTestId('break-expected-state')).toHaveValue('failed');
+    expect(screen.getByTestId('break-stepRef')).toHaveValue('step-2');
+    expect(screen.getByRole('radio', { name: 'Failed' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('changing condition type to imageVisible resets fields', () => {
@@ -236,7 +279,7 @@ describe('BreakConditionFields', () => {
        
       />
     );
-    fireEvent.change(screen.getByTestId('break-condition-type'), { target: { value: 'imageVisible' } });
+    fireEvent.change(screen.getByTestId('break-type'), { target: { value: 'imageVisible' } });
     expect(onChange).toHaveBeenCalledWith({ type: 'imageVisible', imageId: '', minSimilarity: null });
   });
 
@@ -249,20 +292,21 @@ describe('BreakConditionFields', () => {
        
       />
     );
-    fireEvent.change(screen.getByTestId('break-image-id'), { target: { value: 'img-abc' } });
+    fireEvent.change(screen.getByTestId('break-imageId'), { target: { value: 'img-abc' } });
     expect(onChange).toHaveBeenCalledWith({ type: 'imageVisible', imageId: 'img-abc', minSimilarity: null });
   });
 
   it('editing step ref fires onChange', () => {
     const onChange = jest.fn();
     render(
-      <BreakConditionFields
-        breakCondition={{ type: 'commandOutcome', stepRef: '', expectedState: 'success' }}
-        onChange={onChange}
-       
-      />
+      <ConditionStepsContext.Provider value={[{ value: 'step-5', label: 'Step 1 - Tap' }]}>
+        <BreakConditionFields
+          breakCondition={{ type: 'commandOutcome', stepRef: '', expectedState: 'success' }}
+          onChange={onChange}
+        />
+      </ConditionStepsContext.Provider>
     );
-    fireEvent.change(screen.getByTestId('break-step-ref'), { target: { value: 'step-5' } });
+    fireEvent.change(screen.getByTestId('break-stepRef'), { target: { value: 'step-5' } });
     expect(onChange).toHaveBeenCalledWith({ type: 'commandOutcome', stepRef: 'step-5', expectedState: 'success' });
   });
 
@@ -275,7 +319,7 @@ describe('BreakConditionFields', () => {
        
       />
     );
-    fireEvent.change(screen.getByTestId('break-expected-state'), { target: { value: 'skipped' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Skipped' }));
     expect(onChange).toHaveBeenCalledWith({ type: 'commandOutcome', stepRef: 'step-1', expectedState: 'skipped' });
   });
 });
