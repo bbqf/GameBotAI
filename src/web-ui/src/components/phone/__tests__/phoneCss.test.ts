@@ -32,8 +32,7 @@ const topLevelBlocks = (css: string): Block[] => {
 const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 const cssFiles = [
-  join(__dirname, '..', 'phone.css'),
-  join(__dirname, '..', '..', '..', 'pages', 'Execution.phone.css')
+  join(__dirname, '..', 'phone.css')
 ];
 
 describe.each(cssFiles)('phone css file %s', (file) => {

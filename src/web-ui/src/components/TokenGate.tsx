@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { baseUrl$, getBaseUrl, setBaseUrl } from '../lib/config';
 import { setToken } from '../lib/token';
+import { Toggle } from './ui/Toggle';
 
+/** The "Connection" fields: the service address, the access token, and the switch that keeps the token on this device. */
 export const TokenGate: React.FC<{
   token: string;
   onTokenChange: (t: string) => void;
@@ -23,12 +25,22 @@ export const TokenGate: React.FC<{
     } catch { /* no-op */ }
   }, []);
 
+  const changeRemember = (checked: boolean) => {
+    setRemember(checked);
+    onRememberChange(checked);
+    // If enabling remember and we already have a token, persist it now
+    if (checked && token) {
+      setToken(token);
+    }
+  };
+
   return (
-    <section className="token-gate">
-      <div className="row">
-        <label htmlFor="baseUrl">API Base URL</label>
+    <section className="token-gate config-connection">
+      <div className="ui-field">
+        <label className="ui-field__label" htmlFor="baseUrl">Service address</label>
         <input
           id="baseUrl"
+          className="ui-field__input"
           type="text"
           placeholder="http://localhost:5081"
           value={baseUrl}
@@ -39,30 +51,20 @@ export const TokenGate: React.FC<{
           }}
         />
       </div>
-      <div className="row">
-        <label htmlFor="token">Bearer Token</label>
+      <div className="ui-field">
+        <label className="ui-field__label" htmlFor="token">Access token</label>
         <input
           id="token"
+          className="ui-field__input"
           type="password"
           placeholder="Paste token (optional if service anonymous)"
           value={token}
           onChange={(e) => onTokenChange(e.target.value)}
         />
-        <label className="remember">
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(e) => {
-              setRemember(e.target.checked);
-              onRememberChange(e.target.checked);
-              // If enabling remember and we already have a token, persist it now
-              if (e.target.checked && token) {
-                setToken(token);
-              }
-            }}
-          />
-          Remember token (localStorage)
-        </label>
+      </div>
+      <div className="ui-field config-connection__remember">
+        <Toggle checked={remember} onChange={changeRemember} label="Remember the token" describedBy="remember-token-help" />
+        <div id="remember-token-help" className="ui-field__help">On this device only.</div>
       </div>
     </section>
   );

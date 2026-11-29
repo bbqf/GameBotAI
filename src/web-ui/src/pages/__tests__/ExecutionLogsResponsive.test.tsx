@@ -51,8 +51,8 @@ describe('ExecutionLogsPage layout', () => {
     render(<ExecutionLogsPage />);
 
     await waitFor(() => expect(listExecutionLogsMock).toHaveBeenCalled());
-    fireEvent.change(screen.getByLabelText('Object name'), { target: { value: 'alpha' } });
-    fireEvent.change(screen.getByLabelText('Timestamp display'), { target: { value: 'relative' } });
+    fireEvent.change(screen.getByLabelText('Filter by name'), { target: { value: 'alpha' } });
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: 'relative' } });
 
     await waitFor(() => expect(screen.getByDisplayValue('alpha')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByText('Alpha Command')).toBeInTheDocument());

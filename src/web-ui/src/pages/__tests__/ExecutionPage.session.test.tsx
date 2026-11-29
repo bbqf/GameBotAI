@@ -81,16 +81,15 @@ describe('ExecutionPage session reuse', () => {
     mockExecuteSequence.mockResolvedValue({} as any);
   });
 
-  it('auto-uses cached running session when executing a command without manual session id', async () => {
+  it('auto-uses cached running session when executing a command without a session id field', async () => {
     render(<ExecutionPage />);
 
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Command' })).toHaveValue('cmd-1'));
-    const runningSection = await screen.findByRole('region', { name: /Running sessions/i });
-    await within(runningSection).findByText(/Session: sess-123/i, {}, { timeout: 3000 });
-    await screen.findByText(/Cached session: sess-123/i, {}, { timeout: 3000 });
-    await screen.findByRole('button', { name: 'Execute command' });
+    const runningList = await screen.findByRole('list', { name: 'Running sessions' });
+    await within(runningList).findByText('Test Game', {}, { timeout: 3000 });
+    await screen.findByRole('button', { name: 'Run command' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Execute command' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run command' }));
 
     await waitFor(() => expect(mockForceExecute).toHaveBeenCalledWith('cmd-1', 'sess-123'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -105,25 +104,26 @@ describe('ExecutionPage session reuse', () => {
     render(<ExecutionPage />);
 
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Command' })).toHaveValue('cmd-1'));
-    await screen.findByText(/Cached session: sess-123/i, {}, { timeout: 3000 });
+    await screen.findByRole('list', { name: 'Running sessions' }, { timeout: 3000 });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Execute command' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run command' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Command did not execute any tap: detection failed after 3 retries');
   });
 
-  it('clears cached banner after stop and refresh', async () => {
+  it('clears the session row after stop and refresh', async () => {
     mockGetRunningSessions.mockResolvedValueOnce([runningSession as any]).mockResolvedValueOnce([] as any);
 
     render(<ExecutionPage />);
 
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Command' })).toHaveValue('cmd-1'));
-    await screen.findByText(/Cached session: sess-123/i, {}, { timeout: 3000 });
+    await screen.findByRole('list', { name: 'Running sessions' }, { timeout: 3000 });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Stop session' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop session of Test Game' }));
 
     await waitFor(() => expect(mockStopSession).toHaveBeenCalledWith('sess-123'));
-    await waitFor(() => expect(screen.queryByText(/Cached session: sess-123/i)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Running sessions' })).not.toBeInTheDocument());
+    expect(screen.getByText('No running sessions.')).toBeInTheDocument();
   });
 });
 
@@ -164,7 +164,7 @@ describe('ExecutionPage sequence execution', () => {
     await screen.findByLabelText('Sequence');
     await waitFor(() => expect(screen.getByLabelText('Sequence')).toHaveValue('seq-1'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Execute sequence' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run sequence' }));
 
     await waitFor(() => expect(mockExecuteSequence).toHaveBeenCalledWith('seq-1', undefined));
     expect(await screen.findByText('Sequence executed successfully.')).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('ExecutionPage sequence execution', () => {
     render(<ExecutionPage />);
     await waitFor(() => expect(screen.getByLabelText('Sequence')).toHaveValue('seq-1'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Execute sequence' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run sequence' }));
 
     expect(await screen.findByText('Sequence failed')).toBeInTheDocument();
   });

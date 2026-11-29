@@ -10,6 +10,8 @@ html, body, #root { height: 100%; margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
 .content { padding: var(--gb-space-4); max-width: 1100px; width: 100%; margin: var(--gb-space-5) auto; background: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.95) 100%); border-radius: var(--gb-radius-lg); box-shadow: var(--gb-shadow-card); }
 
+.content.content--plain { background: none; box-shadow: none; border-radius: 0; }
+
 .row { display: flex; gap: var(--gb-space-3); align-items: center; margin: var(--gb-space-2) 0; flex-wrap: wrap; }
 .row label { min-width: 120px; color: var(--gb-color-muted); font-weight: 600; }
 .row input[type="text"], .row input[type="password"] { flex: 1 1 320px; padding: var(--gb-space-3); border: 1px solid var(--gb-color-border-strong); border-radius: var(--gb-radius-md); background: var(--gb-color-surface); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65); font-size: 1rem; }
@@ -22,7 +24,7 @@ button { height: var(--gb-button-height); padding: var(--gb-button-padding-y) va
 button:focus-visible { outline: 3px solid var(--gb-color-focus); outline-offset: 2px; }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.authoring, .configuration, .execution, .execution-logs, .not-found { margin-top: var(--gb-space-3); }
+.authoring, .not-found { margin-top: var(--gb-space-3); }
 .message { margin-top: var(--gb-space-2); color: var(--gb-color-text); }
 pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-color-border); padding: var(--gb-space-3); overflow: auto; border-radius: var(--gb-radius-md); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
 .form-error { color: var(--gb-color-danger); margin-top: var(--gb-space-2); font-weight: 600; }
@@ -42,39 +44,6 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 .selection-rect { position: absolute; border: 2px solid var(--gb-color-primary); background: rgba(37, 99, 235, 0.12); pointer-events: none; border-radius: var(--gb-radius-sm); }
 .capture-meta { color: var(--gb-color-muted); font-size: 0.9rem; }
 
-.running-session-status { display: inline-flex; align-items: center; gap: var(--gb-space-2); flex-wrap: wrap; }
-.run-label { font-weight: 700; color: var(--gb-color-muted); text-transform: uppercase; letter-spacing: 0.02em; }
-
-.execution-logs-list { border: 1px solid var(--gb-color-border); border-radius: var(--gb-radius-lg); padding: var(--gb-space-3); background: var(--gb-color-surface); box-shadow: var(--gb-shadow-card); }
-.execution-logs-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--gb-space-2); margin-bottom: var(--gb-space-3); }
-.execution-logs-filter-group { display: flex; flex-direction: column; gap: var(--gb-space-1); }
-.execution-logs-filter-group input, .execution-logs-filter-group select { padding: var(--gb-space-2) var(--gb-space-3); border: 1px solid var(--gb-color-border-strong); border-radius: var(--gb-radius-md); }
-.execution-logs-scroll { width: 100%; overflow-x: auto; }
-.execution-logs-table { width: 100%; border-collapse: collapse; }
-.execution-logs-table th, .execution-logs-table td { text-align: left; border-bottom: 1px solid var(--gb-color-border); padding: var(--gb-space-2); vertical-align: top; }
-.execution-logs-sort { background: transparent; border: none; padding: 0; font-weight: 700; box-shadow: none; transform: none; }
-.execution-logs-sort:hover { background: transparent; box-shadow: none; transform: none; }
-.execution-logs-expand-cell { width: 2rem; }
-.execution-logs-expand { background: transparent; border: none; padding: 0; cursor: pointer; font-size: 0.9rem; line-height: 1; box-shadow: none; transform: none; color: var(--gb-color-muted); }
-.execution-logs-expand:hover { background: transparent; box-shadow: none; transform: none; color: var(--gb-color-primary); }
-.execution-logs-cell-timestamp, .execution-logs-cell-type, .execution-logs-cell-status { white-space: nowrap; }
-.execution-logs-cell-name { min-width: 12rem; }
-/* Feature 127: marks a step that the author ran in a step-through. */
-.execution-logs-badge-step-through { margin-left: 0.5rem; background: #e0f2fe; color: #075985; }
-.execution-logs-cell-info { min-width: 18rem; color: var(--gb-color-muted); }
-/* Feature 066: a break that did not fire is a distinct, neutral "No break" — never the alarming
-   red failure styling, never "skipped". A calm slate badge marks it as a normal, non-failing state. */
-.execution-logs-row[data-status="no_break"] .execution-logs-cell-status {
-	display: inline-flex;
-	align-items: center;
-	padding: 2px 8px;
-	border-radius: 999px;
-	font-size: 0.75rem;
-	font-weight: 700;
-	letter-spacing: 0.03em;
-	background: #f1f5f9;
-	color: #64748b;
-}
 
 /* Mobile: single-column layout with full-width controls */
 @media (max-width: 480px) {
@@ -85,27 +54,7 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 	.reorderable-list__details { flex-wrap: wrap; overflow-x: visible; }
 }
 
-/* Configuration parameter editor */
-.config-param-toolbar { display: flex; gap: var(--gb-space-3); align-items: center; margin-bottom: var(--gb-space-3); flex-wrap: wrap; }
-.config-param-filter { flex: 1 1 240px; padding: var(--gb-space-2) var(--gb-space-3); border: 1px solid var(--gb-color-border-strong); border-radius: var(--gb-radius-md); background: var(--gb-color-surface); font-size: 1rem; }
-.config-param-filter:focus-visible { outline: 3px solid var(--gb-color-focus); outline-offset: 2px; }
-.config-apply-btn { white-space: nowrap; }
-
-.config-param-row { display: flex; gap: var(--gb-space-2); align-items: center; padding: var(--gb-space-2) var(--gb-space-3); border: 1px solid var(--gb-color-border); border-radius: var(--gb-radius-md); margin-bottom: var(--gb-space-2); background: var(--gb-color-surface); transition: border-color 0.15s ease, background 0.15s ease; }
-.config-param-row:hover { border-color: var(--gb-color-border-strong); }
-.config-param-dirty { border-color: var(--gb-color-primary); background: var(--gb-color-primary-soft); }
-.config-param-readonly { opacity: 0.7; }
-
-.drag-handle { cursor: grab; user-select: none; color: var(--gb-color-muted); font-size: 1.1rem; line-height: 1; }
-.config-param-name { font-weight: 600; min-width: 180px; word-break: break-all; flex: 0 0 auto; }
-.config-param-value { flex: 1 1 0; color: var(--gb-color-muted); overflow: hidden; text-overflow: ellipsis; }
-.config-param-input { flex: 1 1 0; padding: var(--gb-space-2); border: 1px solid var(--gb-color-border-strong); border-radius: var(--gb-radius-md); background: var(--gb-color-surface); font-size: 0.95rem; }
-.config-param-input:focus-visible { outline: 3px solid var(--gb-color-focus); outline-offset: 2px; }
-
 .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
-.badge-env { background: #fef3c7; color: #92400e; }
-.badge-file { background: #dbeafe; color: #1e40af; }
-.badge-default { background: #f1f5f9; color: #64748b; }
 /* Feature 199: the "Not live" mark. The colors give a contrast ratio above 7 to 1 (WCAG AA). It wraps with its text. */
 .not-live-badge { display: inline-block; margin-left: 0.5rem; padding: 2px 8px; border-radius: 999px; background: #fee2e2; color: #991b1b; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
 .queue-device-state { margin: 0.5rem 0; font-size: 0.9rem; }
@@ -113,11 +62,6 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 .config-empty-state { color: var(--gb-color-muted); text-align: center; padding: var(--gb-space-4); }
 .config-fetch-error { text-align: center; padding: var(--gb-space-4); }
 
-/* Collapsible section */
-.collapsible-section { border: 1px solid var(--gb-color-border); border-radius: var(--gb-radius-lg); margin-bottom: var(--gb-space-3); background: var(--gb-color-surface); }
-.collapsible-section-title { padding: var(--gb-space-2) var(--gb-space-3); cursor: pointer; font-weight: 600; user-select: none; }
-.collapsible-section-title:hover { color: var(--gb-color-primary); }
-.collapsible-section-content { padding: 0 var(--gb-space-3) var(--gb-space-3); }
 
 
 /* Edit-queue template controls (row 2) */

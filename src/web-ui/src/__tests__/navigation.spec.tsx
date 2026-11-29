@@ -41,7 +41,7 @@ describe('Top navigation', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Configuration' }));
-    expect(screen.getByRole('heading', { name: 'Configuration' })).toBeInTheDocument();
+    expect(screen.getByTestId('configuration-page-mock')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
   });
 

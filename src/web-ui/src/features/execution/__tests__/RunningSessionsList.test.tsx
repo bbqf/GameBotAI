@@ -51,9 +51,11 @@ describe('Running sessions list', () => {
   it('shows running sessions from the service', async () => {
     render(<ExecutionPage />);
 
-    const runningSection = await screen.findByRole('region', { name: /Running sessions/i });
-    await waitFor(() => expect(within(runningSection).getByText(/Session: s-1/i)).toBeInTheDocument());
+    const runningSection = await screen.findByRole('list', { name: 'Running sessions' });
+    await waitFor(() => expect(within(runningSection).getByText('Game One')).toBeInTheDocument());
+    expect(within(runningSection).getByText('emu-1')).toBeInTheDocument();
     expect(within(runningSection).getByRole('status', { name: /Status: Running/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Run details')).toHaveTextContent('s-1');
   });
 
   it('removes a session after stop refresh', async () => {
@@ -61,13 +63,14 @@ describe('Running sessions list', () => {
 
     render(<ExecutionPage />);
 
-    const runningSection = await screen.findByRole('region', { name: /Running sessions/i });
-    within(runningSection).getByText(/Session: s-1/i);
-    const stopButtons = within(runningSection).getAllByRole('button', { name: 'Stop' });
+    const runningSection = await screen.findByRole('list', { name: 'Running sessions' });
+    within(runningSection).getByText('Game One');
+    const stopButtons = within(runningSection).getAllByRole('button', { name: 'Stop session of Game One' });
     fireEvent.click(stopButtons[0]);
 
     await waitFor(() => expect(mockStopSession).toHaveBeenCalledWith('s-1'));
-    await waitFor(() => expect(within(runningSection).queryByText(/Session: s-1/i)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Running sessions' })).not.toBeInTheDocument());
+    expect(screen.getByText('No running sessions.')).toBeInTheDocument();
   });
 
   it('replaces running session after start refresh', async () => {
@@ -80,8 +83,9 @@ describe('Running sessions list', () => {
     fireEvent.click(startButton);
 
     await waitFor(() => expect(mockStartSession).toHaveBeenCalled());
-    const runningSection = await screen.findByRole('region', { name: /Running sessions/i });
-    await waitFor(() => expect(within(runningSection).queryByText(/Session: s-1/i)).not.toBeInTheDocument());
-    expect(await within(runningSection).findByText(/Session: s-2/i)).toBeInTheDocument();
+    await screen.findByRole('list', { name: 'Running sessions' });
+    const details = screen.getByLabelText('Run details');
+    await waitFor(() => expect(details).not.toHaveTextContent('s-1'));
+    await waitFor(() => expect(screen.getByLabelText('Run details')).toHaveTextContent('s-2'));
   });
 });

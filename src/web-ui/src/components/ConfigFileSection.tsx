@@ -3,41 +3,44 @@ import { ConfigParameterList } from './ConfigParameterList';
 import { getConfigFileParams, updateConfigFileParams } from '../services/config';
 import type { ConfigurationParameter } from '../services/config';
 import { ApiError } from '../lib/api';
+import { Button } from './ui/Button';
 
 export type ConfigFileSectionProps = {
   fileName: string;
+  /** Raised after the file loads, with the number of its parameters. */
+  onLoaded?: (count: number) => void;
+  onEditingChange?: (editing: boolean) => void;
 };
 
-export const ConfigFileSection: React.FC<ConfigFileSectionProps> = ({ fileName }) => {
+export const ConfigFileSection: React.FC<ConfigFileSectionProps> = ({ fileName, onLoaded, onEditingChange }) => {
   const [params, setParams] = useState<ConfigurationParameter[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [applyError, setApplyError] = useState<string | null>(null);
 
   const fetchFile = useCallback(async () => {
     setLoading(true);
     setFetchError(null);
     try {
       const result = await getConfigFileParams(fileName);
-      setParams(Object.values(result.parameters));
+      const list = Object.values(result.parameters);
+      setParams(list);
+      onLoaded?.(list.length);
     } catch (err) {
       setFetchError(err instanceof ApiError ? err.message : 'Failed to load config file');
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileName]);
 
   useEffect(() => { fetchFile(); }, [fetchFile]);
 
   const handleApply = useCallback(async (updates: Record<string, string | null>) => {
-    setApplyError(null);
     try {
       const result = await updateConfigFileParams(fileName, updates);
       setParams(Object.values(result.parameters));
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Failed to apply changes';
-      setApplyError(msg);
-      throw err;
+      throw err instanceof ApiError ? err : new Error('Failed to apply changes');
     }
   }, [fileName]);
 
@@ -45,7 +48,7 @@ export const ConfigFileSection: React.FC<ConfigFileSectionProps> = ({ fileName }
   if (fetchError) return (
     <div className="config-fetch-error">
       <p className="form-error" role="alert">{fetchError}</p>
-      <button onClick={fetchFile}>Retry</button>
+      <Button variant="secondary" onClick={fetchFile}>Retry</Button>
     </div>
   );
 
@@ -55,7 +58,7 @@ export const ConfigFileSection: React.FC<ConfigFileSectionProps> = ({ fileName }
     <ConfigParameterList
       parameters={params}
       onApply={handleApply}
-      applyError={applyError}
+      onEditingChange={onEditingChange}
     />
   );
 };

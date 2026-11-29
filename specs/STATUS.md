@@ -239,6 +239,7 @@ Status vocabulary:
 | 209 | Images and Backup & Restore pages on the shared UI components | Implemented |
 | 210 | Queue detail and edit pages on the shared UI components (desktop and phone) | Implemented |
 | 211 | Fields of the step side panels on the shared UI components | Implemented |
+| 212 | Settings pages (Execution logs, Configuration, Gamepacks, Update, Execution) on the shared UI components | Implemented |
 
 ## Numbering notes
 

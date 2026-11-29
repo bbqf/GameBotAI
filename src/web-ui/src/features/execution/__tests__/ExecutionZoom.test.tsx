@@ -46,7 +46,7 @@ describe('Execution zoom layout', () => {
     );
 
     await screen.findByRole('button', { name: 'Start session' });
-    await screen.findByRole('button', { name: 'Execute command' });
+    await screen.findByRole('button', { name: 'Run command' });
   });
 
   it('renders core controls at 150% zoom without missing actions', async () => {
@@ -57,6 +57,6 @@ describe('Execution zoom layout', () => {
     );
 
     await screen.findByRole('button', { name: 'Start session' });
-    await screen.findByRole('button', { name: 'Execute command' });
+    await screen.findByRole('button', { name: 'Run command' });
   });
 });

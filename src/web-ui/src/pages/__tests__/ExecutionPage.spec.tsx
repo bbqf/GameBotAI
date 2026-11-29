@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ExecutionPage } from '../Execution';
 import { getRunningSessions, startSession } from '../../services/sessionsApi';
 import { listCommands } from '../../services/commands';
@@ -57,8 +57,12 @@ describe('ExecutionPage', () => {
 
     await waitFor(() => expect(startSessionMock).toHaveBeenCalledWith({ gameId: 'g1', adbSerial: 'emulator-5554' }));
     expect(await screen.findByText(/Session ready: s123/i)).toBeInTheDocument();
-    const sessionTexts = await screen.findAllByText(/Session: s123/i);
-    expect(sessionTexts.length).toBeGreaterThan(0);
+    const list = await screen.findByRole('list', { name: 'Running sessions' });
+    expect(list).toHaveTextContent('Test Game');
+    expect(list).toHaveTextContent('emulator-5554');
+    expect(within(list).getByText('Running')).toBeInTheDocument();
+    // The run details of the session show under the list.
+    expect(screen.getByLabelText('Run details')).toHaveTextContent('s123');
   });
 
   it('shows an error when start fails', async () => {

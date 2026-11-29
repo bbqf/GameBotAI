@@ -59,7 +59,7 @@ describe('ExecutionLogsPage polling', () => {
     render(<ExecutionLogsPage />);
     await flush();
 
-    expect(screen.getByText('running')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Status: Running' })).toBeInTheDocument();
     expect(listExecutionLogsMock).toHaveBeenCalledTimes(1);
 
     // First poll tick: re-fetches and the execution is now success.
@@ -67,7 +67,7 @@ describe('ExecutionLogsPage polling', () => {
     await flush();
 
     expect(listExecutionLogsMock).toHaveBeenCalledTimes(2);
-    expect(screen.getByText('success')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Status: Done' })).toBeInTheDocument();
 
     // No longer running → polling stops; further ticks do not re-fetch.
     const callsAfterFinish = listExecutionLogsMock.mock.calls.length;

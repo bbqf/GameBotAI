@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, 210, and 211)
+Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -22,6 +22,7 @@ The mockups are in [ui-guidelines/](ui-guidelines/). The HTML sources are in
 | [3-settings-images-backup-panel.png](ui-guidelines/3-settings-images-backup-panel.png) | Settings and More, Configuration, Images, Backup & Restore, side panel |
 | [4-queue-detail.png](ui-guidelines/4-queue-detail.png) | Queue detail (stopped and running), queue settings form page, phone queue detail. The screenshot and the progress bar of the "Now running" card in frame 2 need API data and are not shown now. |
 | [5-step-panels.png](ui-guidelines/5-step-panels.png) | Fields of the step side panels: Edit if, Edit loop (While and Count), Edit break, and Edit step. Source: [5-step-panels.html](ui-guidelines/mockups/5-step-panels.html). |
+| [6-settings-pages.png](ui-guidelines/6-settings-pages.png) | The pages under Settings: Execution logs, Configuration (one-value edit in the side panel), Gamepacks, Update, and Execution. Source: [6-settings-pages.html](ui-guidelines/mockups/6-settings-pages.html). |
 
 ![List pattern](ui-guidelines/1-list-pattern.png)
 
@@ -221,6 +222,28 @@ page and the command form use the same rows. The block colors are the tokens `--
 - **SF5.** The image field (`ImageSelectorDropdown`) looks like a select: 40 px high, the thumbnail (24 px) and the name on
   the left in normal weight, "Select image…" in the muted color when no image is set, and an arrow on the right.
 
+### Settings pages (feature 212)
+
+- **ST1. Execution logs.** The page has one filter bar with no labels above the controls: "Filter by name", "Status",
+  "Origin", "Filter by time", and on the right "Time". The controls in a filter bar are selects. This is an exception to
+  rule F6, so that the bar stays on one row at 1024 px; F6 applies to form fields. A run row is 56 px high. A step row is
+  48 px high, with an indent of 24 px for each level. The status is a chip. A failed result has the danger color. The
+  expand control is an icon button with a chevron that turns, and it is not shown for a run with no steps.
+- **ST2. Configuration.** The page has the cards "Connection", "Sign-in devices", "Parameters", and "Policy files". A
+  parameter is a 56 px row (64 px on the phone) with the source as a chip. "Edit <name>" opens the 480 px side panel with
+  one value, the switch "Use the default value", Cancel, and Apply (last). Apply sends one key. A row that the page cannot
+  change shows the `lock` icon with the name "Read-only". A policy file is a row that opens its list in place.
+- **ST3. Gamepacks.** A row has one main action: primary "Update" or secondary "Install". The other versions and "Show
+  changes" are in the "⋮" menu. "Dry run" and "Take over objects with the same name" are switches in a card. The catalog
+  settings are a form card with "Save catalog" (primary, last).
+- **ST4. Update.** The versions and the state are a key-value card. The actions are in the page header on the desktop
+  ("Check for updates", then "Install <version>"). On the phone they are in the footer bar ("Check", "Install <version>").
+  The release notes are normal text, and a line that starts with "- " is a list item. The install confirm uses the shared
+  confirm dialog.
+- **ST5. Execution.** The page has the cards "Session", "Run a command", and "Run a sequence" in 2 columns (1 column under
+  1100 px). A click on a session row selects its game and device. There is no free session id field. An error shows in the
+  card that caused it.
+
 ## 11. Dialogs and panels
 
 - **D1. Confirmation dialog.** One design for all confirmations. The title is a question with the number of items
@@ -255,6 +278,8 @@ The shared components are in `src/web-ui/src/components/ui/`. Import them from `
 only the tokens of section 1, and each hover rule is inside `@media (hover: hover)`.
 
 - **Icon, icons.ts**: the one icon set. Rule: all icons come from the shared icon set (checklist). Feature 208 adds `loop`, `branch`, `tap`, `timer`, and `image`.
+- **InfoDialog** (feature 212): a dialog with a title, text, and one "Close" button. It uses the style of ConfirmDialog. "Show changes" of a gamepack uses it.
+- **lock icon** (feature 212): a closed lock for a read-only row (rule ST2).
 - **StepRow, StepBlock, StepAddRow** (`components/steps/`): one 56 px step row, the block with a colored left border, and the add row (rules E1 to E3).
 - **StepEditorPanel** (`components/steps/`): the side panel of one step with a draft, Cancel, and Apply (rules E6 and D2).
 - **Toggle** (feature 210): `hideLabel` keeps the text as the accessible name only (a switch in a row). `invalid` and `describedBy` set `aria-invalid` and `aria-describedby`. The optional `testId` (feature 211) sets `data-testid` on the switch button.

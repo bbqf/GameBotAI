@@ -10,6 +10,16 @@ import {
   listCatalog,
   putCatalogSettings
 } from '../services/gamepackCatalog';
+import { Button } from '../components/ui/Button';
+import { InfoDialog } from '../components/ui/InfoDialog';
+import { ListView } from '../components/ui/ListView';
+import { PageHeader } from '../components/ui/PageHeader';
+import { RowActionMenu } from '../components/ui/RowActionMenu';
+import { StatusChip } from '../components/ui/StatusChip';
+import { Toggle } from '../components/ui/Toggle';
+import type { ListColumn, RowAction } from '../components/ui/types';
+import { useLayoutMode } from '../hooks/useLayoutMode';
+import { gamepackChip, gamepackState, mainActionVersion } from './settingsText';
 import './GamepacksPage.css';
 
 export const GAMEPACKS_AREA_PATH = '/gamepacks';
@@ -65,6 +75,7 @@ type LastDryRun = { key: string; takeOver: boolean; valid: boolean; takenOver: n
 const TAKE_OVER_FIRST_HINT = 'Run the dry run with take-over first.';
 
 export const GamepacksPage: React.FC = () => {
+  const phone = useLayoutMode() === 'phone';
   const [settings, setSettings] = useState<CatalogSettings | null>(null);
   const [location, setLocation] = useState('');
   const [allowInsecure, setAllowInsecure] = useState(false);
@@ -78,6 +89,7 @@ export const GamepacksPage: React.FC = () => {
   const [lastDryRun, setLastDryRun] = useState<LastDryRun | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [installNotice, setInstallNotice] = useState<Notice | null>(null);
+  const [changesOf, setChangesOf] = useState<CatalogGamepack | null>(null);
 
   // The list loads on open and on the Refresh button only. There is no timer (FR-015).
   const reload = useCallback(async () => {
@@ -214,66 +226,101 @@ export const GamepacksPage: React.FC = () => {
     !dryRun &&
     !(lastDryRun !== null && lastDryRun.valid && lastDryRun.key === key && lastDryRun.takeOver === takeOver);
 
+  const refreshButton = (
+    <Button variant="secondary" icon="reload" disabled={loading} onClick={() => void reload()}>Refresh</Button>
+  );
+
+  // The hint shows while a main action waits for a valid dry run.
+  const showTakeOverHint = (packs ?? []).some((pack) => {
+    const version = mainActionVersion(pack);
+    return version !== null && needsDryRun(`${pack.name}@${version}`);
+  });
+
+  const rowMenu = (pack: CatalogGamepack): RowAction[] => {
+    const main = mainActionVersion(pack);
+    const items: RowAction[] = pack.versions
+      .filter((v) => v.version !== main && !v.installed)
+      .map((v) => ({
+        id: `install-${v.version}`,
+        label: `Install ${v.version}`,
+        icon: 'download' as const,
+        disabled: busyKey !== null || needsDryRun(`${pack.name}@${v.version}`),
+        onSelect: () => void handleInstall(pack.name, v.version)
+      }));
+    items.push({ id: 'changes', label: 'Show changes', icon: 'logs', onSelect: () => setChangesOf(pack) });
+    return items;
+  };
+
+  const mainAction = (pack: CatalogGamepack): React.ReactNode => {
+    const state = gamepackState(pack);
+    const version = mainActionVersion(pack);
+    if (state === 'installed' || !version) return null;
+    const key = `${pack.name}@${version}`;
+    const label = state === 'update' ? 'Update' : 'Install';
+    return (
+      <Button
+        variant={state === 'update' ? 'primary' : 'secondary'}
+        ariaLabel={`${label} ${pack.name} ${version}`}
+        disabled={busyKey !== null || needsDryRun(key)}
+        onClick={() => void handleInstall(pack.name, version)}
+      >
+        {busyKey === key ? 'Working...' : label}
+      </Button>
+    );
+  };
+
+  const renderActions = (pack: CatalogGamepack): React.ReactNode => (
+    <>
+      {mainAction(pack)}
+      <RowActionMenu label={`More actions for ${pack.name}`} actions={rowMenu(pack)} />
+    </>
+  );
+
+  const renderPhoneActions = (pack: CatalogGamepack): React.ReactNode => (
+    <>
+      {mainAction(pack)}
+      <RowActionMenu size="touch" label={`More actions for ${pack.name}`} actions={rowMenu(pack)} />
+    </>
+  );
+
+  const latestText = (pack: CatalogGamepack): string => {
+    const latest = pack.versions[0];
+    if (!latest) return '';
+    const change = latest.changelog?.replace(/\s+/g, ' ').trim();
+    return change ? `${latest.version} · ${change}` : latest.version;
+  };
+
+  const columns: ListColumn<CatalogGamepack>[] = [
+    { id: 'name', header: 'Gamepack', width: 200, render: (p) => <strong>{p.name}</strong>, text: (p) => p.name },
+    { id: 'installed', header: 'Installed', width: 110, render: (p) => <span className="ui-num">{p.installedVersion || '—'}</span> },
+    {
+      id: 'status',
+      header: 'Status',
+      width: 150,
+      render: (p) => {
+        const chip = gamepackChip(gamepackState(p));
+        return <StatusChip state={chip.state} text={chip.text} />;
+      }
+    },
+    {
+      id: 'latest',
+      header: 'Latest version',
+      width: 'flex',
+      render: (p) => <span className="ui-muted gamepacks-latest">{latestText(p)}</span>,
+      text: (p) => latestText(p)
+    }
+  ];
+
   return (
     <div className="gamepacks-page">
-      <section className="gamepacks-section">
-        <h2>Catalog</h2>
-        <form className="gamepacks-settings" onSubmit={handleSave}>
-          <label>
-            Catalog location
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="https://example.com/catalog/ or C:\catalog"
-            />
-          </label>
-          <label className="gamepacks-check">
-            <input type="checkbox" checked={allowInsecure} onChange={(e) => setAllowInsecure(e.target.checked)} />
-            Allow insecure (http) web addresses
-          </label>
-          <label>
-            Token
-            <input
-              type="password"
-              value={token}
-              autoComplete="off"
-              onChange={(e) => setToken(e.target.value)}
-            />
-          </label>
-          {settings?.tokenSet && <p className="gamepacks-hint">A token is set. Leave the field empty to keep it.</p>}
-          <p className="gamepacks-hint">The token and &quot;allow insecure&quot; apply to web addresses only. A folder catalog ignores both.</p>
-          <div className="gamepacks-actions">
-            <button type="submit">Save settings</button>
-            {settings?.tokenSet && (
-              <button type="button" onClick={handleClearToken}>Clear token</button>
-            )}
-          </div>
-          {settingsNotice && (
-            <p role={settingsNotice.kind === 'error' ? 'alert' : 'status'} className={settingsNotice.kind === 'error' ? 'error' : undefined}>
-              {settingsNotice.text}
-            </p>
-          )}
-        </form>
-      </section>
+      {phone ? (
+        <div className="gamepacks-phone-actions">{refreshButton}</div>
+      ) : (
+        <PageHeader title="Gamepacks" actions={refreshButton} />
+      )}
 
-      <section className="gamepacks-section">
-        <h2>Available gamepacks</h2>
-        <div className="gamepacks-actions">
-          <button type="button" onClick={() => void reload()} disabled={loading}>
-            {loading ? 'Loading...' : 'Refresh'}
-          </button>
-          <label className="gamepacks-check">
-            <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} />
-            Dry run
-          </label>
-          <label className="gamepacks-check">
-            <input type="checkbox" checked={takeOver} onChange={(e) => handleTakeOverChange(e.target.checked)} />
-            Take over objects of the user with the same name
-          </label>
-        </div>
-        <p className="gamepacks-hint">The gamepack owns these objects and replaces them. The old content goes to a backup.</p>
-
+      {(installNotice || listError) && (
+      <div className="ui-message-area">
         {installNotice && (
           <div role={installNotice.kind === 'error' ? 'alert' : 'status'} className={installNotice.kind === 'error' ? 'error' : undefined}>
             {installNotice.text}
@@ -287,43 +334,110 @@ export const GamepacksPage: React.FC = () => {
           </div>
         )}
         {listError && <p role="alert" className="error">{listError}</p>}
-        {packs && packs.length === 0 && <p>The catalog has no gamepacks.</p>}
+      </div>
+      )}
 
-        {packs?.map((pack) => (
-          <div className="gamepacks-pack" key={pack.name}>
-            <h3>{pack.name}</h3>
-            <p className="gamepacks-hint">
-              {pack.installedVersion ? `Installed version: ${pack.installedVersion}` : 'Not installed.'}
-            </p>
-            <ul className="gamepacks-versions">
-              {pack.versions.map((v) => {
-                const key = `${pack.name}@${v.version}`;
-                const blocked = needsDryRun(key);
-                return (
-                  <li key={key} className="gamepacks-version">
-                    <div className="gamepacks-version-head">
-                      <strong>{v.version}</strong>
-                      {v.installed && <span className="gamepacks-badge">Installed</span>}
-                    </div>
-                    {v.changelog && <pre className="gamepacks-changelog">{v.changelog}</pre>}
-                    {v.updateAvailable && (
-                      <button
-                        type="button"
-                        onClick={() => void handleInstall(pack.name, v.version)}
-                        disabled={busyKey !== null || blocked}
-                        aria-label={`${pack.installedVersion ? 'Update' : 'Install'} ${pack.name} ${v.version}`}
-                      >
-                        {busyKey === key ? 'Working...' : pack.installedVersion ? 'Update' : 'Install'}
-                      </button>
-                    )}
-                    {v.updateAvailable && blocked && <p className="gamepacks-hint">{TAKE_OVER_FIRST_HINT}</p>}
-                  </li>
-                );
-              })}
-            </ul>
+      {/* The list has its own column headings, so no visible section heading (as on Execution logs). */}
+      <section className="gamepacks-section" aria-label="Available gamepacks">
+        {packs && packs.length > 0 ? (
+          <ListView<CatalogGamepack>
+            ariaLabel="Available gamepacks"
+            columns={columns}
+            rows={packs}
+            getRowKey={(p) => p.name}
+            renderActions={renderActions}
+            renderPhoneActions={renderPhoneActions}
+            actionsColumn={{ header: 'Actions', width: 190 }}
+            phone={{
+              title: (p) => p.name,
+              chip: (p) => {
+                const chip = gamepackChip(gamepackState(p));
+                return <StatusChip state={chip.state} text={chip.text} />;
+              },
+              // "1.0.0 → 1.2.0" only for an update; otherwise the one version that matters.
+              meta: (p) => {
+                const latest = p.versions[0]?.version ?? '—';
+                const state = gamepackState(p);
+                if (state === 'update') return `${p.installedVersion} → ${latest}`;
+                return state === 'installed' ? p.installedVersion ?? latest : latest;
+              }
+            }}
+          />
+        ) : (
+          <div className="gamepacks-empty" role="status">
+            {packs ? 'The catalog has no gamepacks.' : loading ? 'Loading...' : ''}
           </div>
-        ))}
+        )}
       </section>
+
+      <section className="ui-card-block gamepacks-card" aria-label="Install options">
+        <h3>Install options</h3>
+        <div className="gamepacks-options">
+          <div className="ui-field">
+            <Toggle checked={dryRun} onChange={setDryRun} label="Dry run" describedBy="gp-dry-run-help" />
+            <div id="gp-dry-run-help" className="ui-field__help">Checks the gamepack. Nothing changes.</div>
+          </div>
+          <div className="ui-field">
+            <Toggle checked={takeOver} onChange={handleTakeOverChange} label="Take over objects with the same name" describedBy="gp-take-over-help" />
+            <div id="gp-take-over-help" className="ui-field__help">The gamepack replaces them. The old content goes to a backup.</div>
+          </div>
+        </div>
+        {showTakeOverHint && <div className="ui-field__help" role="note">{TAKE_OVER_FIRST_HINT}</div>}
+      </section>
+
+      <section className="ui-card-block gamepacks-card" aria-label="Catalog">
+        <h3>Catalog</h3>
+        <form className="gamepacks-settings" onSubmit={handleSave}>
+          <div className="ui-field">
+            <label className="ui-field__label" htmlFor="gp-location">Catalog location</label>
+            <input
+              id="gp-location"
+              className="ui-field__input"
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="https://example.com/catalog/ or C:\catalog"
+            />
+            <div className="ui-field__help">A web address or a folder. The token and &quot;Allow http&quot; apply to web addresses only.</div>
+          </div>
+          <div className="ui-field">
+            <label className="ui-field__label" htmlFor="gp-token">Token</label>
+            <input
+              id="gp-token"
+              className="ui-field__input"
+              type="password"
+              value={token}
+              autoComplete="off"
+              placeholder={settings?.tokenSet ? 'A token is set. Type to replace it.' : ''}
+              onChange={(e) => setToken(e.target.value)}
+            />
+          </div>
+          <div className="ui-field">
+            <Toggle checked={allowInsecure} onChange={setAllowInsecure} label="Allow http addresses" describedBy="gp-http-help" />
+            <div id="gp-http-help" className="ui-field__help">Not secure.</div>
+          </div>
+          {settingsNotice && (
+            <p role={settingsNotice.kind === 'error' ? 'alert' : 'status'} className={settingsNotice.kind === 'error' ? 'error' : undefined}>
+              {settingsNotice.text}
+            </p>
+          )}
+          <div className="gamepacks-actions">
+            {settings?.tokenSet && (
+              <Button variant="danger-outline" onClick={handleClearToken}>Clear token</Button>
+            )}
+            <Button variant="primary" type="submit">Save catalog</Button>
+          </div>
+        </form>
+      </section>
+
+      <InfoDialog open={changesOf !== null} title={changesOf ? `Changes of ${changesOf.name}` : ''} onClose={() => setChangesOf(null)}>
+        {changesOf?.versions.map((v) => (
+          <section key={v.version} className="gamepacks-changes">
+            <h4>{v.version}</h4>
+            <p>{v.changelog || 'No change text.'}</p>
+          </section>
+        ))}
+      </InfoDialog>
     </div>
   );
 };

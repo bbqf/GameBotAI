@@ -108,6 +108,8 @@ const tapTargetsAreBigEnough = async (page: Page) => {
       if (style.display === 'none' || style.visibility === 'hidden') return;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return;
+      // The switch keeps its track size. Its hit area is its row (min-height 44 px) and the ::after area (see ui.css).
+      if (el.getAttribute('role') === 'switch' && (el.closest('.ui-toggle')?.getBoundingClientRect().height ?? 0) >= 43.5) return;
       const isToggle = el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio');
       const width = rect.width + (isToggle ? parseFloat(style.marginLeft) + parseFloat(style.marginRight) : 0);
       const height = rect.height + (isToggle ? parseFloat(style.marginTop) + parseFloat(style.marginBottom) : 0);
@@ -201,8 +203,8 @@ test.describe('Queues on a phone', () => {
 test.describe('Other areas on a phone', () => {
   const areas: Array<{ area: string; ready: (page: Page) => Promise<void> }> = [
     { area: 'notifications', ready: async (page) => { await expect(page.getByText('My phone')).toBeVisible(); } },
-    { area: 'configuration', ready: async (page) => { await expect(page.getByText('Backend Connection')).toBeVisible(); } },
-    { area: 'update', ready: async (page) => { await expect(page.getByText('Installed version:')).toBeVisible(); } }
+    { area: 'configuration', ready: async (page) => { await expect(page.getByRole('heading', { name: 'Connection', level: 3 })).toBeVisible(); } },
+    { area: 'update', ready: async (page) => { await expect(page.getByText('Installed version', { exact: true })).toBeVisible(); } }
   ];
 
   for (const { area, ready } of areas) {
@@ -230,11 +232,11 @@ test.describe('Other areas on a phone', () => {
     await mockApi(page);
     // Enter the token.
     await page.goto('/?area=configuration');
-    await page.getByLabel('Bearer Token').fill('abc123');
-    await expect(page.getByLabel('Bearer Token')).toHaveValue('abc123');
+    await page.getByLabel('Access token').fill('abc123');
+    await expect(page.getByLabel('Access token')).toHaveValue('abc123');
     // Read the update status.
     await page.goto('/?area=update');
-    await expect(page.getByText('Installed version:')).toBeVisible();
+    await expect(page.getByText('Installed version', { exact: true })).toBeVisible();
     // Change a notification level.
     await page.goto('/?area=notifications');
     const select = page.getByLabel('Notification level for PNS Daily');
