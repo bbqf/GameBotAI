@@ -5,6 +5,7 @@ import { IfBlockHeader } from '../IfBlockHeader';
 import type { IfStepEntry, StepEntry } from '../../../types/stepEntry';
 import type { StepTreeActions } from '../StepChildList';
 import { summarizeEntry } from '../../steps/sequenceStepSummary';
+import { ConditionStepsContext } from '../conditionSteps';
 
 // IfBlock uses SortableContext and SortableStepItem (dnd-kit).
 // Mock dnd-kit to avoid needing a full DndContext in unit tests.
@@ -63,14 +64,20 @@ const makeIfEntry = (overrides?: Partial<IfStepEntry>): IfStepEntry => ({
 });
 
 describe('IfBlockHeader', () => {
-  it('renders If badge and the same condition controls as a while loop', () => {
+  it('renders the Condition section and the same condition controls as a while loop', () => {
     render(
       <IfBlockHeader condition={{ type: 'imageVisible', imageId: 'my-img', minSimilarity: null }} />
     );
-    expect(screen.getByTestId('if-type-badge')).toHaveTextContent('If');
-    // Shared ConditionFields: NOT toggle, type select, imageVisible fields.
-    expect(screen.getByTestId('if-condition-negate')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Condition' })).toBeInTheDocument();
+    expect(screen.queryByTestId('if-type-badge')).not.toBeInTheDocument();
+    // Shared ConditionFields: NOT switch, type select, imageVisible fields.
+    expect(screen.getByRole('switch', { name: 'Invert the condition (NOT)' })).toBe(screen.getByTestId('if-condition-negate'));
+    expect(screen.getByText('The block runs when the condition is false.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Condition')).toBe(screen.getByTestId('if-condition-type'));
     expect(screen.getByTestId('if-condition-type')).toHaveValue('imageVisible');
+    expect(screen.getByLabelText('Image')).toBe(screen.getByTestId('if-condition-imageId'));
+    expect(screen.getByLabelText('Minimum similarity')).toHaveAttribute('placeholder', '0.85');
+    expect(screen.getByText('A value from 0 to 1. Empty means 0.85.')).toBeInTheDocument();
     expect(screen.getByTestId('if-condition-imageId')).toHaveValue('my-img');
     // No Max iterations field on if blocks.
     expect(screen.queryByTestId('loop-max-iterations')).not.toBeInTheDocument();
@@ -81,8 +88,54 @@ describe('IfBlockHeader', () => {
       <IfBlockHeader condition={{ type: 'commandOutcome', stepRef: 'step-1', expectedState: 'success' }} />
     );
     expect(screen.getByTestId('if-condition-type')).toHaveValue('commandOutcome');
-    expect(screen.getByTestId('if-condition-stepRef')).toHaveValue('step-1');
-    expect(screen.getByTestId('if-condition-expectedState')).toHaveValue('success');
+    // A stored step that is not in the list stays as an extra option and stays selected.
+    expect(screen.getByLabelText('Step')).toHaveValue('step-1');
+    expect(screen.getByRole('radiogroup', { name: 'Expected result' })).toBe(screen.getByTestId('if-condition-expectedState'));
+    expect(screen.getByRole('radio', { name: 'Success' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('shows readable option texts for the condition types and keeps the stored values', () => {
+    render(<IfBlockHeader condition={{ type: 'imageVisible', imageId: '', minSimilarity: null }} />);
+    const select = screen.getByTestId('if-condition-type') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+      'Image shows', 'Result of a step', 'Result of a command step', 'Image that matched', 'Parameter value',
+    ]);
+    expect(Array.from(select.options).map((o) => o.value)).toEqual([
+      'imageVisible', 'commandOutcome', 'commandStepOutcome', 'matchedImage', 'parameter',
+    ]);
+  });
+
+  it('lists the earlier steps from the context with the unknown stored value last', () => {
+    render(
+      <ConditionStepsContext.Provider value={[{ value: 's1', label: 'Step 1 \u00b7 Tap' }, { value: 's2', label: 'Step 2 \u00b7 Wait' }]}>
+        <IfBlockHeader condition={{ type: 'commandOutcome', stepRef: 'gone', expectedState: 'failed' }} />
+      </ConditionStepsContext.Provider>
+    );
+    const select = screen.getByLabelText('Step') as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Select a step', 'Step 1 \u00b7 Tap', 'Step 2 \u00b7 Wait', 'gone']);
+    expect(select.value).toBe('gone');
+  });
+
+  it('sends the chosen step and the chosen result', () => {
+    const onConditionChange = jest.fn();
+    render(
+      <ConditionStepsContext.Provider value={[{ value: 's1', label: 'Step 1 \u00b7 Tap' }]}>
+        <IfBlockHeader
+          condition={{ type: 'commandOutcome', stepRef: '', expectedState: 'success' }}
+          onConditionChange={onConditionChange}
+        />
+      </ConditionStepsContext.Provider>
+    );
+    fireEvent.change(screen.getByLabelText('Step'), { target: { value: 's1' } });
+    expect(onConditionChange).toHaveBeenLastCalledWith({ type: 'commandOutcome', stepRef: 's1', expectedState: 'success' });
+    fireEvent.click(screen.getByRole('radio', { name: 'Failed' }));
+    expect(onConditionChange).toHaveBeenLastCalledWith({ type: 'commandOutcome', stepRef: '', expectedState: 'failed' });
+  });
+
+  it('shows the matched image fields: Step and Image', () => {
+    render(<IfBlockHeader condition={{ type: 'matchedImage', stepRef: '', imageId: 'logo' }} />);
+    expect(screen.getByLabelText('Step')).toBeInTheDocument();
+    expect(screen.getByLabelText('Image')).toHaveValue('logo');
   });
 
   it('fires onConditionChange when negate is toggled', () => {
@@ -93,7 +146,10 @@ describe('IfBlockHeader', () => {
         onConditionChange={onConditionChange}
       />
     );
-    fireEvent.click(screen.getByTestId('if-condition-negate'));
+    const negate = screen.getByTestId('if-condition-negate');
+    expect(negate).toHaveAttribute('role', 'switch');
+    expect(negate).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(negate);
     expect(onConditionChange).toHaveBeenCalledWith({ type: 'imageVisible', imageId: 'img', minSimilarity: null, negate: true });
   });
 });

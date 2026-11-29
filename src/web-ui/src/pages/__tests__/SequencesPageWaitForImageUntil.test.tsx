@@ -40,8 +40,8 @@ describe('SequencesPage WaitForImage until option (feature 175)', () => {
     fireEvent.click(screen.getByText('Add wait step'));
     // The fields are in the side panel. The tests apply the draft before they save.
     openStepEditor('Wait for image: any image');
-    fireEvent.change(screen.getByLabelText('Wait image ID'), { target: { value: 'toast' } });
-    fireEvent.change(screen.getByLabelText('Wait timeout (ms)'), { target: { value: '6000' } });
+    fireEvent.change(screen.getByLabelText('Image'), { target: { value: 'toast' } });
+    fireEvent.change(screen.getByLabelText('Timeout (ms)'), { target: { value: '6000' } });
   };
 
   it('shows the Wait until select, and shows Absent captures only for absent', async () => {

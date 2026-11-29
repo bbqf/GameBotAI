@@ -39,6 +39,21 @@ import { COMMAND_STEP_OUTCOME_STATES, PARAMETER_CONDITION_OPERATORS } from '../t
 import { ConditionParametersContext, toParameterConditionValue } from '../components/sequences/ConditionFields';
 import type { ConditionParameter } from '../components/sequences/ConditionFields';
 import { ImageSelectorDropdown } from '../components/images/ImageSelectorDropdown';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { Toggle } from '../components/ui/Toggle';
+import { ConditionStepsContext, stepOptionsBefore } from '../components/sequences/conditionSteps';
+import {
+  ALL_CONDITION_TYPES,
+  COMMAND_OUTCOME_STATES,
+  COMMAND_OUTCOME_TEXT,
+  COMMAND_STEP_STATE_TEXT,
+  CONDITION_TYPE_TEXT,
+  NEGATE_HELP,
+  OPERATOR_NAME,
+  OPERATOR_SIGN,
+  SIMILARITY_HELP,
+  STEP_CONDITION_HELP,
+} from '../components/sequences/conditionText';
 import { StepThroughPanel } from '../components/stepthrough/StepThroughPanel';
 import { RESCHEDULE_OPTIONS, type RescheduleOption, type SequenceStep } from '../components/steps/sequenceStepTypes';
 
@@ -1288,8 +1303,32 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
     step: SequenceStep,
     index: number,
     update: (fn: (candidate: SequenceStep) => SequenceStep) => void
-  ): React.ReactNode => (
-    <div className="sequence-step-condition-editor">
+  ): React.ReactNode => {
+    const topStepOptions = form.steps.slice(0, index).map((candidate, candidateIndex) => ({
+      value: candidate.stepId,
+      label: `Step ${candidateIndex + 1} · ${summarizeSequenceStep(candidate, commandLookup).title}`,
+    }));
+    const renderStepRefSelect = (fieldId: string, value: string, onPick: (next: string) => void) => (
+      <div className="field sequence-step-condition-field sequence-step-condition-field--step-ref">
+        <label htmlFor={fieldId}>Step</label>
+        <select
+          id={fieldId}
+          value={value}
+          onChange={(event) => onPick(event.target.value)}
+          disabled={submitting || loading}
+        >
+          <option value="">Select a step</option>
+          {topStepOptions.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+          {value !== '' && !topStepOptions.some((option) => option.value === value) && (
+            <option value={value}>{value}</option>
+          )}
+        </select>
+      </div>
+    );
+    return (
+    <div className="step-fields">
       {/*
         Feature 078: the invoked command's parameters, every row defaulting to "inherit" so a value
         already in scope (a queue built-in, or a template-entry value) flows down untouched. Only
@@ -1329,7 +1368,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
           <div className="sequence-step-condition-field sequence-step-condition-field--image-id">
             <ImageSelectorDropdown
               id={`step-wait-image-id-${step.id}`}
-              label="Wait image ID"
+              label="Image"
               value={step.waitReferenceImageId}
               onChange={(id) => {
                 update((candidate) => ({ ...candidate, waitReferenceImageId: id, waitConfidence: id ? candidate.waitConfidence : '' }));
@@ -1339,7 +1378,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
           </div>
 
           <div className="sequence-step-condition-field sequence-step-condition-field--min-similarity">
-            <label htmlFor={`step-wait-confidence-${step.id}`}>Wait confidence (0-1)</label>
+            <label htmlFor={`step-wait-confidence-${step.id}`}>Minimum similarity</label>
             <input
               id={`step-wait-confidence-${step.id}`}
               inputMode="decimal"
@@ -1352,7 +1391,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
           </div>
 
           <div className="sequence-step-condition-field sequence-step-condition-field--expected-state">
-            <label htmlFor={`step-wait-timeout-${step.id}`}>Wait timeout (ms)</label>
+            <label htmlFor={`step-wait-timeout-${step.id}`}>Timeout (ms)</label>
             <input
               id={`step-wait-timeout-${step.id}`}
               inputMode="numeric"
@@ -1470,8 +1509,9 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
         </>
       )}
 
-      <div className="sequence-step-condition-field sequence-step-condition-field--type">
-        <label htmlFor={`step-condition-type-${step.id}`}>Condition Type</label>
+      <h3 className="step-fields__section">Condition</h3>
+      <div className="field sequence-step-condition-field sequence-step-condition-field--type">
+        <label htmlFor={`step-condition-type-${step.id}`}>Condition</label>
         <select
           id={`step-condition-type-${step.id}`}
           value={step.conditionType}
@@ -1495,37 +1535,36 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
           disabled={submitting || loading}
         >
           <option value="none">None</option>
-          <option value="imageVisible">imageVisible</option>
-          <option value="commandOutcome">commandOutcome</option>
-          <option value="commandStepOutcome">commandStepOutcome</option>
-          <option value="matchedImage">matchedImage</option>
-          <option value="parameter">parameter</option>
+          {ALL_CONDITION_TYPES.map((type) => (
+            <option key={type} value={type}>{CONDITION_TYPE_TEXT[type]}</option>
+          ))}
         </select>
+        <p className="form-hint step-fields__help">{STEP_CONDITION_HELP}</p>
       </div>
 
       {step.conditionType !== 'none' && (
-        <div className="sequence-step-condition-field sequence-step-condition-field--negate">
-          <label>
-            <input
-              type="checkbox"
-              data-testid={`step-condition-negate-${step.id}`}
-              checked={step.conditionNegate}
-              onChange={(e) => {
-                update((candidate) => ({ ...candidate, conditionNegate: e.target.checked }));
-              }}
-              disabled={submitting || loading}
-            />
-            NOT
-          </label>
+        <div className="field sequence-step-condition-field sequence-step-condition-field--negate">
+          <Toggle
+            id={`step-condition-negate-field-${step.id}`}
+            testId={`step-condition-negate-${step.id}`}
+            label="Invert the condition (NOT)"
+            checked={step.conditionNegate}
+            describedBy={`step-condition-negate-help-${step.id}`}
+            onChange={(checked) => {
+              update((candidate) => ({ ...candidate, conditionNegate: checked }));
+            }}
+            disabled={submitting || loading}
+          />
+          <p id={`step-condition-negate-help-${step.id}`} className="form-hint step-fields__help">{NEGATE_HELP.step}</p>
         </div>
       )}
 
       {step.conditionType === 'imageVisible' && (
-        <div className="sequence-step-condition-pair">
-          <div className="sequence-step-condition-field sequence-step-condition-field--image-id">
+        <>
+          <div className="field sequence-step-condition-field sequence-step-condition-field--image-id">
             <ImageSelectorDropdown
               id={`step-image-id-${step.id}`}
-              label="Image Id"
+              label="Image"
               value={step.imageId}
               onChange={(id) => {
                 update((candidate) => ({ ...candidate, imageId: id }));
@@ -1534,12 +1573,13 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
             />
           </div>
 
-          <div className="sequence-step-condition-field sequence-step-condition-field--min-similarity">
-            <label htmlFor={`step-min-similarity-${step.id}`}>Min Similarity</label>
+          <div className="field sequence-step-condition-field sequence-step-condition-field--min-similarity">
+            <label htmlFor={`step-min-similarity-${step.id}`}>Minimum similarity</label>
             <input
               id={`step-min-similarity-${step.id}`}
               inputMode="decimal"
-              placeholder="0–1 (default: 0.85)"
+              placeholder="0.85"
+              aria-describedby={`step-min-similarity-help-${step.id}`}
               value={step.minSimilarity}
               onChange={(event) => {
                 const raw = event.target.value;
@@ -1562,33 +1602,21 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               }}
               disabled={submitting || loading}
             />
+            <p id={`step-min-similarity-help-${step.id}`} className="form-hint step-fields__help">{SIMILARITY_HELP}</p>
           </div>
-        </div>
+        </>
       )}
 
       {step.conditionType === 'matchedImage' && (
-        <div className="sequence-step-condition-pair">
-          <div className="sequence-step-condition-field sequence-step-condition-field--step-ref">
-            <label htmlFor={`step-matched-step-ref-${step.id}`}>Step Ref</label>
-            <select
-              id={`step-matched-step-ref-${step.id}`}
-              value={step.outcomeStepRef}
-              onChange={(event) => {
-                update((candidate) => ({ ...candidate, outcomeStepRef: event.target.value }));
-              }}
-              disabled={submitting || loading}
-            >
-              <option value="">Select prior step</option>
-              {form.steps.slice(0, index).map((candidate, candidateIndex) => (
-                <option key={candidate.id} value={candidate.stepId}>{`Step ${candidateIndex + 1}`}</option>
-              ))}
-            </select>
-          </div>
+        <>
+          {renderStepRefSelect(`step-matched-step-ref-${step.id}`, step.outcomeStepRef, (value) => {
+            update((candidate) => ({ ...candidate, outcomeStepRef: value }));
+          })}
 
-          <div className="sequence-step-condition-field sequence-step-condition-field--image-id">
+          <div className="field sequence-step-condition-field sequence-step-condition-field--image-id">
             <ImageSelectorDropdown
               id={`step-matched-image-id-${step.id}`}
-              label="Matched Image Id"
+              label="Image"
               value={step.imageId}
               onChange={(id) => {
                 update((candidate) => ({ ...candidate, imageId: id }));
@@ -1596,12 +1624,12 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               disabled={submitting || loading}
             />
           </div>
-        </div>
+        </>
       )}
 
       {step.conditionType === 'parameter' && (
-        <div className="sequence-step-condition-pair">
-          <div className="sequence-step-condition-field sequence-step-condition-field--parameter-name">
+        <>
+          <div className="field sequence-step-condition-field sequence-step-condition-field--parameter-name">
             <label htmlFor={`step-parameter-name-${step.id}`}>Parameter</label>
             <select
               id={`step-parameter-name-${step.id}`}
@@ -1621,23 +1649,21 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
             </select>
           </div>
 
-          <div className="sequence-step-condition-field sequence-step-condition-field--parameter-operator">
-            <label htmlFor={`step-parameter-operator-${step.id}`}>Operator</label>
-            <select
-              id={`step-parameter-operator-${step.id}`}
-              value={step.parameterOperator ?? 'equals'}
-              onChange={(event) => {
-                update((candidate) => ({ ...candidate, parameterOperator: event.target.value as ParameterConditionOperator }));
-              }}
+          <div className="field sequence-step-condition-field sequence-step-condition-field--parameter-operator">
+            <span className="step-fields__label" aria-hidden="true">Operator</span>
+            <SegmentedControl
+              ariaLabel="Operator"
+              testId={`step-parameter-operator-${step.id}`}
               disabled={submitting || loading}
-            >
-              {PARAMETER_CONDITION_OPERATORS.map((op) => (
-                <option key={op} value={op}>{op}</option>
-              ))}
-            </select>
+              value={step.parameterOperator ?? 'equals'}
+              options={PARAMETER_CONDITION_OPERATORS.map((op) => ({ value: op, label: OPERATOR_SIGN[op], ariaLabel: OPERATOR_NAME[op] }))}
+              onChange={(value: ParameterConditionOperator) => {
+                update((candidate) => ({ ...candidate, parameterOperator: value }));
+              }}
+            />
           </div>
 
-          <div className="sequence-step-condition-field sequence-step-condition-field--parameter-value">
+          <div className="field sequence-step-condition-field sequence-step-condition-field--parameter-value">
             <label htmlFor={`step-parameter-value-${step.id}`}>Value</label>
             <input
               id={`step-parameter-value-${step.id}`}
@@ -1648,101 +1674,73 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
               disabled={submitting || loading}
             />
           </div>
-        </div>
+        </>
       )}
 
       {step.conditionType === 'commandOutcome' && (
-        <div className="sequence-step-condition-pair">
-          <div className="sequence-step-condition-field sequence-step-condition-field--step-ref">
-            <label htmlFor={`step-step-ref-${step.id}`}>Step Ref</label>
-            <select
-              id={`step-step-ref-${step.id}`}
-              value={step.outcomeStepRef}
-              onChange={(event) => {
-                update((candidate) => ({ ...candidate, outcomeStepRef: event.target.value }));
-              }}
-              disabled={submitting || loading}
-            >
-              <option value="">Select prior step</option>
-              {form.steps.slice(0, index).map((candidate, candidateIndex) => (
-                <option key={candidate.id} value={candidate.stepId}>{`Step ${candidateIndex + 1}`}</option>
-              ))}
-            </select>
-          </div>
+        <>
+          {renderStepRefSelect(`step-step-ref-${step.id}`, step.outcomeStepRef, (value) => {
+            update((candidate) => ({ ...candidate, outcomeStepRef: value }));
+          })}
 
-          <div className="sequence-step-condition-field sequence-step-condition-field--expected-state">
-            <label htmlFor={`step-expected-state-${step.id}`}>Expected State</label>
-            <select
-              id={`step-expected-state-${step.id}`}
-              value={step.expectedState}
-              onChange={(event) => {
-                update((candidate) => ({ ...candidate, expectedState: event.target.value as SequenceStep['expectedState'] }));
-              }}
+          <div className="field sequence-step-condition-field sequence-step-condition-field--expected-state">
+            <span className="step-fields__label" aria-hidden="true">Expected result</span>
+            <SegmentedControl
+              ariaLabel="Expected result"
+              testId={`step-expected-state-${step.id}`}
               disabled={submitting || loading}
-            >
-              <option value="success">success</option>
-              <option value="failed">failed</option>
-              <option value="skipped">skipped</option>
-            </select>
+              value={step.expectedState}
+              options={COMMAND_OUTCOME_STATES.map((state) => ({ value: state, label: COMMAND_OUTCOME_TEXT[state] }))}
+              onChange={(value) => {
+                update((candidate) => ({ ...candidate, expectedState: value }));
+              }}
+            />
           </div>
-        </div>
+        </>
       )}
 
       {step.conditionType === 'commandStepOutcome' && (
-        <div className="sequence-step-condition-pair">
-          <div className="sequence-step-condition-field sequence-step-condition-field--step-ref">
-            <label htmlFor={`step-outcome-step-ref-${step.id}`}>Step Ref</label>
-            <select
-              id={`step-outcome-step-ref-${step.id}`}
-              value={step.outcomeStepRef}
-              onChange={(event) => {
-                update((candidate) => ({ ...candidate, outcomeStepRef: event.target.value }));
-              }}
-              disabled={submitting || loading}
-            >
-              <option value="">Select prior step</option>
-              {form.steps.slice(0, index).map((candidate, candidateIndex) => (
-                <option key={candidate.id} value={candidate.stepId}>{`Step ${candidateIndex + 1}`}</option>
-              ))}
-            </select>
+        <>
+          <div className="step-fields__two">
+            {renderStepRefSelect(`step-outcome-step-ref-${step.id}`, step.outcomeStepRef, (value) => {
+              update((candidate) => ({ ...candidate, outcomeStepRef: value }));
+            })}
+
+            <div className="field sequence-step-condition-field sequence-step-condition-field--command-step-order">
+              <label htmlFor={`step-outcome-order-${step.id}`}>Command step</label>
+              <input
+                id={`step-outcome-order-${step.id}`}
+                type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
+                value={step.stepOutcomeOrder ?? ''}
+                onChange={(event) => {
+                  update((candidate) => ({ ...candidate, stepOutcomeOrder: event.target.value }));
+                }}
+                disabled={submitting || loading}
+              />
+            </div>
           </div>
 
-          <div className="sequence-step-condition-field sequence-step-condition-field--command-step-order">
-            <label htmlFor={`step-outcome-order-${step.id}`}>Step Order</label>
-            <input
-              id={`step-outcome-order-${step.id}`}
-              type="number"
-              min={1}
-              step={1}
-              inputMode="numeric"
-              value={step.stepOutcomeOrder ?? ''}
-              onChange={(event) => {
-                update((candidate) => ({ ...candidate, stepOutcomeOrder: event.target.value }));
-              }}
+          <div className="field sequence-step-condition-field sequence-step-condition-field--expected-state">
+            <span className="step-fields__label" aria-hidden="true">Expected result</span>
+            <SegmentedControl
+              ariaLabel="Expected result"
+              testId={`step-outcome-state-${step.id}`}
               disabled={submitting || loading}
+              value={step.stepOutcomeState ?? ''}
+              options={COMMAND_STEP_OUTCOME_STATES.map((state) => ({ value: state, label: COMMAND_STEP_STATE_TEXT[state] }))}
+              onChange={(value: CommandStepOutcomeExpectedState) => {
+                update((candidate) => ({ ...candidate, stepOutcomeState: value }));
+              }}
             />
           </div>
-
-          <div className="sequence-step-condition-field sequence-step-condition-field--expected-state">
-            <label htmlFor={`step-outcome-state-${step.id}`}>Expected State</label>
-            <select
-              id={`step-outcome-state-${step.id}`}
-              value={step.stepOutcomeState ?? ''}
-              onChange={(event) => {
-                update((candidate) => ({ ...candidate, stepOutcomeState: event.target.value as CommandStepOutcomeExpectedState | '' }));
-              }}
-              disabled={submitting || loading}
-            >
-              <option value="">Select state</option>
-              {COMMAND_STEP_OUTCOME_STATES.map((state) => (
-                <option key={state} value={state}>{state}</option>
-              ))}
-            </select>
-          </div>
-        </div>
+        </>
       )}
     </div>
-  ), [form.steps, form.parameters, submitting, loading, commandParameters, editorParameterScope]);
+    );
+  }, [form.steps, form.parameters, submitting, loading, commandParameters, editorParameterScope, commandLookup]);
 
   const createLoopStep = (loopType: 'count' | 'while' | 'repeatUntil'): SequenceStep => {
     const id = makeId();
@@ -2005,6 +2003,17 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
     ? (editing.isTop ? (editing.draft as SequenceStep).stepType : (editing.draft as StepEntry).type)
     : 'Action';
   const editTitle = editKind === 'Loop' ? 'Edit loop' : editKind === 'If' ? 'Edit if' : editKind === 'Break' ? 'Edit break' : 'Edit step';
+
+  const panelStepOptions = editing
+    ? stepOptionsBefore<SequenceStep>(
+      form.steps,
+      editing.id,
+      numbers,
+      (node) => ('stepType' in node
+        ? summarizeSequenceStep(node, commandLookup).title
+        : summarizeEntry(node, commandLookup).title)
+    )
+    : [];
 
   const renderEditFields = (): React.ReactNode => {
     if (!editing) return null;
@@ -2693,7 +2702,9 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
         onApply={applyEdit}
         onCancel={cancelEdit}
       >
-        {renderEditFields()}
+        <ConditionStepsContext.Provider value={editing ? panelStepOptions : undefined}>
+          {renderEditFields()}
+        </ConditionStepsContext.Provider>
       </StepEditorPanel>
       {stepDialogs}
       {dialog}

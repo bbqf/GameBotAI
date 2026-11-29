@@ -4,6 +4,8 @@ type SimilarityInputProps = {
   value: number | null | undefined;
   onChange: (value: number | null) => void;
   disabled?: boolean;
+  id?: string;
+  'aria-describedby'?: string;
   'data-testid'?: string;
   style?: React.CSSProperties;
 };
@@ -24,10 +26,12 @@ export const SimilarityInput: React.FC<SimilarityInputProps> = ({ value, onChang
     <input
       type="text"
       inputMode="decimal"
-      placeholder="0–1 (default: 0.85)"
+      placeholder="0.85"
       value={text}
       disabled={disabled}
       style={style}
+      id={rest.id}
+      aria-describedby={rest['aria-describedby']}
       data-testid={rest['data-testid']}
       onChange={(e) => {
         const raw = e.target.value;

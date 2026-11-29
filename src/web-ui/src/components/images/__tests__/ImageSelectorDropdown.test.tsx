@@ -32,6 +32,19 @@ describe('ImageSelectorDropdown', () => {
     expect(screen.getByText('Select image…')).toBeInTheDocument();
   });
 
+  it('shows the placeholder with the muted class and the name of an image with no muted class', () => {
+    const { rerender } = render(<ImageSelectorDropdown value="" onChange={noop} />);
+    expect(screen.getByText('Select image…')).toHaveClass('image-selector__placeholder');
+    rerender(<ImageSelectorDropdown value="img-a" onChange={noop} />);
+    expect(screen.getByText('img-a')).not.toHaveClass('image-selector__placeholder');
+    expect(screen.getByTestId('thumb-img-a')).toBeInTheDocument();
+  });
+
+  it('names the trigger with its label', () => {
+    render(<ImageSelectorDropdown id="pick" label="Image" value="" onChange={noop} />);
+    expect(screen.getByLabelText('Image')).toBe(screen.getByTestId('image-selector-trigger'));
+  });
+
   it('renders trigger showing the current image ID when value is set', () => {
     render(<ImageSelectorDropdown value="img-a" onChange={noop} />);
     expect(screen.getByText('img-a')).toBeInTheDocument();

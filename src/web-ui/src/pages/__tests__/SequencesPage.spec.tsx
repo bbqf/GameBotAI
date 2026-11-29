@@ -145,9 +145,9 @@ describe('SequencesPage', () => {
     // Wait steps are now added first, then configured inline on the step itself.
     fireEvent.click(screen.getByText('Add wait step'));
     openStepEditor('Wait for image: any image');
-    fireEvent.change(screen.getByLabelText('Wait image ID'), { target: { value: 'mail_icon' } });
-    fireEvent.change(screen.getByLabelText('Wait confidence (0-1)'), { target: { value: '0.88' } });
-    fireEvent.change(screen.getByLabelText('Wait timeout (ms)'), { target: { value: '2400' } });
+    fireEvent.change(screen.getByLabelText('Image'), { target: { value: 'mail_icon' } });
+    fireEvent.change(screen.getByLabelText('Minimum similarity'), { target: { value: '0.88' } });
+    fireEvent.change(screen.getByLabelText('Timeout (ms)'), { target: { value: '2400' } });
     applyStepEditor();
 
     createSequenceMock.mockResolvedValue({} as any);

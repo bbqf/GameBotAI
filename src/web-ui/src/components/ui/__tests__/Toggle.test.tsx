@@ -38,4 +38,9 @@ describe('Toggle', () => {
     sw.focus();
     expect(sw).toHaveFocus();
   });
+
+  it('puts the test id on the switch button', () => {
+    render(<Toggle checked={false} label="Enabled" testId="my-switch" onChange={jest.fn()} />);
+    expect(screen.getByTestId('my-switch')).toBe(screen.getByRole('switch', { name: 'Enabled' }));
+  });
 });

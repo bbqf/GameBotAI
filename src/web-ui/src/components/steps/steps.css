@@ -176,27 +176,11 @@
 }
 
 /* The fields of one step in the side panel are one column. */
-.step-editor-panel__fields .sequence-step-condition-editor {
+.step-editor-panel__fields .sequence-step-condition-field {
   display: flex;
   flex-direction: column;
-  gap: var(--gb-space-3);
-}
-
-.step-editor-panel__fields .sequence-step-condition-field {
-  flex: none;
-}
-
-.step-editor-panel__fields .sequence-step-condition-pair {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--gb-space-3);
-}
-
-.step-editor-panel__fields .loop-block-header,
-.step-editor-panel__fields .loop-block-header__condition-fields {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--gb-space-3);
+  min-width: 0;
+  gap: var(--gb-space-1);
 }
 
 .step-editor-panel__fields select,
@@ -225,4 +209,73 @@
   display: flex;
   align-items: center;
   gap: var(--gb-space-2);
+}
+
+/* Feature 211: the fields of the step side panels. A label sits above each field. */
+.step-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-4);
+}
+
+.step-fields__section {
+  margin: 0;
+  color: var(--gb-color-text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.step-fields__two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gb-space-3);
+}
+
+.step-fields .field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--gb-space-1);
+}
+
+.step-fields .field > label,
+.step-fields__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.step-fields .field select,
+.step-fields .field > input,
+.step-fields .image-selector {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--gb-size-control);
+}
+
+.step-fields .image-selector {
+  height: auto;
+}
+
+/* Two classes, so that this rule wins over the global .form-hint margin: a help text is close to its field. */
+.step-fields .step-fields__help {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* A segmented control in a panel field has no outer margin; the column gap gives the space. */
+.step-fields .ui-segmented {
+  max-width: none;
+  margin: 0;
+}
+
+/* The help text of a switch sits under the switch label. */
+.step-fields .ui-toggle {
+  align-self: flex-start;
+}
+
+.step-fields .ui-toggle + .step-fields__help {
+  /* The switch row is 40 px high with the label in its center, so the help moves up to the label. */
+  margin: calc(var(--gb-space-3) * -1) 0 0 calc(40px + var(--gb-space-3));
 }

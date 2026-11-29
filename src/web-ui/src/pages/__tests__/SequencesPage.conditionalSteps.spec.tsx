@@ -50,9 +50,9 @@ describe('SequencesPage mixed conditional authoring', () => {
     fireEvent.click(screen.getByText('Add to steps'));
 
     openStepEditor('Command B');
-    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'imageVisible' } });
-    fireEvent.change(screen.getByLabelText('Image Id'), { target: { value: 'image-a' } });
-    fireEvent.change(screen.getByLabelText('Min Similarity'), { target: { value: '0.82' } });
+    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'imageVisible' } });
+    fireEvent.change(screen.getByLabelText('Image'), { target: { value: 'image-a' } });
+    fireEvent.change(screen.getByLabelText('Minimum similarity'), { target: { value: '0.82' } });
     applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));

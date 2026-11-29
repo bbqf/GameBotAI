@@ -51,8 +51,8 @@ describe('SequencesPage self-reschedule action (feature 065)', () => {
     expect(screen.getByLabelText('Reschedule option')).toHaveValue('OncePerRun');
 
     // Place it under an IF: gate on the prior step's outcome.
-    fireEvent.change(screen.getByLabelText('Condition Type'), { target: { value: 'commandOutcome' } });
-    fireEvent.change(screen.getByLabelText('Step Ref'), { target: { value: 'step-1' } });
+    fireEvent.change(screen.getByLabelText('Condition'), { target: { value: 'commandOutcome' } });
+    fireEvent.change(screen.getByLabelText('Step'), { target: { value: 'step-1' } });
     applyStepEditor();
 
     fireEvent.click(screen.getByText('Save'));

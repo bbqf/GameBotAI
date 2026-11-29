@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, and 210)
+Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, 210, and 211)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -21,6 +21,7 @@ The mockups are in [ui-guidelines/](ui-guidelines/). The HTML sources are in
 | [2-form-detail-editor-logs.png](ui-guidelines/2-form-detail-editor-logs.png) | Form page, detail page, step editor, Execution Logs |
 | [3-settings-images-backup-panel.png](ui-guidelines/3-settings-images-backup-panel.png) | Settings and More, Configuration, Images, Backup & Restore, side panel |
 | [4-queue-detail.png](ui-guidelines/4-queue-detail.png) | Queue detail (stopped and running), queue settings form page, phone queue detail. The screenshot and the progress bar of the "Now running" card in frame 2 need API data and are not shown now. |
+| [5-step-panels.png](ui-guidelines/5-step-panels.png) | Fields of the step side panels: Edit if, Edit loop (While and Count), Edit break, and Edit step. Source: [5-step-panels.html](ui-guidelines/mockups/5-step-panels.html). |
 
 ![List pattern](ui-guidelines/1-list-pattern.png)
 
@@ -203,6 +204,23 @@ child list. The side panel is `StepEditorPanel`. It edits a draft copy; Cancel, 
 page and the command form use the same rows. The block colors are the tokens `--gb-color-block-loop` and `--gb-color-block-if`
 (with `-soft` and `-bg` forms).
 
+### Step panel fields (feature 211)
+
+- **SF1.** Each field has a label above it, and the field is full width. A muted section heading groups the fields:
+  "Condition" and "Limit". The panel title names the step type, so no badge ("If", "While", "Break") shows.
+  "Step" and "Command step" are the only fields that share a line.
+- **SF2.** Readable texts replace the raw values. The stored values do not change. Example: "Image shows" for
+  `imageVisible`, "Result of a step" for `commandOutcome`, "Ran" for `executed`. The texts are in
+  `components/sequences/conditionText.ts`, and the row details use the same words in lower case.
+- **SF3.** An on/off value is the shared Toggle: "Invert the condition (NOT)" has a help text under it. A value with 2 to
+  4 choices is the shared SegmentedControl: "Expected result", "Operator" (the signs =, ≠, >, <, with accessible names),
+  and "Stop the loop".
+- **SF4.** A reference to a step is a select with the label "Step". Its first option is "Select a step". The options are
+  the steps before the edited step, as "Step <number> · <title>" (the number and title of the row). A stored value that is
+  not in the list stays as an extra option, so no data is lost. `ConditionStepsContext` gives the list to the fields.
+- **SF5.** The image field (`ImageSelectorDropdown`) looks like a select: 40 px high, the thumbnail (24 px) and the name on
+  the left in normal weight, "Select image…" in the muted color when no image is set, and an arrow on the right.
+
 ## 11. Dialogs and panels
 
 - **D1. Confirmation dialog.** One design for all confirmations. The title is a question with the number of items
@@ -239,7 +257,7 @@ only the tokens of section 1, and each hover rule is inside `@media (hover: hove
 - **Icon, icons.ts**: the one icon set. Rule: all icons come from the shared icon set (checklist). Feature 208 adds `loop`, `branch`, `tap`, `timer`, and `image`.
 - **StepRow, StepBlock, StepAddRow** (`components/steps/`): one 56 px step row, the block with a colored left border, and the add row (rules E1 to E3).
 - **StepEditorPanel** (`components/steps/`): the side panel of one step with a draft, Cancel, and Apply (rules E6 and D2).
-- **Toggle** (feature 210): `hideLabel` keeps the text as the accessible name only (a switch in a row). `invalid` and `describedBy` set `aria-invalid` and `aria-describedby`.
+- **Toggle** (feature 210): `hideLabel` keeps the text as the accessible name only (a switch in a row). `invalid` and `describedBy` set `aria-invalid` and `aria-describedby`. The optional `testId` (feature 211) sets `data-testid` on the switch button.
 - **Queue detail components** (`components/queues/`, feature 210): `QueueDetail`, `QueueSettingsPage`, `QueueSummaryCard`, `NowRunningCard`, and `EntryEditPanel` are used by the Queues page and the phone queue view. They are not shared outside Queues.
 - **Button**: variants `primary`, `secondary`, `danger-outline`, and `danger`. 40 px high. Rule: the red color
   is for danger only (section 11, D1).
@@ -269,7 +287,8 @@ only the tokens of section 1, and each hover rule is inside `@media (hover: hove
 - **Form page card style** (`ui-form`): a form page puts its form in `ui-form`: 720 px wide, centered, with each `FormSection` as a card, labels above the fields, and a red border and text for an invalid field. The Games and Commands pages use it with `PageHeader` (back arrow) and `FooterBar` (Delete on the left, Cancel and Save on the right). A form with the step editor (the Sequences page) adds `ui-form--wide` (maximum 880 px); the other rules are the same.
 - **List page classes**: `ui-filter-bar` (the filter input above the list), `ui-message-area` (the success and error messages above the list), `ui-num` (a number cell), and `ui-references` (the "Referenced by:" list in a delete dialog).
 - **Authoring helpers** (`components/authoring/`): `useDeleteFlow` holds the state of a delete dialog (target, busy, and the 409 conflict with its references). `DeleteReferences` shows the conflict in the dialog `details`. The Games and Commands pages use both.
-- **SegmentedControl**: a radio group of equal-width options, 40 px high. The selected option has the primary-soft background and primary text. Props: `ariaLabel`, `options`, `value`, `onChange`, and `disabled`. The arrow keys move the focus and select (with wrap). Backup & Restore uses it for the modes (feature 209).
+- **SegmentedControl**: a radio group of equal-width options, 40 px high. The selected option has the primary-soft background and primary text. Props: `ariaLabel`, `options`, `value`, `onChange`, `disabled`, and `testId`. An option can have `ariaLabel` (the accessible name when the visible text is a sign). A `value` that no option has (for example an empty text) means that no option is selected, and the first option has the tab stop (feature 211). The arrow keys move the focus and select (with wrap). Backup & Restore uses it for the modes (feature 209). The step panels use it for results, operators, and "Stop the loop" (feature 211).
+- **Image field** (`components/images/ImageSelectorDropdown`, feature 211): the trigger looks like a select (rule SF5). The search, the clear button, the stale warning, and the error text do not change.
 - **CheckboxList**: a titled list of checkboxes with 56 px rows (rule F8). The first row is "Select all" with the count "<n> of <m>" and a checked, unchecked, or mixed state. Props: `ariaLabel`, `title`, `items`, `selected`, `onChange`, and `disabled`. Backup & Restore uses it (feature 209).
 - **Row thumbnail** (`.ui-thumb`): a 40 x 40 px image with radius 6 and `object-fit: contain`, in a 64 px list column. `ImageThumbnail` shows a box with the `image` icon while the image loads or when it fails. The Images list uses it (feature 209). The image detail page uses `ui-detail-grid` with the cards Preview, Details, Replace image, and Detect; below 900 px the grid has one column.
 - **Form field classes**: `ui-form-card`, `ui-field`, `ui-field__label`, `ui-field__input`, `ui-field--error`,

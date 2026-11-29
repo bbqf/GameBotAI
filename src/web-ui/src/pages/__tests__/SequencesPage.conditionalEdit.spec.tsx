@@ -72,11 +72,11 @@ describe('SequencesPage conditional edit mode', () => {
 
     await screen.findByRole('button', { name: 'Back' });
     openStepEditor('Command Two');
-    expect(screen.getByLabelText('Condition Type')).toHaveValue('imageVisible');
-    expect(screen.getByLabelText('Image Id')).toHaveValue('image-a');
-    expect(screen.getByLabelText('Min Similarity')).toHaveValue('0.85');
+    expect(screen.getByLabelText('Condition')).toHaveValue('imageVisible');
+    expect(screen.getByLabelText('Image')).toHaveValue('image-a');
+    expect(screen.getByLabelText('Minimum similarity')).toHaveValue('0.85');
 
-    fireEvent.change(screen.getByLabelText('Min Similarity'), { target: { value: '0.93' } });
+    fireEvent.change(screen.getByLabelText('Minimum similarity'), { target: { value: '0.93' } });
     applyStepEditor();
     fireEvent.click(screen.getByText('Save'));
 

@@ -32,12 +32,6 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 .reorderable-list__content { display: grid; gap: var(--gb-space-2); }
 .reorderable-list__label { font-weight: 600; }
 .reorderable-list__details { display: flex; flex-wrap: nowrap; gap: var(--gb-space-2); align-items: flex-end; overflow-x: auto; padding-bottom: 2px; }
-.sequence-step-condition-field { display: flex; flex-direction: column; min-width: 0; flex: 0 0 180px; }
-.sequence-step-condition-field--type { flex-basis: 180px; }
-.sequence-step-condition-field--image-id { flex: 1 1 320px; }
-.sequence-step-condition-field--step-ref { flex: 1 1 220px; }
-.sequence-step-condition-field--expected-state { flex-basis: 170px; }
-.sequence-step-condition-field--min-similarity { flex-basis: 170px; }
 .reorderable-list__details label { display: block; color: var(--gb-color-muted); font-size: 0.85rem; margin-bottom: 2px; }
 .reorderable-list__details input,
 .reorderable-list__details select { width: 100%; padding: var(--gb-space-2) var(--gb-space-3); border: 1px solid var(--gb-color-border-strong); border-radius: var(--gb-radius-md); background: var(--gb-color-surface); }
@@ -89,7 +83,6 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 	.row input[type="text"], .row input[type="password"] { flex: 1 1 auto; width: 100%; }
 	.links button { margin-right: var(--gb-space-2); }
 	.reorderable-list__details { flex-wrap: wrap; overflow-x: visible; }
-	.sequence-step-condition-field { flex: 1 1 100%; }
 }
 
 /* Configuration parameter editor */
@@ -153,23 +146,8 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 /* The dropdown keeps an accessible "Add command" label, but the visible column header is "Command". */
 .sequence-add-col .dropdown-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* Keep logical condition pairs together (image id + similarity, step ref + expected state):
-   the pair stays on one line and wraps to the next line as a single unit. */
-.sequence-step-condition-pair { display: flex; align-items: center; gap: var(--gb-space-3); flex: 0 0 auto; }
 
-/* The loop header fields in the step panel (feature 208) */
-.loop-block-header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gb-space-2); }
-.loop-block-header__badge { font-weight: 600; }
-.loop-block-header__count-field,
-.loop-block-header__limit-field { display: inline-flex; align-items: center; gap: 4px; }
-.loop-block-header__condition-fields { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gb-space-2); }
 
-/* Break rows: header line + wrapped condition fields (≈2–3 lines) */
-.break-step-row__header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gb-space-2); }
-.break-step-row__badge { font-weight: 600; }
-.break-step-row__condition { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--gb-space-2) var(--gb-space-3); margin-top: var(--gb-space-2); }
-.break-step-row__field { display: flex; flex-direction: column; min-width: 0; }
-.break-step-row__field label { display: inline-flex; align-items: center; gap: 4px; }
 
 /* Queue sequence entries — keep the ordered list as-is; align the "Add sequence"
    row to list items (default <ol> indentation is 40px) and put the button inline. */
