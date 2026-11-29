@@ -187,7 +187,8 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
       </section>
 
       <section className="ui-card-block phone-entry-page__values" aria-label="Values of the entry">
-        <h3>Parameter values</h3>
+        {/* The loaded form has its own heading "Parameters", so the card heading shows only while it loads or failed. */}
+        {declarationsState !== 'loaded' && <h3>Parameter values</h3>}
         {declarationsState === 'loading' && <p role="status">Loading…</p>}
 
         {declarationsState === 'failed' && (

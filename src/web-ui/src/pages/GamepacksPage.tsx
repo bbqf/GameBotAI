@@ -101,7 +101,8 @@ export const GamepacksPage: React.FC = () => {
         if (cancelled) return;
         setSettings(s);
         setLocation(s.location ?? '');
-        setAllowInsecure(s.allowInsecure);
+        // A missing value means off. The checkbox must always get a boolean, so it stays a controlled input.
+        setAllowInsecure(s.allowInsecure === true);
       })
       .catch((err) => {
         if (!cancelled) setSettingsNotice({ kind: 'error', text: errorText(err, 'The settings could not be loaded.') });

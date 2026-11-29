@@ -105,7 +105,9 @@ export const QueueForm: React.FC<QueueFormProps> = ({ mode, value, onChange, onS
         </div>
 
         {isEdit && gameControls}
+      </FormSection>
 
+      <FormSection id="queue-run" title="Run">
         <div className="field">
           <Toggle
             checked={value.cycleExecution}
@@ -114,9 +116,7 @@ export const QueueForm: React.FC<QueueFormProps> = ({ mode, value, onChange, onS
             label="Cycle execution"
           />
         </div>
-      </FormSection>
 
-      <FormSection id="queue-run" title="Run">
         <div className="field">
           <Toggle
             checked={value.pauseWhenIdle}

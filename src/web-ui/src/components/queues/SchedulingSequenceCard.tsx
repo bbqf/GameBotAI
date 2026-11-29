@@ -119,7 +119,8 @@ export const SchedulingSequenceCard: React.FC<SchedulingSequenceCardProps> = ({
         <span className="queue-entry-row__detail" data-testid="schedule-summary" title={detail}>{detail}</span>
       </span>
 
-      {runNextView?.note && (
+      {/* Feature 210: the detail line shows the running, queued, and scheduled states, so the note shows only other reasons. */}
+      {runNextView?.note && !(entryState === 'running' || entryState === 'queued' || entryState === 'scheduled') && (
         <span className="queue-entry-row__note" role="status">{runNextView.note}</span>
       )}
       {runNextView && (

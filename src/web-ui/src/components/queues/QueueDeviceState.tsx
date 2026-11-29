@@ -20,10 +20,8 @@ const formatSince = (iso: string | null | undefined): string => {
  * report. When the device is not live, it also shows the alert state and the recovery state.
  */
 export const QueueDeviceState: React.FC<QueueDeviceStateProps> = ({ liveness, recoveryOn }) => {
-  if (!liveness) return null;
-  if (liveness.state !== 'not_live') {
-    return <div className="queue-device-state" role="status">Device: live</div>;
-  }
+  // Feature 210: the Queue card shows "Live" in its Device row, so a live device needs no second line here.
+  if (!liveness || liveness.state !== 'not_live') return null;
   const since = formatSince(liveness.notLiveSince);
   const reason = liveness.reason ? ` (${liveness.reason})` : '';
   const recovery = recoveryOn
