@@ -1,0 +1,327 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+.sec{margin-bottom:36px}
+td:first-child{text-overflow:clip;padding:0 0 0 14px} td svg{vertical-align:middle}
+.sec h3{font-size:17px;margin:0 0 2px}
+.why{margin:0 0 12px;color:var(--muted);font-size:13.5px}
+.desk{height:auto;min-height:600px}
+.phone{height:760px}
+.subtabs{height:44px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;gap:4px;padding:0 24px;flex:none}
+.st{display:flex;align-items:center;padding:0 12px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent}
+.st.on{color:var(--primary);border-bottom-color:var(--primary)}
+.content{overflow:visible}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.card h4{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:8px}
+.card h4 .hint{margin-left:auto;font-weight:400;font-size:12.5px;color:var(--muted)}
+.f label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.f{margin-bottom:12px}
+.f .in{height:40px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 12px;font-size:14px;gap:8px}
+.f .in.sel::after{content:"";margin-left:auto;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px)}
+.help{font-size:12.5px;color:var(--muted);margin-top:4px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.tg{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.sw{width:40px;height:22px;border-radius:11px;background:#cbd5e1;position:relative;flex:none;margin-top:1px}
+.sw::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:2px;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw.on{background:var(--primary)} .sw.on::after{left:20px}
+.tg b{font-size:14px;font-weight:600;display:block} .tg span{font-size:12.5px;color:var(--muted)}
+.mono{font-family:Consolas,monospace;font-size:13px}
+.src{display:inline-flex;height:22px;align-items:center;padding:0 8px;border-radius:11px;font-size:11.5px;font-weight:700;background:var(--idle-soft);color:var(--idle)}
+.src.file{background:var(--primary-soft);color:var(--primary)} .src.env{background:var(--warn-soft);color:var(--warn)}
+.lock{color:var(--muted);font-size:12px;display:inline-flex;gap:4px;align-items:center}
+.lock svg{width:14px;height:14px}
+.chev{width:20px;height:20px;color:var(--muted)}
+.chev.down{transform:rotate(90deg)}
+tr.child td{background:#fafbfe;height:48px}
+tr.child td.ind{padding-left:44px}
+.kv{display:grid;grid-template-columns:160px 1fr;row-gap:0}
+.kv div{height:40px;display:flex;align-items:center;border-bottom:1px solid var(--border);font-size:14px}
+.kv div:nth-last-child(-n+2){border-bottom:0}
+.kv .k{color:var(--muted)}
+.notes{font-size:14px;line-height:1.6;margin:0;padding-left:18px}
+.foot{height:64px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 24px;flex:none}
+.foot .l{color:var(--muted);font-size:13px;flex:1}
+.phone .foot{padding:0 12px}
+.phone .foot .btn{flex:1;justify-content:center}
+.pbar{height:56px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 8px;flex:none;font-weight:700;font-size:17px}
+.pbar svg{width:24px;height:24px;color:var(--muted)}
+.pcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:12px;overflow:hidden}
+.pcard h4{margin:0;padding:12px 14px 4px;font-size:14px}
+.pcard .pad{padding:8px 14px 2px}
+.prow .chip{width:auto}
+.legend2{width:320px;font-size:13.5px;line-height:1.5}
+.legend2 ol{padding-left:18px;margin:0}.legend2 li{margin-bottom:8px}
+.pin{position:relative}.pin>.badge{position:absolute;top:-8px;right:-8px;z-index:3}
+.c-ok{background:var(--ok-soft);color:var(--ok)} .c-up{background:var(--primary-soft);color:var(--primary)}
+.chip.w{width:auto;padding:0 10px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="queue" viewBox="0 0 24 24"><path fill="currentColor" d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></symbol>
+<symbol id="monitor" viewBox="0 0 24 24"><path fill="currentColor" d="M17 1H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm0 18H7V5h10v14z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path fill="currentColor" d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.84a.5.5 0 0 0-.49.42l-.36 2.54a7.4 7.4 0 0 0-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.67 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.61.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54a7.4 7.4 0 0 0 1.62-.94l2.39.96c.22.08.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></symbol>
+<symbol id="build" viewBox="0 0 24 24"><path fill="currentColor" d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+<symbol id="drag" viewBox="0 0 24 24"><path fill="currentColor" d="M9 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-6 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+<symbol id="cr" viewBox="0 0 24 24"><path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path fill="currentColor" d="M6 6h12v12H6z"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path fill="currentColor" d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></symbol>
+<symbol id="sys" viewBox="0 0 24 24"><path fill="currentColor" d="M21 10.12h-6.78l2.74-2.82a7.03 7.03 0 0 0-9.88-.1 6.88 6.88 0 0 0 0 9.8 7.02 7.02 0 0 0 9.88 0A6.5 6.5 0 0 0 19 12.1h2a8.4 8.4 0 0 1-2.64 6.22 9.04 9.04 0 0 1-12.7 0 8.83 8.83 0 0 1 0-12.58 9 9 0 0 1 12.65 0L21 3v7.12z"/></symbol>
+<symbol id="key" viewBox="0 0 24 24"><path fill="currentColor" d="M12.65 10A6 6 0 0 0 1 12a6 6 0 0 0 11.65 2H17v4h4v-4h2v-4H12.65zM7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><path fill="currentColor" d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></symbol>
+<symbol id="more2" viewBox="0 0 24 24"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+</defs></svg>
+
+<h1 class="sheet">GameBot UI guideline — proposal 6: the pages under Settings</h1>
+<p class="sub">Execution logs, Execution, Configuration, Gamepacks, and Update use the shared list, cards, form rules, status chips, and footer bar. Configuration follows proposal 3 (E/F). Configuration, Gamepacks, and Update are also on the phone (More).</p>
+
+<!-- ============ A. Execution logs ============ -->
+<div class="sec">
+<h3>A. Execution logs (desktop only)</h3>
+<p class="why">One list with 56 px rows and status chips. The filters are one filter bar. A row with steps opens in place (chevron); its steps are 48 px rows with an indent.</p>
+<div class="wrap">
+<div><div class="label">Desktop · Settings › Execution logs</div>
+<div class="frame desk">
+  <div class="appbar"><span class="brand">GameBot</span><div class="tabs">
+    <div class="tab"><svg width="20" height="20"><use href="#queue"/></svg>Queues</div><div class="tab"><svg width="20" height="20"><use href="#monitor"/></svg>Monitor</div><div class="tab"><svg width="20" height="20"><use href="#bell"/></svg>Alerts</div><div class="tab"><svg width="20" height="20"><use href="#build"/></svg>Authoring</div><div class="tab on"><svg width="20" height="20"><use href="#gear"/></svg>Settings</div></div><span class="spacer"></span><span class="conn"><span class="dot"></span>Online</span></div>
+  <div class="subtabs"><div class="st on">Execution logs</div><div class="st">Execution</div><div class="st">Configuration</div><div class="st">Gamepacks</div><div class="st">Update</div></div>
+  <div class="content">
+    <div class="ph"><h2>Execution logs</h2><span class="btn secondary"><svg><use href="#sys"/></svg>Refresh</span></div>
+    <div class="fbar pin"><span class="badge">1</span>
+      <div class="input" style="width:340px"><svg><use href="#search"/></svg>Filter by name</div>
+      <div class="select">Status: All<span class="meta">▾</span></div>
+      <div class="select">Origin: All runs<span class="meta">▾</span></div>
+      <div class="select">Last 24 hours<span class="meta">▾</span></div>
+      <span class="spacer"></span>
+      <div class="select">Time: Local<span class="meta">▾</span></div>
+    </div>
+    <div class="list pin"><span class="badge">2</span>
+    <table>
+      <colgroup><col style="width:48px"><col style="width:190px"><col><col style="width:120px"><col style="width:120px"><col style="width:160px"><col style="width:330px"></colgroup>
+      <tr><th></th><th>Time</th><th>Name</th><th>Type</th><th>Status</th><th>Origin</th><th>Result</th></tr>
+      <tr><td><svg class="chev"><use href="#cr"/></svg></td><td>Today 13:05:38</td><td class="name">Collect daily reward</td><td>Sequence</td><td><span class="chip c-run"><span class="dot"></span>Running</span></td><td class="meta">—</td><td class="meta">Step 2 of 4</td></tr>
+      <tr><td><svg class="chev down"><use href="#cr"/></svg></td><td>Today 12:51:38</td><td class="name">Farm resources loop</td><td>Sequence</td><td><span class="chip c-fail"><span class="dot"></span>Failed</span></td><td class="meta">Morning run</td><td style="color:var(--danger)">Image "shop-button" not found after 5000 ms</td></tr>
+      <tr class="child"><td></td><td class="meta">12:51:39</td><td class="ind">1 · Open shop</td><td class="meta">Command</td><td><span class="chip c-ok" style="background:var(--ok-soft);color:var(--ok)"><span class="dot"></span>Done</span></td><td></td><td class="meta">Completed in 1.2 s</td></tr>
+      <tr class="child"><td></td><td class="meta">12:51:41</td><td class="ind">2 · Wait for image "shop-button"</td><td class="meta">Wait</td><td><span class="chip c-fail"><span class="dot"></span>Failed</span></td><td></td><td style="color:var(--danger)">Not found after 5000 ms</td></tr>
+      <tr><td><svg class="chev"><use href="#cr"/></svg></td><td>Today 12:44:38</td><td class="name">Close popups</td><td>Sequence</td><td><span class="chip" style="background:var(--ok-soft);color:var(--ok)"><span class="dot"></span>Done</span></td><td class="meta">Morning run</td><td class="meta">Completed</td></tr>
+      <tr><td></td><td>Today 12:37:38</td><td class="name">Open shop</td><td>Command</td><td><span class="chip" style="background:var(--ok-soft);color:var(--ok)"><span class="dot"></span>Done</span></td><td class="meta">—</td><td class="meta">Completed</td></tr>
+      <tr><td><svg class="chev"><use href="#cr"/></svg></td><td>Today 12:30:38</td><td class="name">Collect daily reward</td><td>Sequence</td><td><span class="chip" style="background:var(--ok-soft);color:var(--ok)"><span class="dot"></span>Done</span></td><td class="meta">Morning run</td><td class="meta">Completed</td></tr>
+    </table></div>
+  </div>
+</div></div>
+<div class="legend2"><div class="label">Changes</div><ol>
+<li>One filter bar (rule L-filter): name search, Status, Origin, and time range; the time display (Local / UTC / Relative) on the right. No labels above each filter and no "Filter timestamp" text field.</li>
+<li>All rows are 56 px (steps 48 px), fixed column widths, status as the shared chip (Running, Done, Failed, Skipped). The "▸" glyph becomes a chevron icon; a row with no steps has no chevron. A failed result is red.</li>
+<li>The time shows as "Today 12:51:38" (or the date). Each other feature of the page stays: paging, auto refresh while a run is running, the step tree, and the links of the steps.</li>
+</ol></div>
+</div></div>
+
+<!-- ============ B. Configuration ============ -->
+<div class="sec">
+<h3>B. Configuration (as proposal 3 E/F)</h3>
+<p class="why">Cards: Connection, Sign-in devices, Parameters, Policy files. A parameter is a list row; Edit opens the 480 px side panel. A value from the environment is read-only (lock).</p>
+<div class="wrap">
+<div><div class="label">Phone · More › Configuration</div>
+<div class="frame phone">
+  <div class="pbar"><svg><use href="#back"/></svg>Configuration</div>
+  <div class="content">
+    <div class="pcard"><h4>Connection</h4><div class="pad">
+      <div class="f"><label>Service address</label><div class="in">http://localhost:8080</div></div>
+      <div class="f"><label>Access token</label><div class="in">••••••••••••</div></div>
+      <div class="tg"><div class="sw on"></div><div><b>Remember the token</b><span>On this device only.</span></div></div>
+    </div></div>
+    <div class="pcard"><h4>Parameters</h4>
+      <div class="prow"><div class="t"><div class="n">Service:Port</div><div class="m"><span class="src file">File</span><span class="mono">5080</span></div></div><span class="ib"><svg><use href="#edit"/></svg></span></div>
+      <div class="prow"><div class="t"><div class="n">Logging:Level</div><div class="m"><span class="src env">Environment</span><span class="mono">Information</span></div></div><span class="ib"><svg style="width:18px"><use href="#lock"/></svg></span></div>
+      <div class="prow"><div class="t"><div class="n">Auth:Token</div><div class="m"><span class="src env">Environment</span><span class="mono">••••</span></div></div><span class="ib"><svg style="width:18px"><use href="#lock"/></svg></span></div>
+    </div>
+  </div>
+  <div class="tabbar"><div class="tb"><svg><use href="#queue"/></svg>Queues</div><div class="tb"><svg><use href="#monitor"/></svg>Monitor</div><div class="tb"><svg><use href="#bell"/></svg>Alerts</div><div class="tb on"><svg><use href="#more2"/></svg>More</div></div>
+</div></div>
+<div><div class="label">Desktop · Settings › Configuration</div>
+<div class="frame desk" style="width:1240px">
+  <div class="appbar"><span class="brand">GameBot</span><div class="tabs">
+    <div class="tab"><svg width="20" height="20"><use href="#queue"/></svg>Queues</div><div class="tab"><svg width="20" height="20"><use href="#monitor"/></svg>Monitor</div><div class="tab"><svg width="20" height="20"><use href="#bell"/></svg>Alerts</div><div class="tab"><svg width="20" height="20"><use href="#build"/></svg>Authoring</div><div class="tab on"><svg width="20" height="20"><use href="#gear"/></svg>Settings</div></div><span class="spacer"></span><span class="conn"><span class="dot"></span>Online</span></div>
+  <div class="subtabs"><div class="st">Execution logs</div><div class="st">Execution</div><div class="st on">Configuration</div><div class="st">Gamepacks</div><div class="st">Update</div></div>
+  <div class="content" style="display:flex;gap:20px">
+   <div style="flex:1">
+    <div class="ph"><h2>Configuration</h2></div>
+    <div class="card pin"><span class="badge">1</span><h4><svg width="18" height="18"><use href="#key"/></svg>Connection</h4>
+      <div class="g2"><div class="f"><label>Service address</label><div class="in">http://localhost:8080</div></div><div class="f"><label>Access token</label><div class="in">••••••••••••</div></div></div>
+      <div class="tg" style="margin:0"><div class="sw on"></div><div><b>Remember the token</b><span>On this device only.</span></div></div>
+    </div>
+    <div class="card pin" style="padding:0;overflow:hidden"><span class="badge">2</span>
+      <h4 style="padding:16px 16px 0">Parameters<span class="hint">Drag a row to change the order.</span></h4>
+      <div style="padding:0 16px 12px"><div class="input" style="width:340px"><svg><use href="#search"/></svg>Filter parameters</div></div>
+      <table><colgroup><col style="width:44px"><col style="width:300px"><col><col style="width:150px"><col style="width:96px"></colgroup>
+        <tr><th></th><th>Parameter</th><th>Value</th><th>Source</th><th style="text-align:right">Actions</th></tr>
+        <tr class="sel"><td><svg width="18" height="18" style="color:var(--muted)"><use href="#drag"/></svg></td><td class="name">Service:Port</td><td class="mono">5080</td><td><span class="src file">File</span></td><td><div class="acts"><span class="ib hover"><svg><use href="#edit"/></svg></span></div></td></tr>
+        <tr><td><svg width="18" height="18" style="color:var(--muted)"><use href="#drag"/></svg></td><td class="name">Logging:Level</td><td class="mono">Information</td><td><span class="src env">Environment</span></td><td><div class="acts"><span class="lock"><svg><use href="#lock"/></svg>Read-only</span></div></td></tr>
+        <tr><td><svg width="18" height="18" style="color:var(--muted)"><use href="#drag"/></svg></td><td class="name">Adb:Path</td><td class="mono">C:\Program Files\LDPlayer\adb.exe</td><td><span class="src">Configuration</span></td><td><div class="acts"><span class="ib"><svg><use href="#edit"/></svg></span></div></td></tr>
+        <tr><td><svg width="18" height="18" style="color:var(--muted)"><use href="#drag"/></svg></td><td class="name">Auth:Token</td><td class="mono">••••</td><td><span class="src env">Environment</span></td><td><div class="acts"><span class="lock"><svg><use href="#lock"/></svg>Read-only</span></div></td></tr>
+        <tr><td><svg width="18" height="18" style="color:var(--muted)"><use href="#drag"/></svg></td><td class="name">Detection:DefaultSimilarity</td><td class="mono">0.85</td><td><span class="src">Default</span></td><td><div class="acts"><span class="ib"><svg><use href="#edit"/></svg></span></div></td></tr>
+      </table>
+    </div>
+    <div class="card pin"><span class="badge">3</span><h4>Policy files</h4>
+      <div class="prow" style="height:56px;padding:0"><div class="t"><div class="n">Execution log policy</div><div class="m mono">execution-log-policy.json · 6 parameters</div></div><svg width="20" height="20" style="color:var(--muted)"><use href="#cr"/></svg></div>
+      <div class="prow" style="height:56px;padding:0"><div class="t"><div class="n">Logging policy</div><div class="m mono">logging-policy.json · 4 parameters</div></div><svg width="20" height="20" style="color:var(--muted)"><use href="#cr"/></svg></div>
+    </div>
+   </div>
+   <div style="width:480px;background:var(--surface);border-left:1px solid var(--border);margin:-20px -24px -20px 0;display:flex;flex-direction:column" class="pin"><span class="badge" style="right:auto;left:-8px">4</span>
+     <div style="height:56px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--border);font-weight:700;font-size:17px">Edit Service:Port<span class="spacer"></span><span class="meta">✕</span></div>
+     <div style="padding:20px 24px;flex:1;background:var(--bg)">
+       <div class="kv" style="margin-bottom:16px"><div class="k">Source</div><div><span class="src file">File</span></div><div class="k">Default</div><div class="mono">5080</div></div>
+       <div class="f"><label>Value</label><div class="in mono">5081</div><div class="help">The service uses the new value after a restart.</div></div>
+       <div class="tg"><div class="sw"></div><div><b>Use the default value</b><span>Removes the value from the file.</span></div></div>
+     </div>
+     <div class="foot" style="justify-content:flex-end"><span class="btn secondary">Cancel</span><span class="btn primary">Apply</span></div>
+   </div>
+  </div>
+</div></div>
+<div class="legend2"><div class="label">Changes</div><ol>
+<li>Cards with headings instead of collapsible bars. "Backend Connection" becomes "Connection" (Service address, Access token, the switch "Remember the token"). "Sign-in devices" is a card when the sign-in function is on (not shown).</li>
+<li>Parameters: the shared list (56 px rows, fixed columns, monospace values, the source as a chip). Drag to change the order stays. A value from the environment or a secret is read-only.</li>
+<li>The two policy files are rows that open the same list for that file. No file name in a section title.</li>
+<li>Edit opens the 480 px side panel (rule D2) with Cancel and Apply. Apply saves the one value at once; the "Apply All" button goes away.</li>
+</ol></div>
+</div></div>
+
+<!-- ============ C. Gamepacks ============ -->
+<div class="sec">
+<h3>C. Gamepacks</h3>
+<p class="why">The gamepacks are a list with a status chip and one action per row. The catalog settings are a form card under the list, with Save in a footer bar.</p>
+<div class="wrap">
+<div><div class="label">Phone · More › Gamepacks</div>
+<div class="frame phone">
+  <div class="pbar"><svg><use href="#back"/></svg>Gamepacks<span class="spacer"></span><svg><use href="#sys"/></svg></div>
+  <div class="content">
+    <div class="pcard"><h4>Available gamepacks</h4>
+      <div class="prow"><div class="t"><div class="n">Rise of Empires</div><div class="m"><span class="chip c-up">Update</span>2.3.0 → 2.4.0</div></div><span class="btn primary" style="height:36px;padding:0 12px">Update</span></div>
+      <div class="prow"><div class="t"><div class="n">Space Miner</div><div class="m"><span class="chip c-stop">Not installed</span>1.0.1</div></div><span class="btn secondary" style="height:36px;padding:0 12px">Install</span></div>
+      <div class="prow"><div class="t"><div class="n">City Builder</div><div class="m"><span class="chip c-ok" style="background:var(--ok-soft);color:var(--ok)">Installed</span>3.1.0</div></div><span class="ib"><svg><use href="#more2"/></svg></span></div>
+    </div>
+    <div class="pcard"><h4>Catalog</h4><div class="pad">
+      <div class="f"><label>Catalog location</label><div class="in">https://packs.example.com/c…</div></div>
+      <div class="f"><label>Token</label><div class="in meta">A token is set</div></div>
+    </div></div>
+  </div>
+  <div class="tabbar"><div class="tb"><svg><use href="#queue"/></svg>Queues</div><div class="tb"><svg><use href="#monitor"/></svg>Monitor</div><div class="tb"><svg><use href="#bell"/></svg>Alerts</div><div class="tb on"><svg><use href="#more2"/></svg>More</div></div>
+</div></div>
+<div><div class="label">Desktop · Settings › Gamepacks</div>
+<div class="frame desk" style="width:1240px">
+  <div class="appbar"><span class="brand">GameBot</span><div class="tabs">
+    <div class="tab"><svg width="20" height="20"><use href="#queue"/></svg>Queues</div><div class="tab"><svg width="20" height="20"><use href="#monitor"/></svg>Monitor</div><div class="tab"><svg width="20" height="20"><use href="#bell"/></svg>Alerts</div><div class="tab"><svg width="20" height="20"><use href="#build"/></svg>Authoring</div><div class="tab on"><svg width="20" height="20"><use href="#gear"/></svg>Settings</div></div><span class="spacer"></span><span class="conn"><span class="dot"></span>Online</span></div>
+  <div class="subtabs"><div class="st">Execution logs</div><div class="st">Execution</div><div class="st">Configuration</div><div class="st on">Gamepacks</div><div class="st">Update</div></div>
+  <div class="content" style="max-width:960px;margin:0 auto;width:100%">
+    <div class="ph"><h2>Gamepacks</h2><span class="btn secondary"><svg><use href="#sys"/></svg>Refresh</span></div>
+    <div class="list pin" style="margin-bottom:12px"><span class="badge">1</span>
+    <table><colgroup><col><col style="width:130px"><col style="width:150px"><col style="width:300px"><col style="width:150px"></colgroup>
+      <tr><th>Gamepack</th><th>Installed</th><th>Status</th><th>Latest version</th><th style="text-align:right">Actions</th></tr>
+      <tr><td class="name">Rise of Empires</td><td>2.3.0</td><td><span class="chip c-up">Update</span></td><td>2.4.0 <span class="meta">· New farming sequences.</span></td><td><div class="acts"><span class="btn primary" style="height:36px"><svg><use href="#download"/></svg>Update</span><span class="ib"><svg><use href="#more2"/></svg></span></div></td></tr>
+      <tr><td class="name">Space Miner</td><td class="meta">—</td><td><span class="chip c-stop">Not installed</span></td><td>1.0.1 <span class="meta">· First release.</span></td><td><div class="acts"><span class="btn secondary" style="height:36px"><svg><use href="#download"/></svg>Install</span><span class="ib"><svg><use href="#more2"/></svg></span></div></td></tr>
+      <tr><td class="name">City Builder</td><td>3.1.0</td><td><span class="chip" style="background:var(--ok-soft);color:var(--ok)">Installed</span></td><td>3.1.0</td><td><div class="acts"><span class="ib"><svg><use href="#more2"/></svg></span></div></td></tr>
+    </table></div>
+    <div class="card pin"><span class="badge">2</span><h4>Install options</h4>
+      <div class="g2"><div class="tg"><div class="sw"></div><div><b>Dry run</b><span>Checks the gamepack. Nothing changes.</span></div></div>
+      <div class="tg"><div class="sw"></div><div><b>Take over objects with the same name</b><span>The gamepack replaces them. The old content goes to a backup.</span></div></div></div>
+    </div>
+    <div class="card pin"><span class="badge">3</span><h4>Catalog</h4>
+      <div class="f"><label>Catalog location</label><div class="in">https://packs.example.com/catalog.json</div><div class="help">A web address or a folder. The token and "Allow http" apply to web addresses only.</div></div>
+      <div class="g2"><div class="f"><label>Token</label><div class="in meta">A token is set. Type to replace it.</div></div>
+      <div class="tg" style="margin-top:24px"><div class="sw"></div><div><b>Allow http addresses</b><span>Not secure.</span></div></div></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><span class="btn danger-o">Clear token</span><span class="btn primary">Save catalog</span></div>
+    </div>
+  </div>
+</div></div>
+<div class="legend2"><div class="label">Changes</div><ol>
+<li>The gamepacks are one list: name, installed version, status chip (Installed, Update, Not installed), the latest version with its change text, and one main action (Install / Update). "⋮" holds the other versions ("Install 2.3.0…") and the change log. The result of an install shows in the message area above the list.</li>
+<li>"Dry run" and "Take over…" are switches in a card, not loose checkboxes next to Refresh.</li>
+<li>The catalog settings are a form card: labels above, a switch for http, "Clear token" (danger outline) and "Save catalog" (primary, last).</li>
+</ol></div>
+</div></div>
+
+<!-- ============ D. Update ============ -->
+<div class="sec">
+<h3>D. Update</h3>
+<p class="why">A key-value card for the versions, the release notes as text (not monospace), and the actions in the header (desktop) or the footer bar (phone).</p>
+<div class="wrap">
+<div><div class="label">Phone · More › Update</div>
+<div class="frame phone">
+  <div class="pbar"><svg><use href="#back"/></svg>Update</div>
+  <div class="content">
+    <div class="pcard"><div class="pad" style="padding:6px 14px">
+      <div class="kv" style="grid-template-columns:130px 1fr"><div class="k">Installed</div><div>1.12.44</div><div class="k">Latest</div><div><b>1.13.0</b></div><div class="k">Status</div><div><span class="chip c-up w">Update available</span></div><div class="k">Last check</div><div>Today 13:10</div></div>
+    </div></div>
+    <div class="pcard"><h4>What is new in 1.13.0</h4><div class="pad"><ul class="notes"><li>New Settings pages</li><li>Faster image detection</li></ul><br></div></div>
+  </div>
+  <div class="foot"><span class="btn secondary">Check</span><span class="btn primary"><svg><use href="#download"/></svg>Install 1.13.0</span></div>
+  <div class="tabbar"><div class="tb"><svg><use href="#queue"/></svg>Queues</div><div class="tb"><svg><use href="#monitor"/></svg>Monitor</div><div class="tb"><svg><use href="#bell"/></svg>Alerts</div><div class="tb on"><svg><use href="#more2"/></svg>More</div></div>
+</div></div>
+<div><div class="label">Desktop · Settings › Update</div>
+<div class="frame desk" style="width:1240px;min-height:520px">
+  <div class="appbar"><span class="brand">GameBot</span><div class="tabs">
+    <div class="tab"><svg width="20" height="20"><use href="#queue"/></svg>Queues</div><div class="tab"><svg width="20" height="20"><use href="#monitor"/></svg>Monitor</div><div class="tab"><svg width="20" height="20"><use href="#bell"/></svg>Alerts</div><div class="tab"><svg width="20" height="20"><use href="#build"/></svg>Authoring</div><div class="tab on"><svg width="20" height="20"><use href="#gear"/></svg>Settings</div></div><span class="spacer"></span><span class="conn"><span class="dot"></span>Online</span></div>
+  <div class="subtabs"><div class="st">Execution logs</div><div class="st">Execution</div><div class="st">Configuration</div><div class="st">Gamepacks</div><div class="st on">Update</div></div>
+  <div class="content" style="max-width:720px;margin:0 auto;width:100%">
+    <div class="ph pin"><span class="badge">1</span><h2>Update</h2><span class="btn secondary"><svg><use href="#sys"/></svg>Check for updates</span><span class="btn primary"><svg><use href="#download"/></svg>Install 1.13.0</span></div>
+    <div class="card pin"><span class="badge">2</span>
+      <div class="kv"><div class="k">Installed version</div><div>1.12.44</div><div class="k">Latest version</div><div><b>1.13.0</b></div><div class="k">Status</div><div><span class="chip c-up w">Update available</span></div><div class="k">Last check</div><div>Today 13:10</div></div>
+    </div>
+    <div class="card pin"><span class="badge">3</span><h4>What is new in 1.13.0</h4><ul class="notes"><li>New Settings pages</li><li>Faster image detection</li></ul></div>
+  </div>
+</div></div>
+<div class="legend2"><div class="label">Changes</div><ol>
+<li>The actions are in the header: "Check for updates" (secondary) and "Install &lt;version&gt;" (primary, only with an update). On the phone they are in the footer bar. Install keeps its confirm dialog.</li>
+<li>The versions and the state are a key-value card with a status chip (Up to date, Update available, Check failed, Installing…). An install in progress shows its state in this card.</li>
+<li>The release notes are normal text with list items, not monospace.</li>
+</ol></div>
+</div></div>
+
+<!-- ============ E. Execution ============ -->
+<div class="sec">
+<h3>E. Execution (desktop only)</h3>
+<p class="why">Three cards in 2 columns: Session (start, the running sessions), Run a command, Run a sequence. The selected session is used by both run cards.</p>
+<div class="wrap">
+<div><div class="label">Desktop · Settings › Execution</div>
+<div class="frame desk" style="min-height:560px">
+  <div class="appbar"><span class="brand">GameBot</span><div class="tabs">
+    <div class="tab"><svg width="20" height="20"><use href="#queue"/></svg>Queues</div><div class="tab"><svg width="20" height="20"><use href="#monitor"/></svg>Monitor</div><div class="tab"><svg width="20" height="20"><use href="#bell"/></svg>Alerts</div><div class="tab"><svg width="20" height="20"><use href="#build"/></svg>Authoring</div><div class="tab on"><svg width="20" height="20"><use href="#gear"/></svg>Settings</div></div><span class="spacer"></span><span class="conn"><span class="dot"></span>Online</span></div>
+  <div class="subtabs"><div class="st">Execution logs</div><div class="st on">Execution</div><div class="st">Configuration</div><div class="st">Gamepacks</div><div class="st">Update</div></div>
+  <div class="content">
+    <div class="ph"><h2>Execution</h2></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+      <div>
+        <div class="card pin"><span class="badge">1</span><h4>Session</h4>
+          <div class="g2"><div class="f"><label>Game</label><div class="in sel">Alpha Game</div></div><div class="f"><label>Device</label><div class="in sel">emulator-5554</div></div></div>
+          <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><span class="btn primary"><svg><use href="#play"/></svg>Start session</span></div>
+          <div class="list"><table><colgroup><col><col style="width:140px"><col style="width:110px"><col style="width:60px"></colgroup>
+            <tr><th>Running session</th><th>Device</th><th>Status</th><th></th></tr>
+            <tr class="sel"><td class="name">Alpha Game</td><td>emulator-5554</td><td><span class="chip c-run"><span class="dot"></span>Running</span></td><td><span class="ib del"><svg><use href="#stop"/></svg></span></td></tr>
+          </table></div>
+        </div>
+      </div>
+      <div>
+        <div class="card pin"><span class="badge">2</span><h4>Run a command</h4>
+          <div class="f"><label>Command</label><div class="in sel">Open shop</div><div class="help">Runs in the selected session: Alpha Game · emulator-5554.</div></div>
+          <div style="display:flex;justify-content:flex-end"><span class="btn secondary"><svg><use href="#play"/></svg>Run command</span></div>
+        </div>
+        <div class="card"><h4>Run a sequence</h4>
+          <div class="f"><label>Sequence</label><div class="in sel">Daily farm</div></div>
+          <div class="f"><label>Parameters</label><div class="in meta">This sequence has no parameters.</div></div>
+          <div style="display:flex;justify-content:flex-end"><span class="btn secondary"><svg><use href="#play"/></svg>Run sequence</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></div>
+<div class="legend2"><div class="label">Changes</div><ol>
+<li>"Start a session" and "Running sessions" become one card "Session": Game and Device (labels above), "Start session", and the list of the running sessions with a status chip and Stop. A click on a session selects it; its run details open under the list.</li>
+<li>"Execute a command" and "Execute a sequence" become "Run a command" and "Run a sequence". The free "SessionId (optional)" field goes away: the run uses the selected session (as now when the field is empty). The texts about "sessionId" go away.</li>
+<li>Errors show in the message area of the card that caused them, not as a red line above all cards. The run details (step results) stay as now, in the Session card.</li>
+</ol></div>
+</div></div>
+</body></html>

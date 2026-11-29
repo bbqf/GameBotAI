@@ -11,5 +11,5 @@ Before you push a branch for a new PR, bump the version in `installer/versioning
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/211-step-panel-fields/plan.md
+at specs/212-settings-pages-shared-ui/plan.md
 <!-- SPECKIT END -->
