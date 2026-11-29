@@ -137,4 +137,34 @@ test.describe('Navigation layout (desktop)', () => {
         .toHaveAttribute('aria-selected', 'true');
     }
   });
+
+  test('D-15: all areas show the page on the page background, with the title at the same height', async ({ page }) => {
+    await open(page);
+
+    const surface = () => page.locator('main.content').evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { image: style.backgroundImage, shadow: style.boxShadow };
+    });
+    const titleTop = async () => (await titles(page).first().boundingBox())!.y;
+
+    // No white card around the page content (mockups 1 and 6): the same surface on all areas.
+    const topAreas: number[] = [];
+    for (const name of ['Queues', 'Monitor', 'Alerts']) {
+      await topTab(page, name).click();
+      await expect(titles(page).first()).toBeVisible();
+      expect(await surface()).toEqual({ image: 'none', shadow: 'none' });
+      topAreas.push(await titleTop());
+    }
+    for (const top of topAreas) near(top, topAreas[0]);
+
+    // The areas with sub-tabs have their title at the same height.
+    await topTab(page, 'Authoring').click();
+    await expect(titles(page).first()).toBeVisible();
+    expect(await surface()).toEqual({ image: 'none', shadow: 'none' });
+    const authoringTop = await titleTop();
+    await topTab(page, 'Settings').click();
+    await expect(titles(page)).toHaveText(['Execution logs']);
+    expect(await surface()).toEqual({ image: 'none', shadow: 'none' });
+    near(await titleTop(), authoringTop);
+  });
 });

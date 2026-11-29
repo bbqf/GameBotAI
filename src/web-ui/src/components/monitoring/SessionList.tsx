@@ -21,7 +21,8 @@ export const SessionStateChip: React.FC<{ state: MonitoredSessionState }> = ({ s
 const deviceCell = (s: MonitoredSessionDto): React.ReactNode => {
   const kind = deviceKind(s.ownerQueueDeviceLiveness);
   if (kind === 'not_live') return <NotLiveBadge />;
-  return kind === 'live' ? 'Live' : '—';
+  // The same chip type for both device states (rule S1).
+  return kind === 'live' ? <StatusChip state="done" text="Live" testId="device-live-chip" /> : '—';
 };
 
 const columns: ListColumn<MonitoredSessionDto>[] = [
@@ -30,7 +31,7 @@ const columns: ListColumn<MonitoredSessionDto>[] = [
   {
     id: 'device',
     header: 'Device',
-    width: 120,
+    width: 132,
     render: deviceCell,
     text: (s) => ({ live: 'Live', not_live: 'Not live', none: '' })[deviceKind(s.ownerQueueDeviceLiveness)]
   },

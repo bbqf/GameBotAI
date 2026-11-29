@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212)
+Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -92,6 +92,9 @@ The buttons are flat. They have no gradient and do not move on hover.
   go in a "⋮" menu.
 - **H2.** A detail page header has: back arrow, title, status chip (if the item has a state).
 - **H3.** The filter bar goes under the header. Filters are never inside a table header.
+- **H4. Page surface.** The page header and the page content are on the page background. There is no white card
+  around the full page. Lists, forms, and help blocks have their own cards. The title is at the same height on all
+  pages of the same navigation level.
 
 ## 5. Buttons and icons
 
@@ -143,6 +146,8 @@ The buttons are flat. They have no gradient and do not move on hover.
 - **S1.** One status chip component for all states. Each state has one color (see section 1) and a dot.
 - **S2.** On the desktop the chip has a fixed width (96 px), so the column does not change.
 - **S3.** The text of the chip is one word: Running, Paused, Stopped, Failed, Done, On, Off.
+- **S4.** A device state (Live, Not live) is also this chip, also in a key-value row and in a phone meta line. Do not
+  use a separate badge style.
 
 ## 8. Forms
 
@@ -262,7 +267,7 @@ page and the command form use the same rows. The block colors are the tokens `--
 Use this list together with the [phone checklist](mobile-ui-principles.md#checklist-pass-or-fail).
 
 - [ ] The page uses only the tokens of section 1. No direct colors or sizes.
-- [ ] The page header follows H1 to H3.
+- [ ] The page header and the page surface follow H1 to H4.
 - [ ] Each list uses the shared list component, with fixed column widths and fixed row heights.
 - [ ] The columns do not change width when the data changes, a row expands, or an action turns off.
 - [ ] Row actions are icon buttons with a tooltip. Max. 3 on the desktop, 1 on the phone, and "⋮".
@@ -288,7 +293,7 @@ only the tokens of section 1, and each hover rule is inside `@media (hover: hove
   is for danger only (section 11, D1).
 - **IconButton**: an icon with a required accessible name and a tooltip. 36 px, and 44 px on the phone. Rule: row
   actions are icon buttons with a tooltip.
-- **PageHeader**: the title, an optional back button, an optional status chip, and the page actions (rules H1 to H3).
+- **PageHeader**: the title, an optional back button, an optional status chip, and the page actions (rules H1 to H4).
 - **StatusChip**: a dot and one word, with the same size and colors on all pages.
 - **ListView**: the list component. A table with fixed column widths and 56 px rows on the desktop, and two-line rows
   of 64 px on the phone. Rule: the columns do not change width when the data changes. While a side panel is open,

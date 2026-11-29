@@ -24,7 +24,8 @@ test.describe('Monitoring layout (desktop)', () => {
     await expect(rows).toHaveCount(3);
 
     near(await headerWidth(page, 'State'), 132);
-    near(await headerWidth(page, 'Device'), 120);
+    // 132 px, the same as State: the device state is a 96 px chip too.
+    near(await headerWidth(page, 'Device'), 132);
     near(await headerWidth(page, 'Queue'), 220);
     near(await headerWidth(page, 'Sequence'), 260);
     await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
@@ -40,6 +41,14 @@ test.describe('Monitoring layout (desktop)', () => {
     await expect(rowB.locator('td').nth(2)).toHaveText('—');
     await expect(rowB.locator('td').nth(3)).toHaveText('—');
     await expect(page.getByTestId('session-row-c').getByText('Not live')).toBeVisible();
+    // The device states are shared chips with a dot (rule S1), and the chip is not cut.
+    const notLive = page.getByTestId('session-row-c').getByTestId('not-live-chip');
+    await expect(notLive).toHaveClass(/ui-chip--failed/);
+    await expect(notLive.locator('.ui-chip__dot')).toHaveCount(1);
+    const live = page.getByTestId('session-row-a').getByTestId('device-live-chip');
+    await expect(live).toHaveClass(/ui-chip--done/);
+    const cell = page.getByTestId('session-row-a').locator('td').nth(2);
+    expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
   test('opens the detail page with the picture and the card, and Back shows the list', async ({ page }) => {

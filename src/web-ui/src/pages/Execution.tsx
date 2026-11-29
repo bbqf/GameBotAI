@@ -363,7 +363,7 @@ export const ExecutionPage: React.FC = () => {
           </div>
 
           <div className="execution-card__actions">
-            <Button variant="primary" onClick={handleRun} disabled={running || !selectedGameId || !selectedAdbSerial}>Start session</Button>
+            <Button variant="primary" icon="play" onClick={handleRun} disabled={running || !selectedGameId || !selectedAdbSerial}>Start session</Button>
           </div>
 
           <h4 className="execution-card__subtitle">Running sessions</h4>
@@ -438,7 +438,7 @@ export const ExecutionPage: React.FC = () => {
               <div className="ui-field__help">{sessionHelp}</div>
             </div>
             <div className="execution-card__actions">
-              <Button variant="secondary" onClick={handleExecuteCommand} disabled={executing || loadingCommands || commands.length === 0}>Run command</Button>
+              <Button variant="secondary" icon="play" onClick={handleExecuteCommand} disabled={executing || loadingCommands || commands.length === 0}>Run command</Button>
             </div>
           </section>
 
@@ -490,6 +490,7 @@ export const ExecutionPage: React.FC = () => {
             <div className="execution-card__actions">
               <Button
                 variant="secondary"
+                icon="play"
                 onClick={handleExecuteSequence}
                 disabled={executingSequence || loadingSequences || sequences.length === 0 || missingRequiredParameters.length > 0}
               >

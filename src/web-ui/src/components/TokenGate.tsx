@@ -57,10 +57,13 @@ export const TokenGate: React.FC<{
           id="token"
           className="ui-field__input"
           type="password"
-          placeholder="Paste token (optional if service anonymous)"
+          placeholder="Paste the token"
+          aria-describedby="access-token-help"
           value={token}
           onChange={(e) => onTokenChange(e.target.value)}
         />
+        {/* The long hint is a help text, not the placeholder, so it is not cut on a phone. */}
+        <div id="access-token-help" className="ui-field__help">Not necessary when the service accepts calls without a token.</div>
       </div>
       <div className="ui-field config-connection__remember">
         <Toggle checked={remember} onChange={changeRemember} label="Remember the token" describedBy="remember-token-help" />

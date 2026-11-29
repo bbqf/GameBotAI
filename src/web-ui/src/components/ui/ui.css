@@ -1073,6 +1073,11 @@ tr.ui-list__row.ui-list__row--selected {
   margin: 0 0 12px;
 }
 
+/* An empty message area takes no space, so it adds no gap above the first card. */
+.ui-message-area:empty {
+  display: none;
+}
+
 .ui-num {
   font-variant-numeric: tabular-nums;
 }
