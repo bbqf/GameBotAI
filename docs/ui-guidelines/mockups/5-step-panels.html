@@ -1,0 +1,132 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+body{width:1600px}
+.grid{display:grid;grid-template-columns:480px 480px 480px;gap:28px;align-items:start}
+.panel{width:480px;background:var(--surface);border:1px solid #c9d2e3;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.12);display:flex;flex-direction:column}
+.phd{height:56px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--border);font-weight:700;font-size:17px}
+.phd .x{margin-left:auto;color:var(--muted);font-size:20px}
+.pbody{padding:20px 24px;display:flex;flex-direction:column;gap:16px;background:var(--bg);flex:1}
+.pfoot{height:64px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 16px}
+.sec{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:4px}
+.f label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.f .in{height:40px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 12px;font-size:14px;gap:10px}
+.f .in.sel::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px)}
+.f .ph{color:#94a3b8;height:auto;margin:0;display:inline}
+.f .help{font-size:12.5px;color:var(--muted);margin-top:4px}
+.thumb{width:24px;height:24px;border-radius:4px;background:#7ee08a}
+.tg{display:flex;gap:12px;align-items:flex-start}
+.sw{width:40px;height:22px;border-radius:11px;background:#cbd5e1;position:relative;flex:none;margin-top:1px}
+.sw::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:2px;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw.on{background:var(--primary)} .sw.on::after{left:20px}
+.tg b{font-size:14px;font-weight:600;display:block}
+.tg span{font-size:12.5px;color:var(--muted)}
+.seg{display:flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;height:40px;background:#fff}
+.seg div{flex:1;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:600;color:var(--muted);border-right:1px solid #cbd5e1}
+.seg div:last-child{border-right:0}
+.seg .on{background:var(--primary-soft);color:var(--primary)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cap{font-size:14px;font-weight:700;margin:0 0 8px}
+.cap small{font-weight:400;color:var(--muted)}
+.legend{width:480px}
+</style></head><body>
+<h1 class="sheet">Proposal 5 — Fields in the step side panels</h1>
+<p class="sub">Each field has a label above it (F1). Readable texts replace the raw values. On/off values use a switch, and 2 to 4 values use a segmented control (F6). All fields are full width.</p>
+
+<div class="grid">
+
+<!-- A: If -->
+<div>
+<p class="cap">A · Edit if <small>(also While and Repeat-until loops)</small></p>
+<div class="panel">
+<div class="phd">Edit if <span class="x">✕</span></div>
+<div class="pbody">
+  <div class="sec">Condition</div>
+  <div class="f"><label>Condition</label><div class="in sel">Image shows</div></div>
+  <div class="tg pin"><span class="badge">1</span><div class="sw"></div><div><b>Invert the condition (NOT)</b><span>The block runs when the condition is false.</span></div></div>
+  <div class="f pin"><span class="badge">2</span><label>Image</label><div class="in sel"><div class="thumb"></div>popup</div></div>
+  <div class="f pin"><span class="badge">3</span><label>Minimum similarity</label><div class="in"><span class="ph">0.85</span></div><div class="help">A value from 0 to 1. Empty means 0.85.</div></div>
+</div>
+<div class="pfoot"><span class="btn secondary">Cancel</span><span class="btn primary">Apply</span></div>
+</div>
+</div>
+
+<!-- B: Loop while -->
+<div>
+<p class="cap">B · Edit loop <small>(While)</small></p>
+<div class="panel">
+<div class="phd">Edit loop <span class="x">✕</span></div>
+<div class="pbody">
+  <div class="sec">Condition</div>
+  <div class="f"><label>Condition</label><div class="in sel">Result of a step</div></div>
+  <div class="tg"><div class="sw"></div><div><b>Invert the condition (NOT)</b><span>The loop runs while the condition is false.</span></div></div>
+  <div class="f"><label>Step</label><div class="in sel">Step 2 · Wait for image: toast</div></div>
+  <div class="f pin"><span class="badge">4</span><label>Expected result</label><div class="seg"><div class="on">Success</div><div>Failed</div><div>Skipped</div></div></div>
+  <div class="sec">Limit</div>
+  <div class="f pin"><span class="badge">5</span><label>Maximum repeats</label><div class="in"><span class="ph">No maximum</span></div></div>
+  <div class="tg"><div class="sw on"></div><div><b>Continue at the maximum</b><span>The loop stops and the sequence continues. When off, the step fails.</span></div></div>
+</div>
+<div class="pfoot"><span class="btn secondary">Cancel</span><span class="btn primary">Apply</span></div>
+</div>
+</div>
+
+<!-- C: Count loop -->
+<div>
+<p class="cap">C · Edit loop <small>(Count)</small></p>
+<div class="panel">
+<div class="phd">Edit loop <span class="x">✕</span></div>
+<div class="pbody">
+  <div class="f pin"><span class="badge">6</span><label>Repeat count</label><div class="in">3</div><div class="help">The loop runs its steps this number of times.</div></div>
+</div>
+<div class="pfoot"><span class="btn secondary">Cancel</span><span class="btn primary">Apply</span></div>
+</div>
+
+<p class="cap" style="margin-top:28px">D · Edit break</p>
+<div class="panel">
+<div class="phd">Edit break <span class="x">✕</span></div>
+<div class="pbody">
+  <div class="f pin"><span class="badge">7</span><label>Stop the loop</label><div class="seg"><div>Always</div><div class="on">When a condition is true</div></div></div>
+  <div class="f"><label>Condition</label><div class="in sel">Result of a command step</div></div>
+  <div class="tg"><div class="sw"></div><div><b>Invert the condition (NOT)</b></div></div>
+  <div class="two"><div class="f"><label>Step</label><div class="in sel">Step 1</div></div><div class="f"><label>Command step</label><div class="in">2</div></div></div>
+  <div class="f pin"><span class="badge">8</span><label>Expected result</label><div class="seg"><div class="on">Ran</div><div>Not found</div><div>Timed out</div><div>Found</div></div></div>
+</div>
+<div class="pfoot"><span class="btn secondary">Cancel</span><span class="btn primary">Apply</span></div>
+</div>
+</div>
+
+<!-- E: Command step -->
+<div>
+<p class="cap">E · Edit step <small>(a command with a parameter condition)</small></p>
+<div class="panel">
+<div class="phd">Edit step <span class="x">✕</span></div>
+<div class="pbody">
+  <div class="sec">Condition</div>
+  <div class="f"><label>Condition</label><div class="in sel">Parameter value</div><div class="help">The step runs only when the condition is true.</div></div>
+  <div class="tg"><div class="sw"></div><div><b>Invert the condition (NOT)</b></div></div>
+  <div class="f"><label>Parameter</label><div class="in sel">rounds</div></div>
+  <div class="f pin"><span class="badge">9</span><label>Operator</label><div class="seg"><div class="on">=</div><div>≠</div><div>&gt;</div><div>&lt;</div></div></div>
+  <div class="f"><label>Value</label><div class="in">5</div></div>
+</div>
+<div class="pfoot"><span class="btn secondary">Cancel</span><span class="btn primary">Apply</span></div>
+</div>
+</div>
+
+<div class="legend">
+<p class="cap">Changes</p>
+<ol>
+<li>The panel has no "If" or "Count" badge. A muted section heading ("Condition", "Limit") groups the fields. "NOT" becomes a switch with a help text.</li>
+<li>The image field looks like a select: thumbnail and name on the left, arrow on the right. It is not a centered bold button.</li>
+<li>Minimum similarity is full width (it was 90 px and cut the placeholder) and has a help text.</li>
+<li>Readable texts replace the raw values: "imageVisible" → "Image shows", "commandOutcome" → "Result of a step", "commandStepOutcome" → "Result of a command step", "matchedImage" → "Image that matched", "parameter" → "Parameter value". Success / Failed / Skipped is a segmented control.</li>
+<li>"Max: ∞" becomes "Maximum repeats" with the placeholder "No maximum". "Give up at Max" becomes the switch "Continue at the maximum".</li>
+<li>"× 3" becomes the field "Repeat count".</li>
+<li>"Always break" (checkbox) becomes a segmented control: Always / When a condition is true.</li>
+<li>The command step states get short names: executed → Ran, skipped_detection_failed → Not found, completed_timeout → Timed out, image_detected → Found.</li>
+<li>The operators are a segmented control with signs. The command step panel uses the same labels in sentence case: "Condition Type" → "Condition", "Image Id" → "Image", "Min Similarity" → "Minimum similarity", "Step Ref" → "Step", "Expected State" → "Expected result".</li>
+</ol>
+<p style="color:var(--muted)">The saved data does not change. Only the texts and the controls change.</p>
+</div>
+
+</div>
+</body></html>

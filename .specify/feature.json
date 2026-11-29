@@ -1,1 +1,3 @@
-{ "feature_directory": "specs/210-queue-detail-shared-ui" }
+{
+  "feature_directory": "specs/211-step-panel-fields"
+}
