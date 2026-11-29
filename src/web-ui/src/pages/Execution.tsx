@@ -11,7 +11,8 @@ import type { ParameterBinding } from '../components/parameters/types';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Button } from '../components/ui/Button';
 import { IconButton } from '../components/ui/IconButton';
-import { StatusChip, type ChipState } from '../components/ui/StatusChip';
+import { StatusChip } from '../components/ui/StatusChip';
+import { sessionStatusChip } from './settingsText';
 import './SettingsPages.css';
 
 export const EXECUTION_AREA_PATH = '/execution';
@@ -308,16 +309,10 @@ export const ExecutionPage: React.FC = () => {
     setSelectedAdbSerial(session.emulatorId);
   };
 
-  const chipOf = (status: string): { state: ChipState; text: string } => {
-    const normalized = `${status ?? ''}`.toLowerCase();
-    if (normalized === 'running') return { state: 'running', text: 'Running' };
-    if (normalized === 'stopping') return { state: 'paused', text: 'Stopping' };
-    return { state: 'unknown', text: 'Unknown' };
-  };
-
+  // The texts of FR-020 / User Story 5: the run uses this session (the selected one, else the first running one).
   const sessionHelp = cachedSession
-    ? 'The command runs in the selected session.'
-    : 'No session is running. Start a session first.';
+    ? `Runs in the selected session: ${gameLookup.get(cachedSession.gameId) ?? cachedSession.gameId} · ${cachedSession.emulatorId || '—'}.`
+    : 'Start or select a session first.';
 
   return (
     <div className="execution-view">
@@ -377,7 +372,7 @@ export const ExecutionPage: React.FC = () => {
           {!runningSessionsLoading && runningSessions.length > 0 && (
             <ul className="running-sessions-list execution-session-list" aria-label="Running sessions">
               {runningSessions.map((s) => {
-                const chip = chipOf(s.status);
+                const chip = sessionStatusChip(s.status);
                 const selected = selectedRunningSession?.sessionId === s.sessionId;
                 const gameName = gameLookup.get(s.gameId) ?? s.gameId;
                 return (

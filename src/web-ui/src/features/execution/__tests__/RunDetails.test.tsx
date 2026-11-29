@@ -26,7 +26,8 @@ describe('RunDetails', () => {
 
     expect(screen.getByText('sess-1')).toBeInTheDocument();
     expect(screen.getByText('Game One')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: /Status: Running/i })).toBeInTheDocument();
+    // Feature 212: the shared status chip, the same as in the session row.
+    expect(screen.getByTestId('run-details-status')).toHaveTextContent('Running');
   });
 
   it('renders empty state when no session is provided', () => {

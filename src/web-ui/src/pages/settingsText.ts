@@ -19,7 +19,21 @@ export const logStatusChip = (status: string): ChipView =>
   LOG_STATUS_CHIP[status] ?? { state: 'unknown', text: status ? capitalize(status) : '—' };
 
 /** The first letter as a capital letter. */
-export const capitalize = (text: string): string => (text ? text.charAt(0).toUpperCase() + text.slice(1) : text);
+/** The chip of a running session (Execution page): the session row and the run details use the same chip. */
+export const sessionStatusChip = (status: string | null | undefined): ChipView => {
+  switch (`${status ?? ''}`.toLowerCase()) {
+    case 'running': return { state: 'running', text: 'Running' };
+    case 'stopping': return { state: 'paused', text: 'Stopping' };
+    case 'pending': return { state: 'unknown', text: 'Pending' };
+    case 'succeeded':
+    case 'success': return { state: 'done', text: 'Done' };
+    case 'failed':
+    case 'error': return { state: 'failed', text: 'Failed' };
+    default: return { state: 'unknown', text: 'Unknown' };
+  }
+};
+
+export const capitalize =(text: string): string => (text ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 
 export type GamepackState = 'installed' | 'update' | 'notInstalled';
 

@@ -5,12 +5,6 @@
   gap: var(--gb-space-4);
 }
 
-.gamepacks-section__title {
-  margin: 0 0 var(--gb-space-3);
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .gamepacks-empty {
   padding: var(--gb-space-4);
   border: 1px solid var(--gb-color-border);
@@ -32,7 +26,8 @@
   gap: 0 var(--gb-space-4);
 }
 
-.gamepacks-settings {
+/* The fields are max 560 px wide; the buttons are at the right side of the card. */
+.gamepacks-settings .ui-field {
   max-width: 560px;
 }
 

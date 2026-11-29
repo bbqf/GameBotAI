@@ -1,4 +1,4 @@
-import { LOG_STATUS_CHIP, capitalize, gamepackChip, gamepackState, logStatusChip, mainActionVersion, parseReleaseNotes, updateStatusChip } from '../settingsText';
+import { LOG_STATUS_CHIP, capitalize, gamepackChip, gamepackState, logStatusChip, mainActionVersion, parseReleaseNotes, sessionStatusChip, updateStatusChip } from '../settingsText';
 
 const v = (version: string, extra: Record<string, boolean> = {}) => ({ version, changelog: '', installed: false, updateAvailable: false, ...extra });
 
@@ -45,5 +45,14 @@ describe('settingsText', () => {
       { kind: 'list', items: ['one', 'two'] },
       { kind: 'paragraph', text: 'End' },
     ]);
+  });
+
+  it('gives the session chip of each session state (feature 212: row and run details use one chip)', () => {
+    expect(sessionStatusChip('Running')).toEqual({ state: 'running', text: 'Running' });
+    expect(sessionStatusChip('stopping')).toEqual({ state: 'paused', text: 'Stopping' });
+    expect(sessionStatusChip('pending')).toEqual({ state: 'unknown', text: 'Pending' });
+    expect(sessionStatusChip('Succeeded')).toEqual({ state: 'done', text: 'Done' });
+    expect(sessionStatusChip('error')).toEqual({ state: 'failed', text: 'Failed' });
+    expect(sessionStatusChip(undefined)).toEqual({ state: 'unknown', text: 'Unknown' });
   });
 });

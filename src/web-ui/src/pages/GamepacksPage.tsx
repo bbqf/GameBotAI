@@ -319,6 +319,7 @@ export const GamepacksPage: React.FC = () => {
         <PageHeader title="Gamepacks" actions={refreshButton} />
       )}
 
+      {(installNotice || listError) && (
       <div className="ui-message-area">
         {installNotice && (
           <div role={installNotice.kind === 'error' ? 'alert' : 'status'} className={installNotice.kind === 'error' ? 'error' : undefined}>
@@ -334,9 +335,10 @@ export const GamepacksPage: React.FC = () => {
         )}
         {listError && <p role="alert" className="error">{listError}</p>}
       </div>
+      )}
 
+      {/* The list has its own column headings, so no visible section heading (as on Execution logs). */}
       <section className="gamepacks-section" aria-label="Available gamepacks">
-        <h3 className="gamepacks-section__title">Available gamepacks</h3>
         {packs && packs.length > 0 ? (
           <ListView<CatalogGamepack>
             ariaLabel="Available gamepacks"
@@ -352,7 +354,13 @@ export const GamepacksPage: React.FC = () => {
                 const chip = gamepackChip(gamepackState(p));
                 return <StatusChip state={chip.state} text={chip.text} />;
               },
-              meta: (p) => `${p.installedVersion || '—'} → ${p.versions[0]?.version ?? '—'}`
+              // "1.0.0 → 1.2.0" only for an update; otherwise the one version that matters.
+              meta: (p) => {
+                const latest = p.versions[0]?.version ?? '—';
+                const state = gamepackState(p);
+                if (state === 'update') return `${p.installedVersion} → ${latest}`;
+                return state === 'installed' ? p.installedVersion ?? latest : latest;
+              }
             }}
           />
         ) : (

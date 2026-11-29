@@ -595,6 +595,19 @@ tr.ui-list__row.ui-list__row--selected {
   min-height: 40px;
 }
 
+/*
+ * A help text under a switch starts under the switch label and is close to it. "vertical-align: top" removes the
+ * space under the inline switch row that the text baseline adds (feature 212).
+ */
+.ui-toggle {
+  vertical-align: top;
+}
+
+.ui-toggle + .ui-field__help,
+.ui-toggle + .form-hint {
+  margin: calc(var(--gb-space-2) * -1) 0 0 calc(40px + var(--gb-space-3));
+}
+
 .ui-toggle__switch {
   position: relative;
   box-sizing: border-box;

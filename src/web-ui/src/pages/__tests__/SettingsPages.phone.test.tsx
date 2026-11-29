@@ -54,12 +54,21 @@ describe('Settings pages on a phone (feature 212)', () => {
   it('Gamepacks shows a phone list with a main action and a menu', async () => {
     (getCatalogSettings as jest.Mock).mockResolvedValue({ location: null, allowInsecure: false, tokenSet: false });
     (listCatalog as jest.Mock).mockResolvedValue({
-      gamepacks: [{ name: 'alpha', installedVersion: '1.0.0', versions: [{ version: '1.2.0', changelog: 'News', installed: false, updateAvailable: true }] }]
+      gamepacks: [
+        { name: 'alpha', installedVersion: '1.0.0', versions: [{ version: '1.2.0', changelog: 'News', installed: false, updateAvailable: true }] },
+        { name: 'beta', installedVersion: null, versions: [{ version: '0.1.0', changelog: 'New', installed: false, updateAvailable: false }] },
+        { name: 'gamma', installedVersion: '2.0.0', versions: [{ version: '2.0.0', changelog: 'Latest', installed: true, updateAvailable: false }] }
+      ]
     });
     render(<GamepacksPage />);
 
     const list = await screen.findByRole('list', { name: 'Available gamepacks' });
     expect(within(list).getByText('alpha')).toBeInTheDocument();
+    // The detail line shows "installed → latest" only for an update; otherwise the one version that matters.
+    expect(within(list).getByText('1.0.0 → 1.2.0')).toBeInTheDocument();
+    expect(within(list).getByText('0.1.0')).toBeInTheDocument();
+    expect(within(list).getByText('2.0.0')).toBeInTheDocument();
+    expect(within(list).queryByText(/— →/)).toBeNull();
     expect(within(list).getByRole('button', { name: 'Update alpha 1.2.0' })).toBeInTheDocument();
     expect(within(list).getByRole('button', { name: 'More actions for alpha' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();

@@ -1,6 +1,7 @@
 import React from 'react';
 import { RunningSessionDto } from '../../services/sessionsApi';
-import { StatusChip } from './StatusChip';
+import { StatusChip } from '../../components/ui/StatusChip';
+import { sessionStatusChip } from '../../pages/settingsText';
 import './RunDetails.css';
 
 export type RunDetailsProps = {
@@ -45,7 +46,8 @@ export const RunDetails: React.FC<RunDetailsProps> = ({ loading, session, gameNa
           <div className="run-details__label">Session</div>
           <div className="run-details__value">{session.sessionId}</div>
         </div>
-        <StatusChip status={session.status} />
+        {/* The shared chip, the same as in the session row (feature 212). */}
+        <StatusChip {...sessionStatusChip(session.status)} testId="run-details-status" />
       </div>
       <div className="run-details__meta">
         <div>
