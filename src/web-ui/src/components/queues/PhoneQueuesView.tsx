@@ -23,6 +23,7 @@ import { NowRunningCard } from './NowRunningCard';
 import { QueueSummaryCard } from './QueueSummaryCard';
 import { AREA_LABELS, CANONICAL_AREA_ORDER, areaForScheduleType } from './schedulingAreas';
 import { queueChipState } from './queueStatus';
+import { filterQueues } from './queueFilter';
 import { useQueuePauseCalls } from './QueueRowActions';
 import { QueuePauseControls } from './QueuePauseControls';
 import { TemplateChangesNotice } from './TemplateChangesNotice';
@@ -119,6 +120,8 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
   const [busy, setBusy] = useState(false);
   const [templateSaves, setTemplateSaves] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  // The name filter of the list (mockup 1). It stays while a queue is open.
+  const [filterName, setFilterName] = useState('');
   const selectedRef = useRef<string | null>(queueId);
   selectedRef.current = queueId;
   const hasListRef = useRef(false);
@@ -512,6 +515,8 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
     );
   }
 
+  const visibleQueues = queues === null ? [] : filterQueues(queues, filterName);
+
   return (
     <section className="phone-queues" data-testid="phone-queues">
       {message && <p className="form-hint" role="alert">{message}</p>}
@@ -519,11 +524,25 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
       {queues === null && <p role="status">Loading…</p>}
       {queues !== null && queues.length === 0 && !message && <p>No queues yet. Use a larger screen to create one.</p>}
       {queues !== null && queues.length > 0 && (
+        <div className="ui-filter-bar ui-filter-bar--phone">
+          <input
+            type="search"
+            aria-label="Filter by name"
+            placeholder="Filter by name"
+            value={filterName}
+            onChange={(e) => setFilterName(e.target.value)}
+          />
+        </div>
+      )}
+      {queues !== null && queues.length > 0 && visibleQueues.length === 0 && (
+        <p className="form-hint">No queues agree with the filter.</p>
+      )}
+      {queues !== null && visibleQueues.length > 0 && (
         <ListView<QueueDto>
           mode="phone"
           ariaLabel="Queues"
           columns={[{ id: 'name', header: 'Name', width: 'flex', render: (q) => q.name, text: (q) => q.name }]}
-          rows={queues}
+          rows={visibleQueues}
           getRowKey={(q) => q.id}
           rowTestId={(q) => `queue-card-${q.id}`}
           onRowClick={(q) => open(q.id)}

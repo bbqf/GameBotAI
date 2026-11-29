@@ -41,6 +41,7 @@ import { ApiError } from '../lib/api';
 import { useResetSignal } from '../hooks/useResetSignal';
 import { usePolling } from '../hooks/usePolling';
 import { buildQueueActivity } from '../components/queues/queueActivity';
+import { QUEUE_STATUS_FILTER_OPTIONS, filterQueues, type QueueStatusFilter } from '../components/queues/queueFilter';
 
 type QueuesPageProps = {
   navResetSignal?: number;
@@ -86,6 +87,9 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   const [loading, setLoading] = useState(false);
   const [tableError, setTableError] = useState<string | undefined>(undefined);
   const [tableMessage, setTableMessage] = useState<string | undefined>(undefined);
+  // The filter bar of the list (mockup 1). The filters stay while a queue is open.
+  const [filterName, setFilterName] = useState('');
+  const [filterStatus, setFilterStatus] = useState<QueueStatusFilter>('');
 
   const [creating, setCreating] = useState(false);
   // True while the settings page of the open queue shows (feature 210).
@@ -505,6 +509,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
       : undefined;
 
   const panelOpen = creating || Boolean(detail);
+  const visibleQueues = filterQueues(queues, filterName, filterStatus);
 
   // Reads the list again (status, pause state) and the monitor of each running queue. A failed call keeps the old data.
   const pollQueues = useCallback(async () => {
@@ -588,13 +593,27 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
             actions={<Button variant="primary" icon="add" onClick={openCreate}>Create queue</Button>}
           />
           {(tableMessage || tableError) && <div className="ui-message-area">{messages}</div>}
+          {queues.length > 0 && (
+            <div className="ui-filter-bar">
+              <input
+                type="search"
+                aria-label="Filter by name"
+                placeholder="Filter by name"
+                value={filterName}
+                onChange={(e) => setFilterName(e.target.value)}
+              />
+              <select aria-label="Status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as QueueStatusFilter)}>
+                {QUEUE_STATUS_FILTER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+          )}
           <ListView<QueueDto>
             mode="desktop"
             ariaLabel="Queues table"
             tableClassName="queues-table"
             rowClassName="queues-row"
             columns={queueColumns(monitors)}
-            rows={queues}
+            rows={visibleQueues}
             getRowKey={(q) => q.id}
             onRowClick={(q) => void openEdit(q.id)}
             actionsColumn={{ header: 'Actions', width: 184 }}
@@ -610,7 +629,15 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
                 onError={setTableError}
               />
             )}
-            state={loading && queues.length === 0 ? { kind: 'loading' } : queues.length === 0 ? { kind: 'empty', text: 'No queues found.' } : 'ready'}
+            state={
+              loading && queues.length === 0
+                ? { kind: 'loading' }
+                : queues.length === 0
+                  ? { kind: 'empty', text: 'No queues found.' }
+                  : visibleQueues.length === 0
+                    ? { kind: 'empty', text: 'No queues agree with the filters.' }
+                    : 'ready'
+            }
           />
         </>
       )}
