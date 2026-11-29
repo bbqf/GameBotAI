@@ -258,9 +258,16 @@
   height: auto;
 }
 
-.step-fields__help {
+/* Two classes, so that this rule wins over the global .form-hint margin: a help text is close to its field. */
+.step-fields .step-fields__help {
   margin: 0;
   font-size: 12px;
+}
+
+/* A segmented control in a panel field has no outer margin; the column gap gives the space. */
+.step-fields .ui-segmented {
+  max-width: none;
+  margin: 0;
 }
 
 /* The help text of a switch sits under the switch label. */
@@ -269,5 +276,6 @@
 }
 
 .step-fields .ui-toggle + .step-fields__help {
-  margin: calc(var(--gb-space-1) * -1) 0 0 calc(40px + var(--gb-space-3));
+  /* The switch row is 40 px high with the label in its center, so the help moves up to the label. */
+  margin: calc(var(--gb-space-3) * -1) 0 0 calc(40px + var(--gb-space-3));
 }

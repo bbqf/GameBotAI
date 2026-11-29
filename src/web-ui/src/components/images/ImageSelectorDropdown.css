@@ -19,7 +19,8 @@
   border: 1px solid var(--gb-color-border-strong);
   border-radius: var(--gb-radius-md);
   cursor: pointer;
-  font-size: var(--gb-font-size-base);
+  /* The same text size as the other inputs and selects. */
+  font-size: var(--gb-font-size-label);
   font-weight: 400;
   color: var(--gb-color-text);
   text-align: left;
