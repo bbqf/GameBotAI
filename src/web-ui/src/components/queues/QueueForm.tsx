@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import { SearchableDropdown, SearchableOption } from '../SearchableDropdown';
 import { useAdbDevices } from '../../services/useAdbDevices';
 import { RecoveryFormFields, recoveryFieldErrors } from './deviceRecoveryForm';
+import { FormSection } from '../unified/FormLayout';
+import { Toggle } from '../ui';
 
 export type QueueFormValue = RecoveryFormFields & {
   name: string;
@@ -39,41 +41,20 @@ type QueueFormProps = {
   mode: 'create' | 'edit';
   value: QueueFormValue;
   onChange: (value: QueueFormValue) => void;
-  onSubmit: () => void;
-  onCancel: () => void;
+  /** Called when the operator presses Enter in the name field. The page saves the form. */
+  onSubmit?: () => void;
   submitting?: boolean;
-  formError?: string;
-  /** Inline save outcome shown at the Save/Cancel action row (co-located with the Save button). */
-  saveResult?: { kind: 'success' | 'error'; message: string };
   fieldErrors?: { name?: string; emulatorSerial?: string };
-  /** Edit-mode only: game name + unlink row, rendered after cycle execution. */
+  /** Edit mode only: the Game field, shown in the General card. */
   gameControls?: React.ReactNode;
-  /**
-   * Edit-mode only: the full template section (template name link, sequence entries,
-   * Save Template / Reload Template), rendered below the separator.
-   */
-  templateControls?: React.ReactNode;
-  /**
-   * Edit-mode only: the queue runs (feature 173). The emulator stays read-only, as in every edit. A note near Save says
-   * when the saved settings apply.
-   */
-  running?: boolean;
 };
 
-export const QueueForm: React.FC<QueueFormProps> = ({
-  mode,
-  value,
-  onChange,
-  onSubmit,
-  onCancel,
-  submitting,
-  formError,
-  saveResult,
-  fieldErrors,
-  gameControls,
-  templateControls,
-  running,
-}) => {
+/**
+ * The cards of the queue settings page (feature 210): General, Run, and Emulator instance and recovery. The page owns the
+ * form element and the footer with Cancel and Save. A field that depends on a switch shows only while the switch is on.
+ * The value of a hidden field stays in the form value, so the payload does not change.
+ */
+export const QueueForm: React.FC<QueueFormProps> = ({ mode, value, onChange, onSubmit, submitting, fieldErrors, gameControls }) => {
   const isEdit = mode === 'edit';
   const { devices, loading: devicesLoading } = useAdbDevices(!isEdit);
 
@@ -85,16 +66,8 @@ export const QueueForm: React.FC<QueueFormProps> = ({
   );
 
   return (
-    <form
-      className="edit-form"
-      aria-label={isEdit ? 'Edit queue form' : 'Create queue form'}
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSubmit();
-      }}
-    >
-      {/* Row 1: Name | Emulator */}
-      <div className="field-row">
+    <>
+      <FormSection id="queue-general" title="General">
         <div className="field">
           <label htmlFor="queue-name">Name *</label>
           <input
@@ -102,7 +75,7 @@ export const QueueForm: React.FC<QueueFormProps> = ({
             value={value.name}
             onChange={(e) => onChange({ ...value, name: e.target.value })}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && onSubmit) {
                 e.preventDefault();
                 onSubmit();
               }
@@ -130,109 +103,94 @@ export const QueueForm: React.FC<QueueFormProps> = ({
             />
           )}
         </div>
-      </div>
 
-      {/* Row 2: Cycle execution */}
-      <div className="field">
-        <label>
-          <input
-            type="checkbox"
+        {isEdit && gameControls}
+      </FormSection>
+
+      <FormSection id="queue-run" title="Run">
+        <div className="field">
+          <Toggle
             checked={value.cycleExecution}
-            onChange={(e) => onChange({ ...value, cycleExecution: e.target.checked })}
+            onChange={(checked) => onChange({ ...value, cycleExecution: checked })}
             disabled={submitting}
-            aria-label="Cycle execution"
+            label="Cycle execution"
           />
-          {' '}Cycle execution
-        </label>
-      </div>
+        </div>
 
-      {/* Row 2b: Idle-pause (feature 073) */}
-      <div className="field">
-        <label>
-          <input
-            type="checkbox"
+        <div className="field">
+          <Toggle
             checked={value.pauseWhenIdle}
-            onChange={(e) => onChange({ ...value, pauseWhenIdle: e.target.checked })}
+            onChange={(checked) => onChange({ ...value, pauseWhenIdle: checked })}
             disabled={submitting}
-            aria-label="Pause game when idle"
-          />
-          {' '}Pause game when idle
-        </label>
-      </div>
-      {value.pauseWhenIdle && (
-        <div className="field">
-          <label htmlFor="queue-idle-threshold">Idle threshold (seconds)</label>
-          <input
-            id="queue-idle-threshold"
-            type="number"
-            min={1}
-            value={value.idleThresholdSeconds}
-            onChange={(e) => onChange({ ...value, idleThresholdSeconds: Number(e.target.value) })}
-            disabled={submitting}
-            aria-label="Idle threshold seconds"
+            label="Pause game when idle"
           />
         </div>
-      )}
+        {value.pauseWhenIdle && (
+          <div className="field">
+            <label htmlFor="queue-idle-threshold">Idle threshold (seconds)</label>
+            <input
+              id="queue-idle-threshold"
+              type="number"
+              min={1}
+              value={value.idleThresholdSeconds}
+              onChange={(e) => onChange({ ...value, idleThresholdSeconds: Number(e.target.value) })}
+              disabled={submitting}
+              aria-label="Idle threshold seconds"
+            />
+          </div>
+        )}
 
-      {/* Row 2b'': Smart scheduling (feature 189) */}
-      <div className="field">
-        <label>
-          <input
-            type="checkbox"
+        {/* Smart scheduling (feature 189) */}
+        <div className="field">
+          <Toggle
             checked={value.smartScheduling}
-            onChange={(e) => onChange({ ...value, smartScheduling: e.target.checked })}
+            onChange={(checked) => onChange({ ...value, smartScheduling: checked })}
             disabled={submitting}
-            aria-label="Smart scheduling"
-            aria-describedby="queue-smart-help"
+            label="Smart scheduling"
+            describedBy="queue-smart-help"
           />
-          {' '}Smart scheduling
-        </label>
-        <div id="queue-smart-help" className="form-hint">
-          Moves a booking of a sequence to a pending firing that is not more than the window later. The queue wakes up less often.
+          <div id="queue-smart-help" className="form-hint">
+            Moves a booking of a sequence to a pending firing that is not more than the window later. The queue wakes up less often.
+          </div>
         </div>
-      </div>
-      {value.smartScheduling && (
+        {value.smartScheduling && (
+          <div className="field">
+            <label htmlFor="queue-smart-window">Window (minutes)</label>
+            <input
+              id="queue-smart-window"
+              type="number"
+              min={SMART_WINDOW_MIN}
+              max={SMART_WINDOW_MAX}
+              value={value.smartSchedulingWindowMinutes}
+              onChange={(e) => onChange({ ...value, smartSchedulingWindowMinutes: Number(e.target.value) })}
+              disabled={submitting}
+              aria-label="Window (minutes)"
+              aria-invalid={!isValidSmartWindow(value.smartSchedulingWindowMinutes)}
+              aria-describedby={isValidSmartWindow(value.smartSchedulingWindowMinutes) ? undefined : 'queue-smart-window-error'}
+            />
+            {!isValidSmartWindow(value.smartSchedulingWindowMinutes) && (
+              <div id="queue-smart-window-error" className="field-error" role="alert">{SMART_WINDOW_ERROR}</div>
+            )}
+          </div>
+        )}
+
+        {/* Resume after a service restart (feature 098) */}
         <div className="field">
-          <label htmlFor="queue-smart-window">Window (minutes)</label>
-          <input
-            id="queue-smart-window"
-            type="number"
-            min={SMART_WINDOW_MIN}
-            max={SMART_WINDOW_MAX}
-            value={value.smartSchedulingWindowMinutes}
-            onChange={(e) => onChange({ ...value, smartSchedulingWindowMinutes: Number(e.target.value) })}
-            disabled={submitting}
-            aria-label="Window (minutes)"
-            aria-invalid={!isValidSmartWindow(value.smartSchedulingWindowMinutes)}
-            aria-describedby={isValidSmartWindow(value.smartSchedulingWindowMinutes) ? undefined : 'queue-smart-window-error'}
-          />
-          {!isValidSmartWindow(value.smartSchedulingWindowMinutes) && (
-            <div id="queue-smart-window-error" className="field-error" role="alert">{SMART_WINDOW_ERROR}</div>
-          )}
-        </div>
-      )}
-
-      {/* Row 2b': Resume after a service restart (feature 098) */}
-      <div className="field">
-        <label>
-          <input
-            type="checkbox"
+          <Toggle
             checked={value.resumeOnServiceStart}
-            onChange={(e) => onChange({ ...value, resumeOnServiceStart: e.target.checked })}
+            onChange={(checked) => onChange({ ...value, resumeOnServiceStart: checked })}
             disabled={submitting}
-            aria-label="Resume after service restart"
-            aria-describedby="queue-resume-help"
+            label="Resume after service restart"
+            describedBy="queue-resume-help"
           />
-          {' '}Resume after service restart
-        </label>
-        <div id="queue-resume-help" className="form-hint">
-          If the queue is running when the service stops, start it again when the service comes back.
+          <div id="queue-resume-help" className="form-hint">
+            If the queue is running when the service stops, start it again when the service comes back.
+          </div>
         </div>
-      </div>
+      </FormSection>
 
-      {/* Row 2c: Emulator cold-start (feature 074). Optional instance identifier; when set, the queue
-          starts this LDPlayer instance before binding its session, so it can self-start from cold. */}
-      <div className="field-row">
+      <FormSection id="queue-recovery" title="Emulator instance and recovery">
+        {/* Emulator cold-start (feature 074). When the instance is set, the queue starts it before it binds its session. */}
         <div className="field">
           <label htmlFor="queue-emulator-instance-name">Emulator instance name</label>
           <input
@@ -259,116 +217,85 @@ export const QueueForm: React.FC<QueueFormProps> = ({
             aria-label="Emulator instance index"
           />
         </div>
-      </div>
 
-      {/* Row 2d: Device recovery (feature 199). The option follows the pattern of smart scheduling. */}
-      <div className="field">
-        <label>
-          <input
-            type="checkbox"
+        {/* Device recovery (feature 199). The option follows the pattern of smart scheduling. */}
+        <div className="field">
+          <Toggle
             checked={value.deviceRecoveryOn}
-            onChange={(e) => onChange({ ...value, deviceRecoveryOn: e.target.checked })}
+            onChange={(checked) => onChange({ ...value, deviceRecoveryOn: checked })}
             disabled={submitting}
-            aria-label="Device recovery"
-            aria-describedby={recoveryErrors.instanceName ? 'queue-recovery-help queue-recovery-instance-error' : 'queue-recovery-help'}
-            aria-invalid={recoveryErrors.instanceName ? true : undefined}
+            label="Device recovery"
+            invalid={Boolean(recoveryErrors.instanceName)}
+            describedBy={recoveryErrors.instanceName ? 'queue-recovery-help queue-recovery-instance-error' : 'queue-recovery-help'}
           />
-          {' '}Reboot the instance when the device is not live
-        </label>
-        <div id="queue-recovery-help" className="form-hint">
-          When the device stays not live, the service reboots the emulator instance. It needs the emulator instance name.
+          <div id="queue-recovery-help" className="form-hint">
+            Reboot the instance when the device is not live. When the device stays not live, the service reboots the emulator
+            instance. It needs the emulator instance name.
+          </div>
+          {recoveryErrors.instanceName && (
+            <div id="queue-recovery-instance-error" className="field-error" role="alert">{recoveryErrors.instanceName}</div>
+          )}
         </div>
-        {recoveryErrors.instanceName && (
-          <div id="queue-recovery-instance-error" className="field-error" role="alert">{recoveryErrors.instanceName}</div>
+        {value.deviceRecoveryOn && (
+          <>
+            <div className="field">
+              <label htmlFor="queue-recovery-after">Wait before the first reboot (minutes)</label>
+              <input
+                id="queue-recovery-after"
+                type="number"
+                min={1}
+                step={0.1}
+                value={value.recoveryAfterMinutes}
+                onChange={(e) => onChange({ ...value, recoveryAfterMinutes: Number(e.target.value) })}
+                disabled={submitting}
+                aria-label="Recovery wait minutes"
+                aria-invalid={recoveryErrors.afterMinutes ? true : undefined}
+                aria-describedby={recoveryErrors.afterMinutes ? 'queue-recovery-after-error' : undefined}
+              />
+              {recoveryErrors.afterMinutes && (
+                <div id="queue-recovery-after-error" className="field-error" role="alert">{recoveryErrors.afterMinutes}</div>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="queue-recovery-attempts">Maximum attempts</label>
+              <input
+                id="queue-recovery-attempts"
+                type="number"
+                min={1}
+                max={5}
+                step={1}
+                value={value.recoveryMaxAttempts}
+                onChange={(e) => onChange({ ...value, recoveryMaxAttempts: Number(e.target.value) })}
+                disabled={submitting}
+                aria-label="Recovery maximum attempts"
+                aria-invalid={recoveryErrors.maxAttempts ? true : undefined}
+                aria-describedby={recoveryErrors.maxAttempts ? 'queue-recovery-attempts-error' : undefined}
+              />
+              {recoveryErrors.maxAttempts && (
+                <div id="queue-recovery-attempts-error" className="field-error" role="alert">{recoveryErrors.maxAttempts}</div>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="queue-recovery-cooldown">Time between attempts (minutes)</label>
+              <input
+                id="queue-recovery-cooldown"
+                type="number"
+                min={0}
+                step={0.1}
+                value={value.recoveryCooldownMinutes}
+                onChange={(e) => onChange({ ...value, recoveryCooldownMinutes: Number(e.target.value) })}
+                disabled={submitting}
+                aria-label="Recovery time between attempts minutes"
+                aria-invalid={recoveryErrors.cooldownMinutes ? true : undefined}
+                aria-describedby={recoveryErrors.cooldownMinutes ? 'queue-recovery-cooldown-error' : undefined}
+              />
+              {recoveryErrors.cooldownMinutes && (
+                <div id="queue-recovery-cooldown-error" className="field-error" role="alert">{recoveryErrors.cooldownMinutes}</div>
+              )}
+            </div>
+          </>
         )}
-      </div>
-      {value.deviceRecoveryOn && (
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="queue-recovery-after">Wait before the first reboot (minutes)</label>
-            <input
-              id="queue-recovery-after"
-              type="number"
-              min={1}
-              step={0.1}
-              value={value.recoveryAfterMinutes}
-              onChange={(e) => onChange({ ...value, recoveryAfterMinutes: Number(e.target.value) })}
-              disabled={submitting}
-              aria-label="Recovery wait minutes"
-              aria-invalid={recoveryErrors.afterMinutes ? true : undefined}
-              aria-describedby={recoveryErrors.afterMinutes ? 'queue-recovery-after-error' : undefined}
-            />
-            {recoveryErrors.afterMinutes && (
-              <div id="queue-recovery-after-error" className="field-error" role="alert">{recoveryErrors.afterMinutes}</div>
-            )}
-          </div>
-          <div className="field">
-            <label htmlFor="queue-recovery-attempts">Maximum attempts</label>
-            <input
-              id="queue-recovery-attempts"
-              type="number"
-              min={1}
-              max={5}
-              step={1}
-              value={value.recoveryMaxAttempts}
-              onChange={(e) => onChange({ ...value, recoveryMaxAttempts: Number(e.target.value) })}
-              disabled={submitting}
-              aria-label="Recovery maximum attempts"
-              aria-invalid={recoveryErrors.maxAttempts ? true : undefined}
-              aria-describedby={recoveryErrors.maxAttempts ? 'queue-recovery-attempts-error' : undefined}
-            />
-            {recoveryErrors.maxAttempts && (
-              <div id="queue-recovery-attempts-error" className="field-error" role="alert">{recoveryErrors.maxAttempts}</div>
-            )}
-          </div>
-          <div className="field">
-            <label htmlFor="queue-recovery-cooldown">Time between attempts (minutes)</label>
-            <input
-              id="queue-recovery-cooldown"
-              type="number"
-              min={0}
-              step={0.1}
-              value={value.recoveryCooldownMinutes}
-              onChange={(e) => onChange({ ...value, recoveryCooldownMinutes: Number(e.target.value) })}
-              disabled={submitting}
-              aria-label="Recovery time between attempts minutes"
-              aria-invalid={recoveryErrors.cooldownMinutes ? true : undefined}
-              aria-describedby={recoveryErrors.cooldownMinutes ? 'queue-recovery-cooldown-error' : undefined}
-            />
-            {recoveryErrors.cooldownMinutes && (
-              <div id="queue-recovery-cooldown-error" className="field-error" role="alert">{recoveryErrors.cooldownMinutes}</div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Row 3: Game controls (edit only) */}
-      {isEdit && gameControls}
-
-      {/* Row 4: Save / Cancel */}
-      <div className="form-actions">
-        <button type="button" onClick={onSubmit} disabled={submitting}>Save</button>
-        <button type="button" onClick={onCancel} disabled={submitting}>Cancel</button>
-      </div>
-      {isEdit && running && (
-        <div className="form-hint" id="queue-running-note">
-          Settings apply at the next start. Smart scheduling applies to the next booking. Device recovery applies within 1 minute.
-        </div>
-      )}
-      {saveResult && (
-        saveResult.kind === 'success'
-          ? <div className="form-hint" role="status">{saveResult.message}</div>
-          : <div className="form-error" role="alert">{saveResult.message}</div>
-      )}
-      {formError && <div className="form-error" role="alert">{formError}</div>}
-
-      {/* Separator + template section (edit only) */}
-      {isEdit && templateControls && (
-        <>
-          <hr className="queue-form-separator" />
-          {templateControls}
-        </>
-      )}
-    </form>
+      </FormSection>
+    </>
   );
 };

@@ -7,6 +7,7 @@ import {
   QueueTemplateDiffDto
 } from '../../services/queues';
 import { TemplateUpgradePanel } from './TemplateUpgradePanel';
+import { Button } from '../ui';
 import './ReviewTemplateChangesDialog.css';
 
 export type ReviewTemplateChangesDialogProps = {
@@ -167,11 +168,11 @@ export const ReviewTemplateChangesDialog: React.FC<ReviewTemplateChangesDialogPr
       )}
       <div className="review-template-changes__actions">
         {!loading && diff && !diff.needsUpgrade && total > 0 && appliedCount === null && (
-          <button type="button" className="btn btn-primary" disabled={!canApply} onClick={() => void apply()}>
+          <Button variant="primary" disabled={!canApply} onClick={() => void apply()}>
             {selected.size > 0 ? `Apply ${countText(selected.size)}` : 'Apply'}
-          </button>
+          </Button>
         )}
-        <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
+        <Button onClick={onClose}>Close</Button>
       </div>
     </section>
   );

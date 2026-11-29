@@ -102,7 +102,7 @@ describe('PhoneQueuesView rows that open the entry page (feature 185, rules P-01
     templatesMock.getQueueTemplate.mockResolvedValue(template(false, true));
     renderDetail({ onOpenEntry: jest.fn() });
 
-    await screen.findByText('Help All');
+    await screen.findByTitle('Help All');
     expect(screen.queryByRole('button', { name: /Entry settings for/ })).toBeNull();
     expect(screen.getAllByText(UPGRADE_HINT)).toHaveLength(2);
   });
@@ -118,7 +118,7 @@ describe('PhoneQueuesView rows that open the entry page (feature 185, rules P-01
     queuesMock.getQueue.mockResolvedValue(detail({ linkedTemplateId: null, linkedTemplateName: null }));
     renderDetail({ onOpenEntry: jest.fn() });
 
-    await screen.findByText('Help All');
+    await screen.findByTitle('Help All');
     expect(screen.queryByRole('button', { name: /Entry settings for/ })).toBeNull();
     expect(screen.queryByText(UPGRADE_HINT)).toBeNull();
     expect(screen.getByText('No template is linked to this queue. The switches are read-only.')).toBeInTheDocument();

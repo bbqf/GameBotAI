@@ -237,6 +237,7 @@ Status vocabulary:
 | 207 | Sequences list and form page on the shared UI components | Implemented |
 | 208 | New step editor (rows, blocks, side panel) for Sequences and the command form | Implemented |
 | 209 | Images and Backup & Restore pages on the shared UI components | Implemented |
+| 210 | Queue detail and edit pages on the shared UI components (desktop and phone) | Implemented |
 
 ## Numbering notes
 

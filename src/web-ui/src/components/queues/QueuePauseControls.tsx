@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePolling } from '../../hooks/usePolling';
 import { getQueueHealth, pauseQueue, resumeQueue, QueueHealthDto, OperatorPauseState } from '../../services/queues';
+import { Button } from '../ui';
 import './QueuePauseControls.css';
 
 /** How often the state of the pause is read while the queue runs. */
@@ -19,6 +20,13 @@ export type QueuePauseControlsProps = {
   onChanged?: () => void;
   /** Extra controls that belong beside the pause buttons. */
   children?: React.ReactNode;
+  /**
+   * 'panel' shows the state text and the buttons (the default). 'button' shows one shared button with the current text
+   * and call, for the header of the detail page and the footer of the phone (feature 210).
+   */
+  variant?: 'panel' | 'button';
+  /** For the 'button' variant: the button fills the width of its bar. */
+  block?: boolean;
 };
 
 const errorText = (err: unknown): string => (err instanceof Error && err.message ? err.message : 'The request failed.');
@@ -36,7 +44,7 @@ const formatSince = (iso: string | null | undefined): string => {
  * "Pausing", and the operator can cancel it. The component shows nothing when the queue does not run. It is not
  * the "Pause when idle" setting of the queue.
  */
-export const QueuePauseControls: React.FC<QueuePauseControlsProps> = ({ queueId, health: healthProp, enabled = true, onChanged, children }) => {
+export const QueuePauseControls: React.FC<QueuePauseControlsProps> = ({ queueId, health: healthProp, enabled = true, onChanged, children, variant = 'panel', block }) => {
   const controlled = healthProp !== undefined;
   const [health, setHealth] = useState<QueueHealthDto | null>(controlled ? healthProp : null);
   const [state, setState] = useState<OperatorPauseState | null>(controlled && healthProp ? healthProp.operatorPause ?? 'none' : null);
@@ -97,6 +105,23 @@ export const QueuePauseControls: React.FC<QueuePauseControlsProps> = ({ queueId,
   if (!health) return null;
 
   const current: OperatorPauseState = state ?? 'none';
+  if (variant === 'button') {
+    const text = current === 'none' ? 'Pause' : current === 'pausing' ? 'Cancel pause' : 'Resume';
+    return (
+      <span className="queue-pause-controls queue-pause-controls--button" data-testid="queue-pause-controls">
+        <Button
+          icon={current === 'paused' ? 'play' : 'pause'}
+          className={block ? 'ui-button--block' : undefined}
+          disabled={busy}
+          testId="queue-pause-button"
+          onClick={() => void (current === 'none' ? onPause() : onResume())}
+        >
+          {text}
+        </Button>
+        {error && <p className="form-error queue-pause-controls__error" role="alert">{error}</p>}
+      </span>
+    );
+  }
   return (
     <div className="queue-pause-controls" data-testid="queue-pause-controls">
       {current === 'pausing' && (

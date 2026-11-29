@@ -1,6 +1,6 @@
 # Mobile UI Principles
 
-Last reviewed: 2026-11-28 (features 139, 140, 171, 173, 184, 185, 202, 204, and 205)
+Last reviewed: 2026-11-29 (features 139, 140, 171, 173, 184, 185, 202, 204, 205, and 210)
 
 Each UI feature must state its **phone support level** and follow these rules. Reviewers use the checklist at the end.
 
@@ -72,10 +72,10 @@ The queue detail shows what the queue does now and what it will do next.
     load. When the sequence does not load, the page shows "The parameters did not load." and the stored values as text.
   - The page has its own history entry. The address is `?area=queues&queue=<id>&entry=<entryId>`. A reload shows the page.
     An entry that is not in the template shows "Entry not found" and a way back.
-  - **Unsaved values**: **Back** and the phone back step open a dialog with **Keep editing** and **Discard changes**. A
+  - **Unsaved values**: **Cancel**, the app bar back arrow, and the phone back step open the dialog "Drop your changes?" with **Keep editing** and **Drop changes**. A
     browser cannot cancel a back step. The app (`lib/phoneLeaveGuard.ts`) goes forward one step again and raises a counter, and
     the page opens the dialog. A tab bar move asks the same question.
-  - The big screen has no entry page. The Entry settings panel of the card holds the same parameter form.
+  - The big screen has no entry page. The side panel "Edit <name>" of the entry row holds the same parameter form (feature 210). On the phone, the app bar shows the queue name (the entry name on the entry page) with the back arrow, and the footer bar holds the main actions (feature 210).
 - **"Not live" mark** (feature 199, phone support level: `full`). A queue card and the queue detail show a small "Not live"
   mark when the device of the running queue is not live. The mark wraps with its text, needs no tap, and causes no sideways
   scroll at 360 px. The Monitoring session row and the Device row of its detail page show the same mark. Monitoring uses the shared list and a detail page with a footer button (feature 204). The device recovery option is in the queue

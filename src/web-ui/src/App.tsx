@@ -34,7 +34,7 @@ import {
   mainTabOf,
   navigationAreas
 } from './types/navigation';
-import { initFirstEntry, parseAddress, pushScreen, replaceScreen } from './lib/phoneHistory';
+import { initFirstEntry, isFirstEntry, parseAddress, pushScreen, replaceScreen } from './lib/phoneHistory';
 import { shouldBlockLeave } from './lib/phoneLeaveGuard';
 import { CONFIGURATION_AREA_PATH, ConfigurationPage } from './pages/Configuration';
 import { EXECUTION_AREA_PATH, EXECUTION_LOGS_AREA_PATH, ExecutionPage } from './pages/Execution';
@@ -136,6 +136,8 @@ export const App: React.FC = () => {
   ));
   // Raised when the phone back step or a tab bar move met the leave guard of the entry page (feature 185).
   const [leaveRequest, setLeaveRequest] = useState(0);
+  // The title that the phone queue view reports: the queue name, or the entry name on the entry page (feature 210).
+  const [queuesPhoneTitle, setQueuesPhoneTitle] = useState<string | null>(null);
   const ignoreNextPopState = useRef(false);
   const [tab, setTab] = useState<AuthoringTab>(initialLocation.tab);
   // Bumped when the user re-clicks the already-active tab/area, signalling the
@@ -184,6 +186,28 @@ export const App: React.FC = () => {
     setSelectedQueueId(queueId);
     setSelectedEntryId(entryId);
   };
+  /**
+   * The back arrow of the phone app bar on the queue detail and the entry page (feature 210). It asks the leave guard
+   * first. Then it goes back in the history, or to the parent screen when this is the first entry.
+   */
+  const handlePhoneQueuesBack = () => {
+    if (shouldBlockLeave()) {
+      setLeaveRequest((count) => count + 1);
+      return;
+    }
+    if (!isFirstEntry()) {
+      window.history.back();
+      return;
+    }
+    if (selectedQueueId && selectedEntryId) {
+      replaceScreen({ area: 'queues', queueId: selectedQueueId, entryId: null });
+      handleOpenEntry(selectedQueueId, null);
+      return;
+    }
+    replaceScreen({ area: 'queues', queueId: null });
+    handleOpenQueue(null);
+  };
+  const phoneQueueOpen = phone && activeArea === 'queues' && Boolean(selectedQueueId);
   const creationTarget = initialLocation.creationTarget;
   const requestedTab = initialLocation.tab;
   const initialId = initialLocation.initialId;
@@ -273,7 +297,7 @@ export const App: React.FC = () => {
     <section id="queues-panel" className="queues">
       <ErrorBoundary>
         {phone
-          ? <PhoneQueuesView connectionState={connectionState} reloadSignal={reloadSignal} queueId={selectedQueueId} onOpenQueue={handleOpenQueue} entryId={selectedEntryId} onOpenEntry={handleOpenEntry} leaveRequest={leaveRequest} />
+          ? <PhoneQueuesView connectionState={connectionState} reloadSignal={reloadSignal} queueId={selectedQueueId} onOpenQueue={handleOpenQueue} entryId={selectedEntryId} onOpenEntry={handleOpenEntry} leaveRequest={leaveRequest} onTitleChange={setQueuesPhoneTitle} />
           : <QueuesPage navResetSignal={queuesResetSignal} />}
       </ErrorBoundary>
     </section>
@@ -380,8 +404,8 @@ export const App: React.FC = () => {
       {/* The <main> element keeps its position in both modes, so area content does not remount on a mode change. */}
       {phone ? (
         <PhoneHeader
-          title={activeAreaDef?.label ?? ''}
-          onBack={hasMoreBack(activeArea) ? () => handleAreaChange('more') : undefined}
+          title={phoneQueueOpen && queuesPhoneTitle ? queuesPhoneTitle : activeAreaDef?.label ?? ''}
+          onBack={phoneQueueOpen ? handlePhoneQueuesBack : hasMoreBack(activeArea) ? () => handleAreaChange('more') : undefined}
         />
       ) : (
         <>

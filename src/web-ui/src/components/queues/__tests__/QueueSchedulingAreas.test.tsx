@@ -57,35 +57,34 @@ describe('QueueSchedulingAreas', () => {
     expect(within(screen.getByRole('region', { name: 'After every step' })).getByText('D')).toBeInTheDocument();
   });
 
-  it('C2b: places a BeforeEachRun entry in the Before each run area with its badge (feature 095)', () => {
+  it('C2b: places a BeforeEachRun entry in the Before each run area with its detail text (feature 095)', () => {
     const entries = [entry('a'), entry('b')];
     const entrySchedule: Record<string, EntrySchedule> = {
       a: { scheduleType: 'BeforeEachRun', timerTimeOfDay: '' },
       b: { scheduleType: 'OncePerRun', timerTimeOfDay: '' },
     };
-    const { container } = render(<QueueSchedulingAreas entries={entries} entrySchedule={entrySchedule} {...baseProps()} />);
+    render(<QueueSchedulingAreas entries={entries} entrySchedule={entrySchedule} {...baseProps()} />);
 
     const before = screen.getByRole('region', { name: 'Before each run' });
     expect(within(before).getByText('A')).toBeInTheDocument();
-    expect(within(before).getByLabelText('Before Each Run')).toBeInTheDocument();
+    expect(within(before).getByTestId('schedule-summary')).toHaveTextContent('Before each run');
     expect(within(before).queryByText('B')).not.toBeInTheDocument();
-    expect(container.querySelector('.scheduling-areas__right')).toContainElement(before);
   });
 
-  it('C3: lays out the areas (full-width top + left stack + right column)', () => {
+  it('C3: lays out the areas as titled sections of one Sequences card, in the canonical order', () => {
     const { container } = render(<QueueSchedulingAreas entries={[]} entrySchedule={{}} {...baseProps()} />);
-    expect(container.querySelector('.scheduling-areas__top')).toBeInTheDocument();
-    expect(container.querySelector('.scheduling-areas__left')).toBeInTheDocument();
-    expect(container.querySelector('.scheduling-areas__right')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Sequences' })).toBeInTheDocument();
+    const order = Array.from(container.querySelectorAll('[data-area]')).map((el) => el.getAttribute('data-area'));
+    expect(order).toEqual(['startOfExecution', 'beforeEachRun', 'oncePerRun', 'scheduled', 'afterEveryStep']);
   });
 
   it('C4: an empty area still shows its label and an empty-state hint', () => {
     render(<QueueSchedulingAreas entries={[]} entrySchedule={{}} {...baseProps()} />);
     const scheduled = screen.getByRole('region', { name: 'Scheduled' });
-    expect(within(scheduled).getByText(/Drop sequences here/i)).toBeInTheDocument();
+    expect(within(scheduled).getByText('Drop a sequence here.')).toBeInTheDocument();
   });
 
-  it('C5: shows badges consistent with the area; OncePerRun shows none; stale preserved', () => {
+  it('C5: shows the detail line consistent with the group; the stale mark stays', () => {
     const entries = [entry('a', { stale: true }), entry('b'), entry('c'), entry('d')];
     const entrySchedule: Record<string, EntrySchedule> = {
       a: { scheduleType: 'AtQueueStart', timerTimeOfDay: '' },
@@ -95,17 +94,17 @@ describe('QueueSchedulingAreas', () => {
     };
     render(<QueueSchedulingAreas entries={entries} entrySchedule={entrySchedule} {...baseProps()} />);
 
-    expect(screen.getByLabelText('At Queue Start')).toBeInTheDocument();
-    expect(screen.getByLabelText('After Every Step')).toBeInTheDocument();
-    expect(screen.getByLabelText('Timer')).toBeInTheDocument();
-    expect(screen.getByText('(stale)')).toBeInTheDocument();
-    // OncePerRun (B) carries no schedule badge.
-    const oncePerRun = screen.getByRole('region', { name: 'Once per run' });
-    expect(within(oncePerRun).queryByLabelText('At Queue Start')).not.toBeInTheDocument();
-    expect(within(oncePerRun).queryByLabelText('Timer')).not.toBeInTheDocument();
+    const detailOf = (area: string) => within(screen.getByRole('region', { name: area })).getByTestId('schedule-summary');
+    expect(detailOf('Start of execution')).toHaveTextContent('At queue start · stale');
+    expect(detailOf('Once per run')).toHaveTextContent('Once each run');
+    expect(detailOf('Scheduled')).toHaveTextContent('Daily at 15:30');
+    expect(detailOf('After every step')).toHaveTextContent('Every step');
+    // There is no badge any more.
+    expect(screen.queryByLabelText('At Queue Start')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Timer')).not.toBeInTheDocument();
   });
 
-  it('C5b: a disabled entry renders an unchecked switch, an Off badge, and the disabled style (077)', () => {
+  it('C5b: a disabled entry renders an off switch, the Off text, and the disabled style (077)', () => {
     const entries = [entry('a'), entry('b')];
     const entrySchedule: Record<string, EntrySchedule> = {
       a: { scheduleType: 'OncePerRun', timerTimeOfDay: '', enabled: false },
@@ -115,14 +114,14 @@ describe('QueueSchedulingAreas', () => {
       <QueueSchedulingAreas entries={entries} entrySchedule={entrySchedule} {...baseProps()} onToggleEnabled={jest.fn()} />
     );
 
-    // A is off: switch unchecked (labeled "Enable A"), Off badge present, disabled style applied.
-    const enableA = screen.getByRole('switch', { name: 'Enable A' }) as HTMLInputElement;
-    expect(enableA.checked).toBe(false);
-    expect(screen.getByLabelText('Disabled')).toBeInTheDocument();
-    expect(container.querySelector('.scheduling-card--disabled')).toBeInTheDocument();
-    // B is on: switch checked (labeled "Disable B").
-    const disableB = screen.getByRole('switch', { name: 'Disable B' }) as HTMLInputElement;
-    expect(disableB.checked).toBe(true);
+    // A is off: switch off (labeled "Enable A"), the Off text present, disabled style applied.
+    const enableA = screen.getByRole('switch', { name: 'Enable A' });
+    expect(enableA).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getAllByTestId('schedule-summary')[0]).toHaveTextContent('Off');
+    expect(container.querySelector('.queue-entry-row--off')).toBeInTheDocument();
+    // B is on: switch on (labeled "Disable B").
+    const disableB = screen.getByRole('switch', { name: 'Disable B' });
+    expect(disableB).toHaveAttribute('aria-checked', 'true');
   });
 
   it('C5c: toggling the switch calls onToggleEnabled with the entry id and the new state (077)', () => {
@@ -146,12 +145,13 @@ describe('QueueSchedulingAreas', () => {
       b: { scheduleType: 'OncePerRun', timerTimeOfDay: '' },
     };
     render(<QueueSchedulingAreas entries={entries} entrySchedule={entrySchedule} {...baseProps()} />);
-    fireEvent.click(screen.getByLabelText('Entry settings for C'));
-    fireEvent.click(screen.getByLabelText('Entry settings for B'));
-
+    fireEvent.click(screen.getByRole('button', { name: 'Edit C' }));
     expect(screen.getByLabelText('Timer mode for C')).toBeInTheDocument();
     expect(screen.getByLabelText('Timer time for C')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Edit C' })).getByRole('button', { name: 'Cancel' }));
+
     // The OncePerRun card has no timer controls.
+    fireEvent.click(screen.getByRole('button', { name: 'Edit B' }));
     expect(screen.queryByLabelText('Timer mode for B')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Timer time for B')).not.toBeInTheDocument();
   });
@@ -164,13 +164,13 @@ describe('QueueSchedulingAreas', () => {
     render(<QueueSchedulingAreas entries={entries} entrySchedule={entrySchedule} disabled {...baseProps()} />);
 
     expect(within(screen.getByRole('region', { name: 'Once per run' })).getByText('B')).toBeInTheDocument();
-    // The settings button stays on, so the operator can read the values (rule D-10).
-    fireEvent.click(screen.getByLabelText('Entry settings for B'));
-    expect(screen.getByLabelText('Schedule type for B')).toBeDisabled();
-    expect(screen.getByLabelText('Remove B')).toBeDisabled();
+    // The controls follow the disabled state.
+    expect(screen.getByRole('button', { name: 'Edit B' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Disable B' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'More actions for B' })).toBeInTheDocument();
   });
 
-  it('reassigns via the schedule selector (non-drag path)', () => {
+  it('reassigns via the schedule selector of the side panel (non-drag path)', () => {
     const props = baseProps();
     const entries = [entry('b')];
     const entrySchedule: Record<string, EntrySchedule> = {
@@ -178,8 +178,11 @@ describe('QueueSchedulingAreas', () => {
     };
     render(<QueueSchedulingAreas entries={entries} entrySchedule={entrySchedule} {...props} />);
 
-    fireEvent.click(screen.getByLabelText('Entry settings for B'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit B' }));
     fireEvent.change(screen.getByLabelText('Schedule type for B'), { target: { value: 'EveryStep' } });
+    // The side panel changes a draft. Apply calls the owner.
+    expect(props.onReorderAndReassign).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(props.onReorderAndReassign).toHaveBeenCalledTimes(1);
     const next = props.onReorderAndReassign.mock.calls[0][0];
     expect(next.schedule.b.scheduleType).toBe('EveryStep');

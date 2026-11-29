@@ -135,9 +135,9 @@ describe('Action names parity (feature 173, FR-022)', () => {
   const phoneVerbs = async (): Promise<string[]> => {
     render(<PhoneQueuesView queueId="q1" onOpenQueue={() => undefined} />);
     await screen.findByTestId('phone-queue-detail');
-    await screen.findByRole('heading', { name: 'Daily' });
+    await screen.findByTestId('queue-status');
     return screen.getAllByRole('button')
-      .map((b) => b.textContent ?? '')
+      .map((b) => (b.textContent ?? '').trim())
       .filter((name) => VERBS.includes(name))
       .sort();
   };

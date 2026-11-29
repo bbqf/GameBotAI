@@ -1657,7 +1657,7 @@ The web UI has two layout modes. One React code base serves both. The service AP
     (`lib/queueEntryParameters.ts`, the same call path as the enable switch). `lib/phoneHistory.ts` has the optional `entryId`
     and the address `?area=queues&queue=<id>&entry=<entryId>`. `App.tsx` holds `selectedEntryId`.
   - *Unsaved values*: `lib/phoneLeaveGuard.ts` holds one guard. The `popstate` handler goes forward one step again when the
-    guard blocks, and raises a counter prop (`leaveRequest`). The page then asks "Keep editing" or "Discard changes".
+    guard blocks, and raises a counter prop (`leaveRequest`). The page then asks "Keep editing" or "Drop changes".
   - `components/queues/scheduleSummary.ts` gives the schedule text to the card and to the phone rows. For a Timer entry the
     timer mode decides which field it reads.
 - **Connection**: `useConnectionState()` uses `navigator.onLine` and a `GET /health` call every 10 s while the page

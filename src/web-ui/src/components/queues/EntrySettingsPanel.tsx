@@ -4,6 +4,7 @@ import { EntrySchedule, TimerMode } from './QueueEntryList';
 import { SchedulingAreaId } from './schedulingAreas';
 import { ParameterBindingForm } from '../parameters/ParameterBindingForm';
 import type { ParameterBinding, ParameterDeclaration } from '../parameters/types';
+import { Button } from '../ui';
 
 export type EntrySettingsPanelProps = {
   entryId: string;
@@ -50,7 +51,7 @@ export const timerModeOf = (schedule: EntrySchedule): TimerMode =>
   schedule.timerMode ?? (schedule.timerRelativeOffset ? 'relative' : 'timeOfDay');
 
 /**
- * The Entry settings panel of a card (feature 185). The Schedule part comes first. The Parameters part follows.
+ * The fields of the entry edit panel (feature 185, moved to the side panel in feature 210). The Schedule part comes first. The Parameters part follows.
  * The part with the parameters shows when the sequence declares parameters or the entry has values (rule D-05).
  */
 export const EntrySettingsPanel: React.FC<EntrySettingsPanelProps> = ({
@@ -172,9 +173,9 @@ export const EntrySettingsPanel: React.FC<EntrySettingsPanelProps> = ({
 
       {!showParameters && onParameterValuesChange && (
         <div className="entry-settings-panel__add-value">
-          <button type="button" disabled={disabled} onClick={() => setAdHocShown(true)}>
+          <Button icon="add" disabled={disabled} onClick={() => setAdHocShown(true)}>
             Add a value
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -16,149 +16,154 @@ beforeEach(() => {
 const renderControls = (overrides: Partial<React.ComponentProps<typeof QueueTemplateControls>> = {}) => {
   const onSaveTemplate = overrides.onSaveTemplate ?? jest.fn().mockResolvedValue(undefined);
   const onLoadTemplate = overrides.onLoadTemplate ?? jest.fn();
-  const onReload = overrides.onReload ?? jest.fn();
   render(
     <QueueTemplateControls
       associatedTemplateName={overrides.associatedTemplateName}
       status={overrides.status ?? 'Stopped'}
       onSaveTemplate={onSaveTemplate}
       onLoadTemplate={onLoadTemplate}
-      onReload={onReload}
       saveResult={overrides.saveResult}
+      pendingConfirm={overrides.pendingConfirm}
+      templateOnly={overrides.templateOnly}
     />
   );
-  return { onSaveTemplate, onLoadTemplate, onReload };
+  return { onSaveTemplate, onLoadTemplate };
 };
 
-/** Opens the manage area via the template name button and returns its region. */
-const openManageArea = async (placeholder: string) => {
-  fireEvent.click(screen.getByText(placeholder));
-  return screen.findByRole('region', { name: 'Load template' });
+/** Opens the name form with the button "Save to template". */
+const openSaveForm = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
+  return screen.getByRole('form', { name: 'Save to template' });
 };
 
 describe('QueueTemplateControls', () => {
-  it('renders the manage area closed by default', () => {
+  it('shows the card Template with the linked name, or a dash when no template is linked', () => {
     renderControls();
+    expect(screen.getByRole('heading', { name: 'Template' })).toBeInTheDocument();
+    expect(screen.getByText('Linked to')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
+  it('shows the associated template name', () => {
+    renderControls({ associatedTemplateName: 'Daily Farm' });
+    expect(screen.getByText('Daily Farm')).toBeInTheDocument();
+  });
+
+  it('keeps the name form and the load list closed by default', () => {
+    renderControls();
+    expect(screen.queryByRole('form', { name: 'Save to template' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Load template' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Template name')).not.toBeInTheDocument();
   });
 
-  it('opens the manage area (load list + name field) when the template name button is clicked', async () => {
-    renderControls();
-    const area = await openManageArea('(no template)');
-    expect(within(area).getByLabelText('Template name')).toBeInTheDocument();
-  });
-
-  it('shows the associated template name on the name button and pre-fills the name field', async () => {
+  it('opens the name form with the linked name filled in', () => {
     renderControls({ associatedTemplateName: 'Daily Farm' });
-    expect(screen.getByText('Daily Farm')).toBeInTheDocument();
-    const area = await openManageArea('Daily Farm');
-    expect(within(area).getByLabelText('Template name')).toHaveValue('Daily Farm');
+    const form = openSaveForm();
+    expect(within(form).getByLabelText('Template name')).toHaveValue('Daily Farm');
   });
 
-  it('does not render a separate "Save as template" popup, even with the manage area open', async () => {
-    renderControls({ associatedTemplateName: 'Daily Farm' });
-    await openManageArea('Daily Farm');
-    expect(screen.queryByRole('region', { name: 'Save template' })).not.toBeInTheDocument();
-  });
-
-  it('disables Save Template when no template is associated (use Rename to create one)', () => {
-    renderControls();
-    expect(screen.getByRole('button', { name: 'Save Template' })).toBeDisabled();
-  });
-
-  it('Save Template (bottom) quick-saves the associated template under its existing name', async () => {
+  it('saves under the linked name with overwrite = true, in one step', async () => {
     const { onSaveTemplate } = renderControls({ associatedTemplateName: 'Daily Farm' });
-    // Save directly without opening the area or changing the name.
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    const form = openSaveForm();
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSaveTemplate).toHaveBeenCalledWith('Daily Farm', true));
-    expect(screen.queryByRole('region', { name: 'Confirm overwrite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('Save Template (bottom) uses the OLD name even after the field was edited without clicking Rename', async () => {
-    const { onSaveTemplate } = renderControls({ associatedTemplateName: 'Daily Farm' });
-    const area = await openManageArea('Daily Farm');
-    // Edit the name but do NOT click Rename.
-    fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: 'New Name' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
-    await waitFor(() => expect(onSaveTemplate).toHaveBeenCalledWith('Daily Farm', true));
-  });
-
-  it('saves a brand-new name (typed in the manage area) via Rename with overwrite=false', async () => {
+  it('saves a brand-new name with overwrite = false', async () => {
     const { onSaveTemplate } = renderControls();
-    const area = await openManageArea('(no template)');
-    fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: 'Fresh' } });
-    fireEvent.click(within(area).getByText('Rename'));
+    const form = openSaveForm();
+    fireEvent.change(within(form).getByLabelText('Template name'), { target: { value: 'Fresh' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSaveTemplate).toHaveBeenCalledWith('Fresh', false));
-    expect(screen.queryByRole('region', { name: 'Confirm overwrite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('applies the typed name via the Rename button in the manage area', async () => {
+  it('applies a new typed name to a queue that has a template, with overwrite = false', async () => {
     const { onSaveTemplate } = renderControls({ associatedTemplateName: 'Daily Farm' });
-    const area = await openManageArea('Daily Farm');
-    fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: 'Weekly Farm' } });
-    fireEvent.click(within(area).getByText('Rename'));
+    const form = openSaveForm();
+    fireEvent.change(within(form).getByLabelText('Template name'), { target: { value: 'Weekly Farm' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSaveTemplate).toHaveBeenCalledWith('Weekly Farm', false));
   });
 
-  it('shows a name validation error in the manage area when Rename is clicked with an empty name', async () => {
+  it('shows a name validation error when Save is clicked with an empty name', () => {
     const { onSaveTemplate } = renderControls();
-    const area = await openManageArea('(no template)');
-    fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: '   ' } });
-    fireEvent.click(within(area).getByText('Rename'));
-    expect(within(area).getByRole('alert')).toHaveTextContent(/required/i);
+    const form = openSaveForm();
+    fireEvent.change(within(form).getByLabelText('Template name'), { target: { value: '   ' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/required/i);
     expect(onSaveTemplate).not.toHaveBeenCalled();
   });
 
-  it('on a differing name that collides (409) shows overwrite confirm then re-saves with overwrite=true', async () => {
+  it('closes the name form with Cancel and saves nothing', () => {
+    const { onSaveTemplate } = renderControls({ associatedTemplateName: 'Daily Farm' });
+    const form = openSaveForm();
+    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('form', { name: 'Save to template' })).not.toBeInTheDocument();
+    expect(onSaveTemplate).not.toHaveBeenCalled();
+  });
+
+  it('on a differing name that collides (409) asks to overwrite, then saves again with overwrite = true', async () => {
     const onSaveTemplate = jest
       .fn()
       .mockRejectedValueOnce(new ApiError(409, 'template_exists'))
       .mockResolvedValueOnce(undefined);
     renderControls({ onSaveTemplate, associatedTemplateName: 'Daily Farm' });
 
-    const area = await openManageArea('Daily Farm');
-    fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: 'Arena Grind' } });
-    fireEvent.click(within(area).getByText('Rename'));
+    const form = openSaveForm();
+    fireEvent.change(within(form).getByLabelText('Template name'), { target: { value: 'Arena Grind' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
 
-    // The overwrite confirmation appears in the manage area, next to the Rename button.
-    const confirm = await within(area).findByRole('region', { name: 'Confirm overwrite' });
+    const dialog = await screen.findByRole('dialog', { name: 'Overwrite template?' });
     expect(onSaveTemplate).toHaveBeenNthCalledWith(1, 'Arena Grind', false);
-    fireEvent.click(within(confirm).getByText('Overwrite'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Overwrite' }));
     await waitFor(() => expect(onSaveTemplate).toHaveBeenNthCalledWith(2, 'Arena Grind', true));
   });
 
-  it('loads the selected template and closes the manage area', async () => {
+  it('lists the templates with "Load…", loads the selected one, and closes the list', async () => {
     listMock.mockResolvedValue([{ id: 't1', name: 'Daily Farm', entryCount: 1, createdAt: null, updatedAt: null }] as any);
     const { onLoadTemplate } = renderControls();
-    const area = await openManageArea('(no template)');
-    fireEvent.click(within(area).getByText('Load'));
+    fireEvent.click(screen.getByRole('button', { name: 'Load…' }));
+    const area = await screen.findByRole('region', { name: 'Load template' });
+    fireEvent.click(await within(area).findByRole('button', { name: 'Load' }));
     expect(onLoadTemplate).toHaveBeenCalledWith('t1');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Load template' })).not.toBeInTheDocument());
   });
 
-  it('disables Reload Template when no template is associated', () => {
-    renderControls();
-    expect(screen.getByRole('button', { name: 'Reload Template' })).toBeDisabled();
-  });
-
-  it('disables Reload Template while the queue is running', () => {
+  it('turns "Load…" off while the queue runs', () => {
     renderControls({ associatedTemplateName: 'Daily Farm', status: 'Running' });
-    expect(screen.getByRole('button', { name: 'Reload Template' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Load…' })).toBeDisabled();
   });
 
-  it('fires onReload when enabled and clicked', () => {
-    const { onReload } = renderControls({ associatedTemplateName: 'Daily Farm' });
-    fireEvent.click(screen.getByRole('button', { name: 'Reload Template' }));
-    expect(onReload).toHaveBeenCalled();
+  it('asks for the confirmation of the page in a dialog', () => {
+    const onConfirm = jest.fn();
+    const onCancel = jest.fn();
+    renderControls({
+      pendingConfirm: { title: 'Replace queue entries', message: 'Loading will replace the entries.', confirmText: 'Replace', onConfirm, onCancel },
+    });
+    const dialog = screen.getByRole('dialog', { name: 'Replace queue entries' });
+    expect(dialog).toHaveTextContent('Loading will replace the entries.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Replace' }));
+    expect(onConfirm).toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalled();
   });
 
-  it('renders a success save-result message at the template controls', () => {
+  it('in the template-only mode saves under the linked name at once, with no name form and no load button', async () => {
+    const { onSaveTemplate } = renderControls({ associatedTemplateName: 'Daily Farm', templateOnly: true, status: 'Running' });
+    expect(screen.queryByRole('button', { name: 'Load…' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
+    await waitFor(() => expect(onSaveTemplate).toHaveBeenCalledWith('Daily Farm', true));
+    expect(screen.queryByRole('form', { name: 'Save to template' })).not.toBeInTheDocument();
+  });
+
+  it('renders a success save-result message in the card', () => {
     renderControls({ saveResult: { kind: 'success', message: 'Template "Daily Farm" saved successfully.' } });
     expect(screen.getByRole('status')).toHaveTextContent('Template "Daily Farm" saved successfully.');
   });
 
-  it('renders an error save-result message at the template controls', () => {
+  it('renders an error save-result message in the card', () => {
     renderControls({ saveResult: { kind: 'error', message: 'Failed to save template' } });
     expect(screen.getByRole('alert')).toHaveTextContent('Failed to save template');
   });
@@ -177,7 +182,6 @@ describe('QueueTemplateControls: template that needs an upgrade (feature 171)', 
         status="Stopped"
         onSaveTemplate={jest.fn()}
         onLoadTemplate={jest.fn()}
-        onReload={jest.fn()}
       />
     );
 
@@ -192,7 +196,6 @@ describe('QueueTemplateControls: template that needs an upgrade (feature 171)', 
         status="Stopped"
         onSaveTemplate={jest.fn()}
         onLoadTemplate={jest.fn()}
-        onReload={jest.fn()}
       />
     );
 

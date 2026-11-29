@@ -5,6 +5,7 @@ import {
   listQueues, getQueue, createQueue, updateQueue, deleteQueue, duplicateQueue,
 } from '../../services/queues';
 import { listSequences } from '../../services/sequences';
+import { openSettings } from '../../testUtils/queuesPage';
 
 jest.mock('../../services/queues');
 jest.mock('../../services/sequences');
@@ -74,10 +75,7 @@ describe('QueuesPage CRUD', () => {
     updateQueueMock.mockResolvedValue({} as any);
 
     render(<QueuesPage />);
-    await screen.findByText('Daily');
-    fireEvent.click(screen.getByText('Daily'));
-
-    await screen.findByText('Edit Queue');
+    await openSettings();
     fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Daily 2' } });
     fireEvent.click(screen.getByText('Save'));
 
@@ -90,10 +88,7 @@ describe('QueuesPage CRUD', () => {
     updateQueueMock.mockResolvedValue({} as any);
 
     render(<QueuesPage />);
-    await screen.findByText('Daily');
-    fireEvent.click(screen.getByText('Daily'));
-
-    await screen.findByText('Edit Queue');
+    await openSettings();
     fireEvent.change(screen.getByLabelText('Window (minutes)'), { target: { value: '30' } });
     fireEvent.click(screen.getByText('Save'));
 
@@ -105,10 +100,7 @@ describe('QueuesPage CRUD', () => {
     getQueueMock.mockResolvedValue({ ...queue({ smartScheduling: true }), entries: [] } as any);
 
     render(<QueuesPage />);
-    await screen.findByText('Daily');
-    fireEvent.click(screen.getByText('Daily'));
-
-    await screen.findByText('Edit Queue');
+    await openSettings();
     fireEvent.change(screen.getByLabelText('Window (minutes)'), { target: { value: '0' } });
     fireEvent.click(screen.getByText('Save'));
 
@@ -143,15 +135,13 @@ describe('QueuesPage device recovery (feature 199)', () => {
     getQueueMock.mockResolvedValue({ ...queue(over), entries: [] } as any);
     updateQueueMock.mockResolvedValue({} as any);
     render(<QueuesPage />);
-    await screen.findByText('Daily');
-    fireEvent.click(screen.getByText('Daily'));
-    await screen.findByText('Edit Queue');
+    await openSettings();
   };
 
   it('shows the stored values of a queue with reboot-instance', async () => {
     await openEdit({ emulatorInstanceName: 'PNS', deviceRecovery: reboot });
 
-    expect(screen.getByLabelText('Device recovery')).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Device recovery' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('Recovery wait minutes')).toHaveValue(2);
     expect(screen.getByLabelText('Recovery maximum attempts')).toHaveValue(3);
     expect(screen.getByLabelText('Recovery time between attempts minutes')).toHaveValue(0.5);
@@ -160,7 +150,7 @@ describe('QueuesPage device recovery (feature 199)', () => {
   it('turns the option on and saves reboot-instance with the default wait of 5 minutes', async () => {
     await openEdit({ emulatorInstanceName: 'PNS' });
 
-    fireEvent.click(screen.getByLabelText('Device recovery'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
     fireEvent.click(screen.getByText('Save'));
 
     await waitFor(() => expect(updateQueueMock).toHaveBeenCalledWith('q1', expect.objectContaining({
@@ -171,7 +161,7 @@ describe('QueuesPage device recovery (feature 199)', () => {
   it('sends the wait that the operator typed in minutes', async () => {
     await openEdit({ emulatorInstanceName: 'PNS' });
 
-    fireEvent.click(screen.getByLabelText('Device recovery'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
     fireEvent.change(screen.getByLabelText('Recovery wait minutes'), { target: { value: '3' } });
     fireEvent.click(screen.getByText('Save'));
 
@@ -183,7 +173,7 @@ describe('QueuesPage device recovery (feature 199)', () => {
   it('turns the option off and saves the action none', async () => {
     await openEdit({ emulatorInstanceName: 'PNS', deviceRecovery: reboot });
 
-    fireEvent.click(screen.getByLabelText('Device recovery'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
     fireEvent.click(screen.getByText('Save'));
 
     await waitFor(() => expect(updateQueueMock).toHaveBeenCalledWith('q1', expect.objectContaining({
@@ -203,12 +193,16 @@ describe('QueuesPage device recovery (feature 199)', () => {
   it('sends the saved settings in the next save of the same form', async () => {
     await openEdit({ emulatorInstanceName: 'PNS' });
     updateQueueMock.mockResolvedValueOnce({ deviceRecovery: { action: 'reboot-instance', afterMs: 300000, maxAttempts: 2, cooldownMs: 180000 } } as any);
+    // The detail page shows the saved settings. The next Settings page starts from them.
+    getQueueMock.mockResolvedValue({ ...queue({ emulatorInstanceName: 'PNS', deviceRecovery: { action: 'reboot-instance', afterMs: 300000, maxAttempts: 2, cooldownMs: 180000 } }), entries: [] } as any);
 
-    fireEvent.click(screen.getByLabelText('Device recovery'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => expect(updateQueueMock).toHaveBeenCalledTimes(1));
-    await screen.findByText('Queue updated successfully.');
-    fireEvent.click(screen.getByLabelText('Device recovery'));
+    await screen.findByText('Queue updated.');
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'Settings · Daily', level: 2 });
+    fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
     fireEvent.click(screen.getByText('Save'));
 
     await waitFor(() => expect(updateQueueMock).toHaveBeenCalledTimes(2));
@@ -219,7 +213,7 @@ describe('QueuesPage device recovery (feature 199)', () => {
     await openEdit({ emulatorInstanceName: 'PNS' });
     updateQueueMock.mockRejectedValueOnce(new Error('deviceRecovery.afterMs must be at least 60000 (was: 10)'));
 
-    fireEvent.click(screen.getByLabelText('Device recovery'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
     fireEvent.click(screen.getByText('Save'));
 
     expect(await screen.findByText('deviceRecovery.afterMs must be at least 60000 (was: 10)')).toBeInTheDocument();
@@ -228,7 +222,7 @@ describe('QueuesPage device recovery (feature 199)', () => {
   it('stops the save and shows the message when the instance name is empty', async () => {
     await openEdit();
 
-    fireEvent.click(screen.getByLabelText('Device recovery'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
     fireEvent.click(screen.getByText('Save'));
 
     expect(await screen.findByText('Device recovery needs an emulator instance name.')).toBeInTheDocument();
@@ -287,9 +281,10 @@ describe('QueuesPage device recovery (feature 199)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Duplicate|Create|Save/ }));
     await waitFor(() => expect(duplicateQueueMock).toHaveBeenCalled());
     fireEvent.click(await screen.findByText('Daily (copy)'));
-
-    await screen.findByText('Edit Queue');
-    expect(screen.getByLabelText('Device recovery')).toBeChecked();
+    await screen.findByRole('heading', { name: 'Daily (copy)', level: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByRole('heading', { name: 'Settings · Daily (copy)', level: 2 });
+    expect(screen.getByRole('switch', { name: 'Device recovery' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByLabelText('Recovery maximum attempts')).toHaveValue(3);
   });
 });

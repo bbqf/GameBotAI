@@ -52,9 +52,16 @@ beforeEach(() => {
   saveTemplateMock.mockResolvedValue({ id: 't1', name: 'Daily Farm' } as any);
 });
 
+/** Removes an entry with the row menu and the confirmation of the dialog. */
+const removeEntry = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `More actions for ${name}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: `Remove ${name} from this queue?` })).getByRole('button', { name: 'Remove' }));
+};
+
 const openEditor = async (over: Record<string, unknown> = {}, props: Record<string, unknown> = {}) => {
   render(<RunningQueueEditor queue={queue(over) as any} sequences={sequences} {...props} />);
-  await screen.findByRole('region', { name: 'Queue sequences' });
+  await screen.findByRole('region', { name: 'Sequences' });
 };
 
 describe('RunningQueueEditor with a linked template', () => {
@@ -66,8 +73,8 @@ describe('RunningQueueEditor with a linked template', () => {
 
     await openEditor();
 
-    expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove Charlie' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Alpha' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Charlie' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove Bravo' })).not.toBeInTheDocument();
     expect(getTemplateMock).toHaveBeenCalledWith('t1');
   });
@@ -75,7 +82,7 @@ describe('RunningQueueEditor with a linked template', () => {
   it('keeps the template entry IDs and the enabled flag when it saves', async () => {
     await openEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(1));
     expect(saveTemplateMock).toHaveBeenCalledWith({
@@ -91,8 +98,8 @@ describe('RunningQueueEditor with a linked template', () => {
   it('removes an entry from the working list and saves without it', async () => {
     await openEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    removeEntry('Alpha');
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(1));
     expect(saveTemplateMock.mock.calls[0][0].entries).toEqual([
@@ -103,8 +110,8 @@ describe('RunningQueueEditor with a linked template', () => {
   it('sends the changes to the template only, never to the queue entries', async () => {
     await openEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    removeEntry('Alpha');
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalled());
     expect(addQueueEntry).not.toHaveBeenCalled();
@@ -117,7 +124,7 @@ describe('RunningQueueEditor with a linked template', () => {
     const onTemplateSaved = jest.fn();
     await openEditor({}, { onTemplateSaved });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     expect(await screen.findByText('Template "Daily Farm" saved successfully.')).toBeInTheDocument();
     expect(onTemplateSaved).toHaveBeenCalledTimes(1);
@@ -127,8 +134,8 @@ describe('RunningQueueEditor with a linked template', () => {
     saveTemplateMock.mockRejectedValue(new Error('Template is locked.'));
     await openEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Alpha' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    removeEntry('Alpha');
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Template is locked.');
     expect(screen.queryByRole('button', { name: 'Remove Alpha' })).not.toBeInTheDocument();
@@ -139,7 +146,7 @@ describe('RunningQueueEditor with a linked template', () => {
     linkMock.mockResolvedValue({} as any);
     await openEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     await waitFor(() => expect(linkMock).toHaveBeenCalledWith('q1', 't2'));
   });
@@ -159,7 +166,7 @@ describe('RunningQueueEditor with a linked template', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: 'Remove Charlie' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Charlie' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove Alpha' })).not.toBeInTheDocument();
     expect(getTemplateMock).not.toHaveBeenCalled();
   });
@@ -175,8 +182,8 @@ describe('RunningQueueEditor with no linked template (FR-018)', () => {
     const list = screen.getByRole('list', { name: 'Queue sequences (read only)' });
     expect(within(list).getByText('Alpha')).toBeInTheDocument();
     expect(within(list).getByText('Bravo')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save Template' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save to template' })).not.toBeInTheDocument();
     expect(getTemplateMock).not.toHaveBeenCalled();
   });
 

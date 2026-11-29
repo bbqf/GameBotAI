@@ -53,13 +53,14 @@ beforeEach(() => {
 });
 
 describe('PhoneEntryPage content (rules E-01 to E-04)', () => {
-  it('shows Back, the entry name, the queue name, the schedule as text, and the parameter form', async () => {
+  it('shows the Schedule card, the parameter form, and the footer with Cancel and Save (the app bar has the name and Back)', async () => {
     setup();
 
     expect(await screen.findByLabelText('Parameter values')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Back/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Help All' })).toBeInTheDocument();
-    expect(screen.getByText('Daily queue')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Back/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Schedule' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
     expect(screen.getByTestId('entry-schedule')).toHaveTextContent('Daily at 14:30');
     expect(screen.getByText('count')).toBeInTheDocument();
   });
@@ -186,12 +187,10 @@ describe('PhoneEntryPage failed read and missing entry (rules E-06, E-12)', () =
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
-  it('shows Entry not found and a way back for an entry that is not in the template', () => {
-    const { props } = setup({ entryId: 'nope' });
+  it('shows Entry not found for an entry that is not in the template (the app bar has the way back)', () => {
+    setup({ entryId: 'nope' });
 
     expect(screen.getByText('Entry not found')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
-    expect(props.onBack).toHaveBeenCalledTimes(1);
   });
 
   it('shows Entry not found when there is no template', () => {
@@ -200,11 +199,11 @@ describe('PhoneEntryPage failed read and missing entry (rules E-06, E-12)', () =
     expect(screen.getByText('Entry not found')).toBeInTheDocument();
   });
 
-  it('calls onBack for the Back button', async () => {
+  it('calls onBack for the Cancel button', async () => {
     const { props } = setup();
     await screen.findByLabelText('Parameter values');
 
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(props.onBack).toHaveBeenCalledTimes(1);
   });
@@ -218,20 +217,20 @@ describe('PhoneEntryPage unsaved edits and the connection (rules E-08, E-09)', (
 
   afterEach(() => setLeaveGuard(null));
 
-  it('opens the dialog for Back with unsaved edits, and does not leave', async () => {
+  it('opens the dialog for Cancel with unsaved edits, and does not leave', async () => {
     const { props } = setup();
     await typeValue('9');
 
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.getByRole('alertdialog', { name: 'Unsaved changes' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Drop your changes?' })).toBeInTheDocument();
     expect(props.onBack).not.toHaveBeenCalled();
   });
 
   it('closes the dialog and keeps the typed value for Keep editing', async () => {
     const { props } = setup();
     await typeValue('9');
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
 
@@ -241,22 +240,22 @@ describe('PhoneEntryPage unsaved edits and the connection (rules E-08, E-09)', (
     expect(shouldBlockLeave()).toBe(true);
   });
 
-  it('leaves and clears the guard for Discard changes', async () => {
+  it('leaves and clears the guard for Drop changes', async () => {
     const { props } = setup();
     await typeValue('9');
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Drop changes' }));
 
     expect(props.onBack).toHaveBeenCalledTimes(1);
     expect(shouldBlockLeave()).toBe(false);
   });
 
-  it('leaves at once for Back with no edits', async () => {
+  it('leaves at once for Cancel with no edits', async () => {
     const { props } = setup();
     await screen.findByLabelText('Parameter values');
 
-    fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(props.onBack).toHaveBeenCalledTimes(1);
@@ -290,7 +289,7 @@ describe('PhoneEntryPage unsaved edits and the connection (rules E-08, E-09)', (
 
     view.rerender(<PhoneEntryPage {...props} leaveRequest={1} />);
 
-    expect(screen.getByRole('alertdialog', { name: 'Unsaved changes' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Drop your changes?' })).toBeInTheDocument();
   });
 
   it('opens no dialog when the leave request counter goes up and nothing is typed', async () => {

@@ -19,9 +19,8 @@ import {
   stopQueue,
 } from '../services/queues';
 import { listSequences, SequenceDto } from '../services/sequences';
-import { QueueForm, QueueFormValue, isValidSmartWindow } from '../components/queues/QueueForm';
+import { QueueFormValue, isValidSmartWindow } from '../components/queues/QueueForm';
 import { hasRecoveryErrors, recoveryFieldErrors, recoveryFormFromDto, recoveryToSend } from '../components/queues/deviceRecoveryForm';
-import { QueueMonitor } from '../components/queues/QueueMonitor';
 import { QueueRowActions } from '../components/queues/QueueRowActions';
 import { EntrySchedule } from '../components/queues/QueueEntryList';
 import { QueueSchedulingAreas } from '../components/queues/QueueSchedulingAreas';
@@ -29,10 +28,10 @@ import type { ParameterBinding } from '../components/parameters/types';
 import { SchedulingAreasState } from '../components/queues/schedulingAreas';
 import { QueueTemplateControls } from '../components/queues/QueueTemplateControls';
 import { RunningQueueEditor } from '../components/queues/RunningQueueEditor';
-import { RunningQueueControls } from '../components/queues/RunningQueueControls';
+import { QueueDetail } from '../components/queues/QueueDetail';
+import { QueueSettingsPage } from '../components/queues/QueueSettingsPage';
 import { buildTemplateSaveEntries, scheduleFromTemplateEntry } from '../components/queues/templateEntryEditing';
 import { QueueGameControls } from '../components/queues/QueueGameControls';
-import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { Button, ConfirmDialog, ListView, PageHeader, StatusChip, type ListColumn } from '../components/ui';
 import { queueChipState } from '../components/queues/queueStatus';
 import { DuplicateQueueModal, DuplicateQueueEmulator } from '../components/queues/DuplicateQueueModal';
@@ -66,6 +65,9 @@ const recoveryMember = (form: QueueFormValue) => {
   return deviceRecovery === undefined ? {} : { deviceRecovery };
 };
 
+/** The form value of a stored queue. */
+const formFromQueue = (q: QueueDetailDto): QueueFormValue => ({ name: q.name, emulatorSerial: q.emulatorSerial, cycleExecution: q.cycleExecution, pauseWhenIdle: q.pauseWhenIdle, idleThresholdSeconds: q.idleThresholdSeconds, emulatorInstanceName: q.emulatorInstanceName ?? '', emulatorInstanceIndex: q.emulatorInstanceIndex ?? null, resumeOnServiceStart: q.resumeOnServiceStart ?? false, smartScheduling: q.smartScheduling ?? false, smartSchedulingWindowMinutes: q.smartSchedulingWindowMinutes ?? 15, ...recoveryFormFromDto(q.deviceRecovery) });
+
 const emptyForm: QueueFormValue = { name: '', emulatorSerial: '', cycleExecution: false, pauseWhenIdle: false, idleThresholdSeconds: 30, emulatorInstanceName: '', emulatorInstanceIndex: null, resumeOnServiceStart: false, smartScheduling: false, smartSchedulingWindowMinutes: 15, ...recoveryFormFromDto(null) };
 
 /** The columns of the Queues list (feature 202). The widths are fixed, so a status change does not move a column. */
@@ -86,6 +88,10 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   const [tableMessage, setTableMessage] = useState<string | undefined>(undefined);
 
   const [creating, setCreating] = useState(false);
+  // True while the settings page of the open queue shows (feature 210).
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // The form values at the time the settings page opened. The page is dirty when the form differs from them.
+  const [initialForm, setInitialForm] = useState<QueueFormValue>(emptyForm);
   const [form, setForm] = useState<QueueFormValue>(emptyForm);
   const [fieldErrors, setFieldErrors] = useState<{ name?: string; emulatorSerial?: string } | undefined>(undefined);
   const [formError, setFormError] = useState<string | undefined>(undefined);
@@ -96,7 +102,6 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   const [templateSaveResult, setTemplateSaveResult] = useState<{ kind: 'success' | 'error'; message: string } | undefined>(undefined);
 
   const [detail, setDetail] = useState<QueueDetailDto | undefined>(undefined);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   // The queue that the Delete item of the row menu asks about (feature 202).
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | undefined>(undefined);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -166,8 +171,11 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
 
   const openCreate = () => {
     setCreating(true);
+    setSettingsOpen(false);
     setDetail(undefined);
     setForm(emptyForm);
+    setInitialForm(emptyForm);
+    setTableMessage(undefined);
     setFieldErrors(undefined);
     setFormError(undefined);
     setQueueSaveResult(undefined);
@@ -176,6 +184,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
 
   const openEdit = async (id: string) => {
     setCreating(false);
+    setSettingsOpen(false);
     setFieldErrors(undefined);
     setFormError(undefined);
     setQueueSaveResult(undefined);
@@ -184,7 +193,8 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
     const q = await getQueue(id);
     setDetail(q);
     setAssociatedTemplateName(q.linkedTemplateName ?? undefined);
-    setForm({ name: q.name, emulatorSerial: q.emulatorSerial, cycleExecution: q.cycleExecution, pauseWhenIdle: q.pauseWhenIdle, idleThresholdSeconds: q.idleThresholdSeconds, emulatorInstanceName: q.emulatorInstanceName ?? '', emulatorInstanceIndex: q.emulatorInstanceIndex ?? null, resumeOnServiceStart: q.resumeOnServiceStart ?? false, smartScheduling: q.smartScheduling ?? false, smartSchedulingWindowMinutes: q.smartSchedulingWindowMinutes ?? 15, ...recoveryFormFromDto(q.deviceRecovery) });
+    setForm(formFromQueue(q));
+    setInitialForm(formFromQueue(q));
 
     // Restore per-entry schedule state from the linked template so that the editor
     // reflects previously saved schedule types and saving doesn't overwrite them with OncePerRun.
@@ -198,8 +208,30 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
     }
   };
 
+  /** Opens the settings page of the open queue. The form starts from the stored values. */
+  const openSettings = () => {
+    if (!detail) return;
+    const values = formFromQueue(detail);
+    setForm(values);
+    setInitialForm(values);
+    setFieldErrors(undefined);
+    setFormError(undefined);
+    setQueueSaveResult(undefined);
+    setSettingsOpen(true);
+  };
+
+  /** Leaves the settings page and shows the detail page again. */
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    setFieldErrors(undefined);
+    setFormError(undefined);
+    setQueueSaveResult(undefined);
+    if (detail) setForm(formFromQueue(detail));
+  };
+
   const closeForms = () => {
     setCreating(false);
+    setSettingsOpen(false);
     setDetail(undefined);
     setForm(emptyForm);
     setFieldErrors(undefined);
@@ -243,16 +275,24 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
     setQueueSaveResult(undefined);
     try {
       if (creating) {
-        await createQueue({ name: form.name.trim(), emulatorSerial: form.emulatorSerial.trim(), cycleExecution: form.cycleExecution, pauseWhenIdle: form.pauseWhenIdle, idleThresholdSeconds: form.idleThresholdSeconds, emulatorInstanceName: form.emulatorInstanceName.trim() || null, emulatorInstanceIndex: form.emulatorInstanceIndex, resumeOnServiceStart: form.resumeOnServiceStart, smartScheduling: form.smartScheduling, smartSchedulingWindowMinutes: smartWindowToSend(form), ...recoveryMember(form) });
-        setQueueSaveResult({ kind: 'success', message: 'Queue created successfully.' });
+        const created = await createQueue({ name: form.name.trim(), emulatorSerial: form.emulatorSerial.trim(), cycleExecution: form.cycleExecution, pauseWhenIdle: form.pauseWhenIdle, idleThresholdSeconds: form.idleThresholdSeconds, emulatorInstanceName: form.emulatorInstanceName.trim() || null, emulatorInstanceIndex: form.emulatorInstanceIndex, resumeOnServiceStart: form.resumeOnServiceStart, smartScheduling: form.smartScheduling, smartSchedulingWindowMinutes: smartWindowToSend(form), ...recoveryMember(form) });
+        await refresh();
+        // The new queue opens on its detail page.
+        if (created?.id) await openEdit(created.id);
+        else closeForms();
+        setTableMessage('Queue created.');
+        return;
       } else if (detail) {
         const saved = await updateQueue(detail.id, { name: form.name.trim(), cycleExecution: form.cycleExecution, pauseWhenIdle: form.pauseWhenIdle, idleThresholdSeconds: form.idleThresholdSeconds, emulatorInstanceName: form.emulatorInstanceName.trim() || null, emulatorInstanceIndex: form.emulatorInstanceIndex, resumeOnServiceStart: form.resumeOnServiceStart, smartScheduling: form.smartScheduling, smartSchedulingWindowMinutes: smartWindowToSend(form), ...recoveryMember(form) });
         // Feature 199: the stored settings are now the saved settings. The next save uses them (research R-006).
         if (saved) setForm((f) => ({ ...f, ...recoveryFormFromDto(saved.deviceRecovery) }));
-        setQueueSaveResult({ kind: 'success', message: 'Queue updated successfully.' });
+        await refresh();
+        // The detail page shows the saved values.
+        await reloadDetail(detail.id);
+        setSettingsOpen(false);
+        setTableMessage('Queue updated.');
+        return;
       }
-      // Keep the form open so the confirmation is visible at the Save action (FR-006); just
-      // refresh the overview so the row reflects the saved name/cycle.
       await refresh();
     } catch (err: any) {
       setQueueSaveResult({ kind: 'error', message: err?.message ?? 'Failed to save queue' });
@@ -497,173 +537,176 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
 
   useResetSignal(navResetSignal, () => { if (panelOpen) closeForms(); });
 
-  return (
-    <section>
-      <PageHeader
-        title="Queues"
-        actions={!panelOpen ? <Button variant="primary" icon="add" onClick={openCreate}>Create queue</Button> : undefined}
-      />
+  const messages = (
+    <>
       {tableMessage && <div className="form-hint" role="status">{tableMessage}</div>}
       {tableError && <div className="form-error" role="alert">{tableError}</div>}
-      {!panelOpen && (
-        <ListView<QueueDto>
-          mode="desktop"
-          ariaLabel="Queues table"
-          tableClassName="queues-table"
-          rowClassName="queues-row"
-          columns={queueColumns(monitors)}
-          rows={queues}
-          getRowKey={(q) => q.id}
-          onRowClick={(q) => void openEdit(q.id)}
-          actionsColumn={{ header: 'Actions', width: 184 }}
-          renderActions={(q) => (
-            <QueueRowActions
-              queue={q}
-              onStart={(id) => void runAction(id, startQueue, 'Queue started — see Execution logs for progress and the run outcome.')}
-              onStop={(id) => void runAction(id, stopQueue, 'Queue stopped.')}
-              onEdit={(id) => void openEdit(id)}
-              onDuplicate={() => { setDuplicateError(undefined); setDuplicateSource(q); }}
-              onDelete={() => setDeleteTarget({ id: q.id, name: q.name })}
-              onChanged={() => void pollQueues()}
-              onError={setTableError}
-            />
-          )}
-          state={loading && queues.length === 0 ? { kind: 'loading' } : queues.length === 0 ? { kind: 'empty', text: 'No queues found.' } : 'ready'}
-        />
-      )}
+    </>
+  );
 
-      {panelOpen && (
-        <div className="actions-header">
-          <button type="button" onClick={closeForms}>← Back to list</button>
-        </div>
+  /** The messages of the settings page: a save error and a form error. */
+  const settingsMessages = (
+    <>
+      {queueSaveResult && (queueSaveResult.kind === 'success'
+        ? <div className="form-hint" role="status">{queueSaveResult.message}</div>
+        : <div className="form-error" role="alert">{queueSaveResult.message}</div>)}
+      {formError && <div className="form-error" role="alert">{formError}</div>}
+    </>
+  );
+
+  const settingsDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
+
+  const startMessage = 'Queue started — see Execution logs for progress and the run outcome.';
+
+  /** The props that the detail page needs for the actions of the header and the menu. */
+  const detailActions = detail
+    ? {
+        onBack: closeForms,
+        onSettings: openSettings,
+        onStart: () => void runAction(detail.id, startQueue, startMessage),
+        onStop: () => void runAction(detail.id, stopQueue, 'Queue stopped.'),
+        onDuplicate: () => { setDuplicateError(undefined); setDuplicateSource(detail); },
+        onReloadFromTemplate: () => void handleReload(),
+        onUnlinkGame: () => void handleUnlinkGame(),
+        onDelete: () => setDeleteTarget({ id: detail.id, name: detail.name }),
+        onChanged: () => void refresh(),
+        onReturnToEditor: async () => {
+          // The run has ended (or the operator chose to leave the monitor): reload the queue so
+          // the page flips back to the stopped detail and the overview row reflects the stopped status.
+          await refresh();
+          await openEdit(detail.id);
+        },
+      }
+    : undefined;
+
+  return (
+    <section>
+      {!panelOpen && (
+        <>
+          <PageHeader
+            title="Queues"
+            actions={<Button variant="primary" icon="add" onClick={openCreate}>Create queue</Button>}
+          />
+          {(tableMessage || tableError) && <div className="ui-message-area">{messages}</div>}
+          <ListView<QueueDto>
+            mode="desktop"
+            ariaLabel="Queues table"
+            tableClassName="queues-table"
+            rowClassName="queues-row"
+            columns={queueColumns(monitors)}
+            rows={queues}
+            getRowKey={(q) => q.id}
+            onRowClick={(q) => void openEdit(q.id)}
+            actionsColumn={{ header: 'Actions', width: 184 }}
+            renderActions={(q) => (
+              <QueueRowActions
+                queue={q}
+                onStart={(id) => void runAction(id, startQueue, startMessage)}
+                onStop={(id) => void runAction(id, stopQueue, 'Queue stopped.')}
+                onEdit={(id) => void openEdit(id)}
+                onDuplicate={() => { setDuplicateError(undefined); setDuplicateSource(q); }}
+                onDelete={() => setDeleteTarget({ id: q.id, name: q.name })}
+                onChanged={() => void pollQueues()}
+                onError={setTableError}
+              />
+            )}
+            state={loading && queues.length === 0 ? { kind: 'loading' } : queues.length === 0 ? { kind: 'empty', text: 'No queues found.' } : 'ready'}
+          />
+        </>
       )}
 
       {creating && (
-        <section>
-          <h3>Create Queue</h3>
-          <QueueForm
-            mode="create"
-            value={form}
-            onChange={setForm}
-            onSubmit={() => void submitForm()}
-            onCancel={closeForms}
-            submitting={submitting}
-            formError={formError}
-            saveResult={queueSaveResult}
-            fieldErrors={fieldErrors}
-          />
-        </section>
+        <QueueSettingsPage
+          mode="create"
+          value={form}
+          onChange={setForm}
+          fieldErrors={fieldErrors}
+          submitting={submitting}
+          dirty={settingsDirty}
+          messages={<>{settingsMessages}{messages}</>}
+          onCancel={closeForms}
+          onSubmit={() => void submitForm()}
+        />
       )}
 
-      {detail && !creating && detail.status === 'Running' && (
-        <section>
-          <h3>Edit Queue</h3>
-          <RunningQueueControls
-            queueId={detail.id}
-            hasTemplate={Boolean(detail.linkedTemplateId)}
-            refreshKey={templateSavedTick}
-            recoveryOn={detail.deviceRecovery?.action === 'reboot-instance'}
-            onChanged={() => void refresh()}
-          />
-          <h4>Monitor: {detail.name}</h4>
-          <QueueMonitor
-            queueId={detail.id}
-            onReturnToEditor={async () => {
-              // The run has ended (or the operator chose to leave the monitor): reload the queue so
-              // the panel flips back to the editor and the overview row reflects the stopped status.
-              await refresh();
-              await openEdit(detail.id);
-            }}
-          />
-          <QueueForm
-            mode="edit"
-            running
-            value={form}
-            onChange={setForm}
-            onSubmit={() => void submitForm()}
-            onCancel={closeForms}
-            submitting={submitting}
-            formError={formError}
-            saveResult={queueSaveResult}
-            fieldErrors={fieldErrors}
-            templateControls={
-              <RunningQueueEditor
-                key={`${detail.id}-${startedDuringEdit ? 'carried' : 'template'}`}
-                queue={detail}
-                sequences={sequences}
-                carried={startedDuringEdit ? { entries: detail.entries, schedule: entrySchedule } : undefined}
-                onTemplateSaved={() => setTemplateSavedTick((tick) => tick + 1)}
-                onLinked={() => void reloadDetail(detail.id).then(refresh)}
-              />
-            }
-            gameControls={
-              <QueueGameControls
-                linkedGameId={detail.linkedGameId}
-                linkedGameName={detail.linkedGameName}
-                status={detail.status}
-                onLink={(gameId) => void handleLinkGame(gameId)}
-                onUnlink={() => void handleUnlinkGame()}
-              />
-            }
-          />
-        </section>
+      {detail && !creating && settingsOpen && (
+        <QueueSettingsPage
+          mode="edit"
+          queueName={detail.name}
+          value={form}
+          onChange={setForm}
+          fieldErrors={fieldErrors}
+          submitting={submitting}
+          running={detail.status === 'Running'}
+          dirty={settingsDirty}
+          messages={<>{settingsMessages}{messages}</>}
+          gameControls={(
+            <QueueGameControls
+              linkedGameId={detail.linkedGameId}
+              linkedGameName={detail.linkedGameName}
+              onLink={(gameId) => void handleLinkGame(gameId)}
+            />
+          )}
+          onCancel={closeSettings}
+          onSubmit={() => void submitForm()}
+        />
       )}
 
-      {detail && !creating && detail.status !== 'Running' && (
-        <section>
-          <h3>Edit Queue</h3>
-          <QueueForm
-            mode="edit"
-            value={form}
-            onChange={setForm}
-            onSubmit={() => void submitForm()}
-            onCancel={closeForms}
-            submitting={submitting}
-            formError={formError}
-            saveResult={queueSaveResult}
-            fieldErrors={fieldErrors}
-            templateControls={
-              <QueueTemplateControls
-                associatedTemplateName={associatedTemplateName}
-                associatedTemplateId={detail.linkedTemplateId ?? undefined}
-                status={detail.status}
-                onSaveTemplate={handleSaveTemplate}
-                onLoadTemplate={(id) => void handleLoadTemplate(id)}
-                onReload={() => void handleReload()}
-                pendingConfirm={templateConfirm}
-                saveResult={templateSaveResult}
-              >
-                <QueueSchedulingAreas
-                  // Feature 184: this queue does not run, so each row shows Run next off, with the reason.
-                  runNext={{ queueRunning: false }}
-                  entries={detail.entries}
-                  sequences={sequences}
-                  onAdd={(sid) => void onAddEntry(sid)}
-                  onRemove={(eid) => void onRemoveEntry(eid)}
-                  entrySchedule={entrySchedule}
-                  onReorderAndReassign={onReorderAndReassign}
-                  onTimerTimeChange={(eid, t) => setEntrySchedule((prev) => ({ ...prev, [eid]: { ...prev[eid] ?? { scheduleType: 'Timer', timerTimeOfDay: '' }, timerTimeOfDay: t } }))}
-                  onTimerModeChange={(eid, mode) => setEntrySchedule((prev) => ({ ...prev, [eid]: { ...prev[eid] ?? { scheduleType: 'Timer', timerTimeOfDay: '' }, timerMode: mode } }))}
-                  onTimerRelativeOffsetChange={(eid, offset) => setEntrySchedule((prev) => ({ ...prev, [eid]: { ...prev[eid] ?? { scheduleType: 'Timer', timerTimeOfDay: '' }, timerMode: 'relative', timerRelativeOffset: offset } }))}
-                  onToggleEnabled={(eid, en) => setEntrySchedule((prev) => ({ ...prev, [eid]: { ...prev[eid] ?? { scheduleType: 'OncePerRun', timerTimeOfDay: '' }, enabled: en } }))}
-                  onParameterValuesChange={onParameterValuesChange}
-                  // No `disabled` prop: this whole section is already gated on
-                  // `detail.status !== 'Running'` above, so a `status === 'Running'` test here was
-                  // provably always false (TS2367) and disabled nothing.
-                />
-              </QueueTemplateControls>
-            }
-            gameControls={
-              <QueueGameControls
-                linkedGameId={detail.linkedGameId}
-                linkedGameName={detail.linkedGameName}
-                status={detail.status}
-                onLink={(gameId) => void handleLinkGame(gameId)}
-                onUnlink={() => void handleUnlinkGame()}
-              />
-            }
-          />
-        </section>
+      {detail && detailActions && !creating && !settingsOpen && detail.status === 'Running' && (
+        <RunningQueueEditor
+          key={`${detail.id}-${startedDuringEdit ? 'carried' : 'template'}`}
+          queue={detail}
+          sequences={sequences}
+          carried={startedDuringEdit ? { entries: detail.entries, schedule: entrySchedule } : undefined}
+          onTemplateSaved={() => setTemplateSavedTick((tick) => tick + 1)}
+          onLinked={() => void reloadDetail(detail.id).then(refresh)}
+          layout={(parts) => (
+            <QueueDetail
+              detail={detail}
+              messages={messages}
+              sequences={parts.sequences}
+              template={parts.template}
+              templateRefreshKey={templateSavedTick}
+              {...detailActions}
+            />
+          )}
+        />
+      )}
+
+      {detail && detailActions && !creating && !settingsOpen && detail.status !== 'Running' && (
+        <QueueDetail
+          detail={detail}
+          messages={messages}
+          sequences={(
+            <QueueSchedulingAreas
+              // Feature 184: this queue does not run, so each row shows Run next off, with the reason.
+              runNext={{ queueRunning: false }}
+              entries={detail.entries}
+              sequences={sequences}
+              onAdd={(sid) => void onAddEntry(sid)}
+              onRemove={(eid) => void onRemoveEntry(eid)}
+              entrySchedule={entrySchedule}
+              onReorderAndReassign={onReorderAndReassign}
+              onTimerTimeChange={(eid, t) => setEntrySchedule((prev) => ({ ...prev, [eid]: { ...prev[eid] ?? { scheduleType: 'Timer', timerTimeOfDay: '' }, timerTimeOfDay: t } }))}
+              onTimerModeChange={(eid, mode) => setEntrySchedule((prev) => ({ ...prev, [eid]: { ...prev[eid] ?? { scheduleType: 'Timer', timerTimeOfDay: '' }, timerMode: mode } }))}
+              onTimerRelativeOffsetChange={(eid, offset) => setEntrySchedule((prev) => ({ ...prev, [eid]: { ...prev[eid] ?? { scheduleType: 'Timer', timerTimeOfDay: '' }, timerMode: 'relative', timerRelativeOffset: offset } }))}
+              onToggleEnabled={(eid, en) => setEntrySchedule((prev) => ({ ...prev, [eid]: { ...prev[eid] ?? { scheduleType: 'OncePerRun', timerTimeOfDay: '' }, enabled: en } }))}
+              onParameterValuesChange={onParameterValuesChange}
+            />
+          )}
+          template={(
+            <QueueTemplateControls
+              associatedTemplateName={associatedTemplateName}
+              associatedTemplateId={detail.linkedTemplateId ?? undefined}
+              status={detail.status}
+              onSaveTemplate={handleSaveTemplate}
+              onLoadTemplate={(id) => void handleLoadTemplate(id)}
+              pendingConfirm={templateConfirm}
+              saveResult={templateSaveResult}
+            />
+          )}
+          {...detailActions}
+        />
       )}
 
       <DuplicateQueueModal
@@ -693,6 +736,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
           setDeleteBusy(true);
           try {
             await deleteQueue(deleteTarget.id);
+            if (detail?.id === deleteTarget.id) closeForms();
             setDeleteTarget(undefined);
             setTableMessage('Queue deleted successfully.');
             await refresh();
@@ -705,28 +749,6 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
             }
           } finally {
             setDeleteBusy(false);
-          }
-        }}
-      />
-
-      <ConfirmDeleteModal        open={deleteOpen}
-        itemName={form.name}
-        onCancel={() => setDeleteOpen(false)}
-        onConfirm={async () => {
-          if (!detail) return;
-          try {
-            await deleteQueue(detail.id);
-            setDeleteOpen(false);
-            closeForms();
-            setTableMessage('Queue deleted successfully.');
-            await refresh();
-          } catch (err: any) {
-            setDeleteOpen(false);
-            if (err instanceof ApiError && err.status === 409) {
-              setTableError(err.message || 'Stop the queue before deleting.');
-            } else {
-              setTableError(err?.message ?? 'Failed to delete queue');
-            }
           }
         }}
       />

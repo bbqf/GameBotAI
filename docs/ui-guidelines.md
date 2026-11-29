@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-11-28 (features 203, 204, 205, 206, 207, 208, and 209)
+Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, and 210)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -20,6 +20,7 @@ The mockups are in [ui-guidelines/](ui-guidelines/). The HTML sources are in
 | [1-list-pattern.png](ui-guidelines/1-list-pattern.png) | Queues list, buttons, status chips, navigation |
 | [2-form-detail-editor-logs.png](ui-guidelines/2-form-detail-editor-logs.png) | Form page, detail page, step editor, Execution Logs |
 | [3-settings-images-backup-panel.png](ui-guidelines/3-settings-images-backup-panel.png) | Settings and More, Configuration, Images, Backup & Restore, side panel |
+| [4-queue-detail.png](ui-guidelines/4-queue-detail.png) | Queue detail (stopped and running), queue settings form page, phone queue detail. The screenshot and the progress bar of the "Now running" card in frame 2 need API data and are not shown now. |
 
 ![List pattern](ui-guidelines/1-list-pattern.png)
 
@@ -166,6 +167,24 @@ The buttons are flat. They have no gradient and do not move on hover.
 - **P4.** A list in a detail page uses the list component.
 - **P5.** On the desktop use max. 2 columns. On the phone use 1 column with the same order.
 
+### Queue detail (feature 210)
+
+- **Q1. Detail page and settings page.** A queue opens as a detail page that shows what the queue runs and its state. The
+  settings are a separate form page ("Settings · <name>", also "New queue") with the cards General, Run, and Emulator
+  instance and recovery. The footer has Cancel and Save (last). A switch hides the fields that depend on it.
+- **Q2. Header actions.** Stopped: "Settings" and "Start" (primary). Running: "Settings", "Pause" or "Resume", and "Stop"
+  (danger outline). "⋮" holds Duplicate, Reload from template, Unlink game, and Delete (last, danger).
+- **Q3. Cards.** The main column has the card "Now running" (a running queue only) and the card "Sequences". The side
+  column (320 px) has the read-only card "Queue" (key-value) and the card "Template".
+- **Q4. Groups.** The five groups are titled sections of one list. A row is 56 px (64 px on the phone): handle, switch,
+  name with a detail line, Run next, Edit, and "⋮" (Move to <group>, Remove). An empty group shows the drop zone
+  "Drop a sequence here.".
+- **Q5. Entry edit.** "Edit" opens the entry in the side panel with a draft. Apply writes the draft. Cancel, close, and
+  Escape keep the entry.
+- **Q6. Phone.** The app bar has the back arrow and the queue name (the entry name on the entry page). The page has the
+  same cards in the same order. The footer bar has the main actions (Start, or Pause and Stop). The entry page has the
+  footer Cancel and Save, and a "Drop your changes?" dialog.
+
 ## 10. Step editor
 
 - **E1.** Each step is one 56 px row: drag handle, number (desktop), type icon, title and one detail line, actions.
@@ -220,6 +239,8 @@ only the tokens of section 1, and each hover rule is inside `@media (hover: hove
 - **Icon, icons.ts**: the one icon set. Rule: all icons come from the shared icon set (checklist). Feature 208 adds `loop`, `branch`, `tap`, `timer`, and `image`.
 - **StepRow, StepBlock, StepAddRow** (`components/steps/`): one 56 px step row, the block with a colored left border, and the add row (rules E1 to E3).
 - **StepEditorPanel** (`components/steps/`): the side panel of one step with a draft, Cancel, and Apply (rules E6 and D2).
+- **Toggle** (feature 210): `hideLabel` keeps the text as the accessible name only (a switch in a row). `invalid` and `describedBy` set `aria-invalid` and `aria-describedby`.
+- **Queue detail components** (`components/queues/`, feature 210): `QueueDetail`, `QueueSettingsPage`, `QueueSummaryCard`, `NowRunningCard`, and `EntryEditPanel` are used by the Queues page and the phone queue view. They are not shared outside Queues.
 - **Button**: variants `primary`, `secondary`, `danger-outline`, and `danger`. 40 px high. Rule: the red color
   is for danger only (section 11, D1).
 - **IconButton**: an icon with a required accessible name and a tooltip. 36 px, and 44 px on the phone. Rule: row

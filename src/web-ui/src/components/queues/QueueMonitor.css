@@ -1,118 +1,112 @@
+/* The card "Now running" (feature 210). Tokens only. */
 .queue-monitor {
-  border: 1px solid var(--border-color, #d0d0d0);
-  border-radius: 6px;
-  padding: 12px 16px;
-  margin-top: 8px;
-  background: var(--panel-bg, #fafafa);
+  margin-bottom: var(--gb-space-4);
 }
 
 .queue-monitor-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--gb-space-2);
+  margin-bottom: var(--gb-space-3);
 }
 
-.queue-monitor-header h4 {
+.queue-monitor-header h3 {
   margin: 0;
 }
 
-.queue-monitor-now {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border-color, #e0e0e0);
+.queue-monitor .ui-kv__value {
+  white-space: normal;
 }
 
 .monitor-label {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted-color, #777);
   min-width: 4.5em;
+  color: var(--gb-color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
 .monitor-current strong {
-  margin-right: 8px;
+  margin-right: var(--gb-space-2);
 }
 
 .monitor-idle {
+  color: var(--gb-color-muted);
   font-style: italic;
-  color: var(--muted-color, #777);
 }
 
-/* Idle-pause (feature 073): distinct from a running sequence — the game is intentionally backed out. */
+/* Idle-pause (feature 073): distinct from a running sequence. The game is intentionally backed out. */
 .monitor-idle-paused strong {
-  margin-right: 8px;
-  color: var(--warning-color, #b8860b);
+  margin-right: var(--gb-space-2);
+  color: var(--gb-color-warning);
 }
 
 .queue-monitor-upcoming {
   display: flex;
-  gap: 10px;
-  padding-top: 8px;
+  flex-direction: column;
+  gap: var(--gb-space-1);
+  padding-top: var(--gb-space-3);
 }
 
 .queue-monitor-upcoming ul {
-  list-style: none;
   margin: 0;
   padding: 0;
-  flex: 1;
+  list-style: none;
 }
 
 .queue-monitor-upcoming li {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
-  padding: 4px 0;
+  gap: var(--gb-space-2);
+  padding: var(--gb-space-1) 0;
 }
 
 .monitor-seq {
   font-weight: 600;
-  min-width: 12em;
 }
 
 .monitor-reason {
-  color: var(--muted-color, #777);
-  font-size: 0.85rem;
+  color: var(--gb-color-muted);
+  font-size: 13px;
 }
 
 .monitor-when {
   margin-left: auto;
+  color: var(--gb-color-muted);
   font-variant-numeric: tabular-nums;
-  color: var(--muted-color, #555);
 }
 
 .monitor-badge {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   padding: 1px 6px;
-  border-radius: 10px;
-  background: var(--badge-bg, #e6e6e6);
-  color: var(--badge-color, #444);
+  border-radius: var(--gb-radius-pill);
+  background: var(--gb-color-idle-soft);
+  color: var(--gb-color-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .monitor-stale .monitor-seq {
-  color: var(--danger-color, #b00);
+  color: var(--gb-color-danger);
 }
 
 .queue-monitor-empty {
-  color: var(--muted-color, #777);
+  padding: var(--gb-space-2) 0;
+  color: var(--gb-color-muted);
   font-style: italic;
-  padding: 6px 0;
 }
 
-.queue-monitor-ended h4 {
-  margin: 0 0 6px;
+.queue-monitor-ended h3 {
+  margin: 0 0 var(--gb-space-2);
 }
 
 .queue-monitor-actions {
   display: flex;
-  gap: 12px;
   align-items: center;
-  margin-top: 8px;
+  gap: var(--gb-space-3);
+  margin-top: var(--gb-space-2);
 }
 
 .monitor-outcome {
@@ -121,9 +115,9 @@
 }
 
 .monitor-outcome-success {
-  color: var(--success-color, #2a7);
+  color: var(--gb-color-success);
 }
 
 .monitor-outcome-failure {
-  color: var(--danger-color, #b00);
+  color: var(--gb-color-danger);
 }

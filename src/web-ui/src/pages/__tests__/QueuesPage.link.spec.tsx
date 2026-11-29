@@ -45,14 +45,14 @@ beforeEach(() => {
 const openEdit = async () => {
   render(<QueuesPage />);
   fireEvent.click(await screen.findByText('Daily'));
-  await screen.findByText('Edit Queue');
+  await screen.findByRole('heading', { name: 'Daily', level: 2 });
 };
 
 describe('QueuesPage link wiring (US2)', () => {
   it('links the queue to the loaded template id after loading', async () => {
     await openEdit();
-    fireEvent.click(screen.getByText('(no template)'));
-    fireEvent.click(within(await screen.findByRole('region', { name: 'Load template' })).getByText('Load'));
+    fireEvent.click(screen.getByRole('button', { name: 'Load…' }));
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Load template' })).getByRole('button', { name: 'Load' }));
 
     await waitFor(() => expect(replaceEntriesMock).toHaveBeenCalledWith('q1', ['seq-x']));
     expect(setLinkMock).toHaveBeenCalledWith('q1', 't1');
@@ -61,10 +61,10 @@ describe('QueuesPage link wiring (US2)', () => {
   it('links the queue to the saved template id after saving', async () => {
     saveTemplateMock.mockResolvedValue({ id: 't9', name: 'Patrol', entryCount: 0, createdAt: null, updatedAt: null, entries: [] } as any);
     await openEdit();
-    fireEvent.click(screen.getByText('(no template)'));
-    const area = await screen.findByRole('region', { name: 'Load template' });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
+    const area = screen.getByRole('form', { name: 'Save to template' });
     fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: 'Patrol' } });
-    fireEvent.click(within(area).getByText('Rename'));
+    fireEvent.click(within(area).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalled());
     expect(setLinkMock).toHaveBeenCalledWith('q1', 't9');

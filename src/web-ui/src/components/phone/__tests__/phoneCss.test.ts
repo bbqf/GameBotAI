@@ -74,8 +74,9 @@ describe('phone queue activity styles (FR-008, SC-006)', () => {
   };
 
   it('gives each new control a tap target of at least 44 px', () => {
-    expect(rule('.phone-schedule-row')).toMatch(/min-height:\s*44px/);
-    expect(rule('.phone-schedule-row input[type="checkbox"]')).toMatch(/min-height:\s*44px/);
+    // Feature 210: a row is 64 px high (the token), and the switch of a row has a hit area of 44 x 44 px.
+    expect(rule('.phone-schedule-row')).toMatch(/min-height:\s*var\(--gb-size-row-phone\)/);
+    expect(rule('.app--phone .phone-schedule-row button.ui-toggle__switch[role="switch"]')).toMatch(/min-height:\s*44px/);
     expect(rule('.phone-queue-detail button')).toMatch(/min-height:\s*44px/);
   });
 

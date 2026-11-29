@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Move the queue detail and edit pages to the shared UI components (210-queue-detail-shared-ui)
+  - **Change**: a queue opens as a detail page. The header has the state chip, "Settings", "Start" (or "Pause" and "Stop"), and a menu (Duplicate, Reload from template, Unlink game, Delete). The page has the cards "Now running" (a running queue), "Sequences", "Queue", and "Template". The five groups are titled sections of 56 px rows with a switch, a detail line, Run next, Edit, and a menu (Move to a group, Remove). "Edit" opens the entry in the side panel with Cancel and Apply. The settings are a form page ("Settings" and "New queue") with the cards General, Run, and Emulator instance and recovery, switches, and a footer bar. The phone queue detail and entry page use the same cards, the app bar back arrow, and footer bars.
+  - **Web UI**: the new parts are `QueueDetail`, `QueueSettingsPage`, `QueueSummaryCard`, `NowRunningCard`, `EntryEditPanel`, and the helpers `queueSummary`. The old inline form, the badges, the gear button, the text back buttons, and the old template buttons are removed.
+  - **Not changed**: the API, the stored data, and the payloads.
+  - **Version**: the patch version is now 1.12.43.
 - Move the Images and Backup & Restore pages to the shared UI components (209-images-backup-shared-ui)
   - **Change**: the Images list uses the shared list with a filter bar, a 40 px thumbnail column, Open, and a menu with Delete. "Upload image" opens a "New image" form page with the cards "Upload a file" and "Capture from emulator". The image detail page has a grid with the cards Preview, Details, Replace image, and Detect, and Delete uses the shared dialog. Backup & Restore has the modes Backup and Restore, checkbox lists with "Select all", footer bars, and the shared restore dialog.
   - **Web UI**: the new parts are `SegmentedControl` and `CheckboxList`, the row thumbnail style `.ui-thumb`, and the page `NewImagePage`. `ImageThumbnail` shows the `image` icon in its placeholder. The capture component uses the shared buttons. `window.confirm`, the old table, and the inline restore dialog are removed.

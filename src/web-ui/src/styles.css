@@ -129,11 +129,9 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 
 /* Edit-queue template controls (row 2) */
 .queue-template-controls { margin: var(--gb-space-3) 0; }
-.queue-template-row { display: flex; align-items: center; gap: var(--gb-space-2); flex-wrap: wrap; }
 .queue-template-name { font-weight: 600; }
 .queue-template-section { border: 1px solid var(--gb-color-border); border-radius: var(--gb-radius-lg); background: var(--gb-color-surface); padding: var(--gb-space-3); margin-top: var(--gb-space-2); }
 .queue-template-section h4 { margin-top: 0; }
-.queue-template-section-actions { display: flex; gap: var(--gb-space-2); margin-top: var(--gb-space-2); }
 
 /* Edit-queue form layout */
 .edit-form .field { margin-bottom: var(--gb-space-3); }
@@ -141,7 +139,6 @@ pre.json { background: var(--gb-color-surface-alt); border: 1px solid var(--gb-c
 .edit-form .field-row .field { flex: 1 1 0; min-width: 14rem; margin-bottom: 0; }
 .edit-form .field > input { width: 100%; box-sizing: border-box; }
 .edit-form .form-actions { display: flex; gap: var(--gb-space-2); margin-top: var(--gb-space-4); }
-.queue-section-label { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gb-color-text-muted, #888); white-space: nowrap; }
 
 /* Sequence Steps layout (feature 065 reorg): separators + 3-column add area */
 /* Breathing room after the section title + subtitle, before the steps list */

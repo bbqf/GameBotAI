@@ -17,7 +17,8 @@ import { ScheduleType } from '../../services/queueTemplates';
 import { EntrySchedule, TimerMode } from './QueueEntryList';
 import { SchedulingArea } from './SchedulingArea';
 import type { ParameterBinding } from '../parameters/types';
-import { IconButton } from './IconButton';
+import { Button, ConfirmDialog } from '../ui';
+import { EntryEditPanel } from './EntryEditPanel';
 import { RUN_NEXT_STOPPED_TEXT, RunNextSupport } from './runNext';
 import {
   applyDragMove,
@@ -98,29 +99,14 @@ export const QueueSchedulingAreas: React.FC<QueueSchedulingAreasProps> = ({
   const [selected, setSelected] = useState<string | undefined>(undefined);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
-  // Feature 185: the open Entry settings panels. A card moves to another area component when its schedule type
-  // changes, and React then creates it again. The open state therefore lives here, above the cards.
-  const [openEntryIds, setOpenEntryIds] = useState<ReadonlySet<string>>(() => new Set());
+  // Feature 210: the entry that the side panel edits, and the entry that the Remove menu item asks about.
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{ entryId: string; name: string } | null>(null);
 
-  const handleToggleOpen = (entryId: string) => {
-    setOpenEntryIds((current) => {
-      const next = new Set(current);
-      if (next.has(entryId)) next.delete(entryId);
-      else next.add(entryId);
-      return next;
-    });
-  };
-
-  // An entry that is gone loses its open state (rule D-07).
+  // An entry that is gone closes its panel (rule D-07).
   const knownEntryIds = useMemo(() => new Set(entries.map((e) => e.entryId)), [entries]);
   useEffect(() => {
-    setOpenEntryIds((current) => {
-      const stale = [...current].filter((id) => !knownEntryIds.has(id));
-      if (stale.length === 0) return current;
-      const next = new Set(current);
-      stale.forEach((id) => next.delete(id));
-      return next;
-    });
+    setEditingEntryId((current) => (current && !knownEntryIds.has(current) ? null : current));
   }, [knownEntryIds]);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -190,8 +176,14 @@ export const QueueSchedulingAreas: React.FC<QueueSchedulingAreasProps> = ({
     onReorderAndReassign(next);
   };
 
+  const editingCard = editingEntryId
+    ? CANONICAL_AREA_ORDER.flatMap((area) => areas[area]).find((card) => card.entryId === editingEntryId)
+    : undefined;
+
   return (
-    <section className="queue-entries scheduling-areas" aria-label="Queue sequences">
+    <section className="ui-card-block queue-sequences scheduling-areas" aria-label="Sequences">
+      <h3>Sequences</h3>
+      <p className="form-hint queue-sequences__hint">Drag a row to another group to change when it runs.</p>
       {runNext && !runNext.queueRunning && (
         <p className="form-hint scheduling-areas__run-next-hint">{RUN_NEXT_STOPPED_TEXT}.</p>
       )}
@@ -203,105 +195,26 @@ export const QueueSchedulingAreas: React.FC<QueueSchedulingAreasProps> = ({
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <div className="scheduling-areas__grid">
-          <div className="scheduling-areas__top">
+        <div className="queue-groups">
+          {CANONICAL_AREA_ORDER.map((areaId) => (
             <SchedulingArea
-              areaId="startOfExecution"
-              cards={areas.startOfExecution}
+              key={areaId}
+              areaId={areaId}
+              cards={areas[areaId]}
               disabled={disabled}
               activeId={activeId}
               overId={overId}
-              onRemove={onRemove}
+              onRemove={(entryId) => {
+                const card = areas[areaId].find((c) => c.entryId === entryId);
+                setRemoveTarget({ entryId, name: card?.label ?? entryId });
+              }}
               onReassign={handleReassign}
-              onTimerTimeChange={onTimerTimeChange}
-              onTimerModeChange={onTimerModeChange}
-              onTimerRelativeOffsetChange={onTimerRelativeOffsetChange}
               onToggleEnabled={onToggleEnabled}
-              parametersBySequenceId={parametersBySequenceId}
-              openEntryIds={openEntryIds}
-              onToggleOpen={handleToggleOpen}
-              onParameterValuesChange={onParameterValuesChange}
               runNext={runNext}
+              editingEntryId={editingEntryId}
+              onEdit={setEditingEntryId}
             />
-          </div>
-          <div className="scheduling-areas__body">
-            <div className="scheduling-areas__left">
-              <SchedulingArea
-                areaId="oncePerRun"
-                cards={areas.oncePerRun}
-                disabled={disabled}
-                activeId={activeId}
-                overId={overId}
-                onRemove={onRemove}
-                onReassign={handleReassign}
-                onTimerTimeChange={onTimerTimeChange}
-                onTimerModeChange={onTimerModeChange}
-                onTimerRelativeOffsetChange={onTimerRelativeOffsetChange}
-                onToggleEnabled={onToggleEnabled}
-                parametersBySequenceId={parametersBySequenceId}
-              openEntryIds={openEntryIds}
-              onToggleOpen={handleToggleOpen}
-                onParameterValuesChange={onParameterValuesChange}
-                runNext={runNext}
-              />
-              <SchedulingArea
-                areaId="scheduled"
-                cards={areas.scheduled}
-                disabled={disabled}
-                activeId={activeId}
-                overId={overId}
-                onRemove={onRemove}
-                onReassign={handleReassign}
-                onTimerTimeChange={onTimerTimeChange}
-                onTimerModeChange={onTimerModeChange}
-                onTimerRelativeOffsetChange={onTimerRelativeOffsetChange}
-                onToggleEnabled={onToggleEnabled}
-                parametersBySequenceId={parametersBySequenceId}
-              openEntryIds={openEntryIds}
-              onToggleOpen={handleToggleOpen}
-                onParameterValuesChange={onParameterValuesChange}
-                runNext={runNext}
-              />
-            </div>
-            <div className="scheduling-areas__right">
-              <SchedulingArea
-                areaId="beforeEachRun"
-                cards={areas.beforeEachRun}
-                disabled={disabled}
-                activeId={activeId}
-                overId={overId}
-                onRemove={onRemove}
-                onReassign={handleReassign}
-                onTimerTimeChange={onTimerTimeChange}
-                onTimerModeChange={onTimerModeChange}
-                onTimerRelativeOffsetChange={onTimerRelativeOffsetChange}
-                onToggleEnabled={onToggleEnabled}
-                parametersBySequenceId={parametersBySequenceId}
-              openEntryIds={openEntryIds}
-              onToggleOpen={handleToggleOpen}
-                onParameterValuesChange={onParameterValuesChange}
-                runNext={runNext}
-              />
-              <SchedulingArea
-                areaId="afterEveryStep"
-                cards={areas.afterEveryStep}
-                disabled={disabled}
-                activeId={activeId}
-                overId={overId}
-                onRemove={onRemove}
-                onReassign={handleReassign}
-                onTimerTimeChange={onTimerTimeChange}
-                onTimerModeChange={onTimerModeChange}
-                onTimerRelativeOffsetChange={onTimerRelativeOffsetChange}
-                onToggleEnabled={onToggleEnabled}
-                parametersBySequenceId={parametersBySequenceId}
-              openEntryIds={openEntryIds}
-              onToggleOpen={handleToggleOpen}
-                onParameterValuesChange={onParameterValuesChange}
-                runNext={runNext}
-              />
-            </div>
-          </div>
+          ))}
         </div>
       </DndContext>
 
@@ -315,18 +228,46 @@ export const QueueSchedulingAreas: React.FC<QueueSchedulingAreasProps> = ({
           disabled={disabled}
           onChange={(v) => setSelected(v)}
         />
-        <IconButton
+        <Button
           icon="add"
-          label="Add"
-          title="Add sequence"
           disabled={disabled || !selected}
           onClick={() => {
             if (!selected) return;
             onAdd(selected);
             setSelected(undefined);
           }}
-        />
+        >
+          Add
+        </Button>
       </div>
+
+      {editingCard && (
+        <EntryEditPanel
+          key={editingCard.entryId}
+          card={editingCard}
+          sequenceParameters={parametersBySequenceId.get(editingCard.sequenceId)}
+          disabled={disabled}
+          onClose={() => setEditingEntryId(null)}
+          onReassign={handleReassign}
+          onTimerTimeChange={onTimerTimeChange}
+          onTimerModeChange={onTimerModeChange}
+          onTimerRelativeOffsetChange={onTimerRelativeOffsetChange}
+          onParameterValuesChange={onParameterValuesChange}
+        />
+      )}
+
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        title={`Remove ${removeTarget?.name ?? ''} from this queue?`}
+        message="The entry is removed from the queue. The sequence is not deleted."
+        confirmText="Remove"
+        danger
+        onCancel={() => setRemoveTarget(null)}
+        onConfirm={() => {
+          if (removeTarget) onRemove(removeTarget.entryId);
+          setRemoveTarget(null);
+        }}
+      />
     </section>
   );
 };

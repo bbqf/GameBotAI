@@ -48,11 +48,13 @@ const openEditAndAssociate = async () => {
   render(<QueuesPage />);
   await screen.findByText('Daily');
   fireEvent.click(screen.getByText('Daily'));
-  await screen.findByText('Edit Queue');
-  fireEvent.click(screen.getByText('(no template)'));
-  const area = await screen.findByRole('region', { name: 'Load template' });
+  await screen.findByRole('heading', { name: 'Daily', level: 2 });
+  fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
+  const area = screen.getByRole('form', { name: 'Save to template' });
   fireEvent.change(within(area).getByLabelText('Template name'), { target: { value: 'Daily Farm' } });
-  fireEvent.click(within(area).getByText('Rename'));
+  // After the save the server gives the link of the template.
+  getQueueMock.mockResolvedValue({ ...((await getQueueMock('q1')) as any), linkedTemplateId: 't1', linkedTemplateName: 'Daily Farm' });
+  fireEvent.click(within(area).getByRole('button', { name: 'Save' }));
   // Wait for the save to complete (association set) — the inline success confirmation appears.
   await screen.findByText('Template "Daily Farm" saved successfully.');
   // Order-aware save (feature 061) persists the entry order via replaceQueueEntries; the reload
@@ -60,13 +62,21 @@ const openEditAndAssociate = async () => {
   replaceEntriesMock.mockClear();
 };
 
+/** Opens the menu of the header and chooses "Reload from template". */
+const reloadFromMenu = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for Daily' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Reload from template' }));
+};
+
 describe('QueuesPage reload template', () => {
-  it('disables Reload Template when no template is associated', async () => {
+  it('has no menu item "Reload from template" when no template is associated', async () => {
     render(<QueuesPage />);
     await screen.findByText('Daily');
     fireEvent.click(screen.getByText('Daily'));
-    await screen.findByText('Edit Queue');
-    expect(screen.getByRole('button', { name: 'Reload Template' })).toBeDisabled();
+    await screen.findByRole('heading', { name: 'Daily', level: 2 });
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Daily' }));
+    expect(screen.queryByRole('menuitem', { name: 'Reload from template' })).not.toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Duplicate' })).toBeInTheDocument();
   });
 
   it('prompts before replacing divergent non-empty entries, then applies on confirm', async () => {
@@ -76,8 +86,8 @@ describe('QueuesPage reload template', () => {
     } as any);
     await openEditAndAssociate();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reload Template' }));
-    const confirm = await screen.findByRole('region', { name: 'Reload template' });
+    reloadFromMenu();
+    const confirm = await screen.findByRole('dialog', { name: 'Reload template' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Reload' }));
 
     await waitFor(() => expect(replaceEntriesMock).toHaveBeenCalledWith('q1', ['seq-x']));
@@ -90,8 +100,8 @@ describe('QueuesPage reload template', () => {
     } as any);
     await openEditAndAssociate();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reload Template' }));
-    const confirm = await screen.findByRole('region', { name: 'Reload template' });
+    reloadFromMenu();
+    const confirm = await screen.findByRole('dialog', { name: 'Reload template' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
 
     expect(replaceEntriesMock).not.toHaveBeenCalled();
@@ -107,9 +117,9 @@ describe('QueuesPage reload template', () => {
     } as any);
     await openEditAndAssociate();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reload Template' }));
+    reloadFromMenu();
     await waitFor(() => expect(getTemplateMock).toHaveBeenCalled());
-    expect(screen.queryByRole('region', { name: 'Reload template' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Reload template' })).not.toBeInTheDocument();
     expect(replaceEntriesMock).not.toHaveBeenCalled();
   });
 
@@ -121,16 +131,16 @@ describe('QueuesPage reload template', () => {
     } as any);
     await openEditAndAssociate();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reload Template' }));
+    reloadFromMenu();
     await waitFor(() => expect(replaceEntriesMock).toHaveBeenCalledWith('q1', ['seq-x']));
-    expect(screen.queryByRole('region', { name: 'Reload template' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Reload template' })).not.toBeInTheDocument();
   });
 
   it('reports when the associated template is no longer available', async () => {
     await openEditAndAssociate();
     listTemplatesMock.mockResolvedValue([] as any);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reload Template' }));
+    reloadFromMenu();
     expect(await screen.findByText('Template "Daily Farm" is no longer available.')).toBeInTheDocument();
     expect(replaceEntriesMock).not.toHaveBeenCalled();
   });

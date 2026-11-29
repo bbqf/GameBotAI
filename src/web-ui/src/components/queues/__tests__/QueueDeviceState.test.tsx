@@ -11,9 +11,9 @@ describe('QueueDeviceState (feature 199)', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows "Device: live" and nothing else for a live device', () => {
-    render(<QueueDeviceState liveness={{ state: 'live' }} recoveryOn={true} />);
-    expect(screen.getByRole('status')).toHaveTextContent(/^Device: live$/);
+  it('shows nothing for a live device, because the Queue card shows "Live" (feature 210)', () => {
+    const { container } = render(<QueueDeviceState liveness={{ state: 'live' }} recoveryOn={true} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('shows the reason, the alert state, and the recovery state of a not-live device', () => {

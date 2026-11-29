@@ -206,32 +206,6 @@
     margin: var(--gb-space-3) 0;
   }
 
-  .phone-queue-detail__name {
-    margin: var(--gb-space-3) 0 0;
-    overflow-wrap: anywhere;
-  }
-
-  .phone-queue-activity {
-    display: flex;
-    flex-direction: column;
-    gap: var(--gb-space-1);
-    min-width: 0;
-    margin: var(--gb-space-3) 0;
-    padding: var(--gb-space-3);
-    border: 1px solid var(--gb-color-border);
-    border-radius: var(--gb-radius-md);
-    background: var(--gb-color-surface);
-    overflow-wrap: anywhere;
-  }
-
-  .phone-queue-activity p {
-    margin: 0;
-  }
-
-  .phone-queue-activity__label {
-    color: var(--gb-color-muted);
-  }
-
   .phone-card__summary {
     display: block;
     max-width: 100%;
@@ -242,39 +216,57 @@
     white-space: nowrap;
   }
 
+  /* Feature 210: the queue detail page of the phone. Cards, group titles, and 64 px rows. Tokens only. */
+  .phone-queue-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gb-space-3);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .phone-queue-detail .ui-card-block {
+    min-width: 0;
+  }
+
+  .phone-queue-activity {
+    overflow-wrap: anywhere;
+  }
+
+  .phone-sequences__title {
+    margin: var(--gb-space-3) 0 var(--gb-space-1);
+    color: var(--gb-color-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    list-style: none;
+    text-transform: uppercase;
+  }
+
+  .phone-sequences__list {
+    gap: 0;
+  }
+
+  /* One entry row. It is 64 px high. The text area opens the entry page. */
   .phone-schedule-row {
-    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: var(--gb-space-2);
+    box-sizing: border-box;
+    min-height: var(--gb-size-row-phone);
+    border-bottom: 1px solid var(--gb-color-border);
   }
 
   .phone-schedule-row--disabled .phone-card__title {
     color: var(--gb-color-muted);
   }
 
-  .phone-schedule-row input[type="checkbox"] {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  /* Feature 185: a row with an entry ID opens the entry page. The whole text area is the tap target (44 px or more). */
   .phone-schedule-row__open {
-    position: relative;
-    padding-right: 24px;
     cursor: pointer;
   }
 
-  /* The mark is not the only signal: the button has a name, and the chevron shows that the row opens. */
-  .phone-schedule-row__chevron {
-    position: absolute;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--gb-color-muted);
-    font-size: 1.25rem;
-    line-height: 1;
-  }
-
   .phone-schedule-row__open:focus-visible {
-    outline: 2px solid var(--gb-color-primary, #2563eb);
+    outline: 3px solid var(--gb-color-focus);
     outline-offset: 2px;
   }
 
@@ -284,23 +276,60 @@
     white-space: normal;
   }
 
+  .phone-schedule-row > svg {
+    flex: 0 0 auto;
+    color: var(--gb-color-muted);
+  }
+
+  .phone-schedule-row .ui-toggle {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+
+  /* The switch of a row has a hit area of 44 x 44 px. The track (40 x 24 px) is drawn inside it. */
+  .app--phone .phone-schedule-row button.ui-toggle__switch[role="switch"] {
+    width: 52px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    background: transparent;
+  }
+
+  .phone-schedule-row .ui-toggle__switch::before {
+    content: '';
+    position: absolute;
+    top: 10px;
+    left: 6px;
+    width: 40px;
+    height: 24px;
+    border-radius: 12px;
+    background: var(--gb-color-border-strong);
+  }
+
+  .phone-schedule-row .ui-toggle__switch--on::before {
+    background: var(--gb-color-primary);
+  }
+
+  .phone-schedule-row .ui-toggle__switch::after {
+    display: none;
+  }
+
+  .phone-schedule-row .ui-toggle__knob {
+    top: 13px;
+    left: 9px;
+    z-index: 1;
+  }
+
   .phone-queue-detail button {
     min-height: 44px;
     min-width: 44px;
   }
 
-  /* Feature 184: the Run next icon button of a schedule row. It is 44 x 44 px and keeps its place when the name is long. */
-  .phone-schedule-row .icon-button {
-    flex: 0 0 auto;
-    width: 44px;
-    height: 44px;
-    margin: 0;
-    padding: 0;
-    border: 1px solid currentColor;
-    border-radius: var(--gb-radius-md);
-    background: transparent;
-    box-shadow: none;
-    color: inherit;
+  /* The footer bar sits above the tab bar. */
+  .phone-queue-detail .ui-footer-bar,
+  .phone-entry-page .ui-footer-bar {
+    bottom: calc(var(--gb-size-row-phone) + env(safe-area-inset-bottom));
+    margin: 0 calc(-1 * var(--gb-space-3));
   }
 
   .phone-stale {

@@ -14,32 +14,6 @@
   min-width: 44px;
 }
 
-.phone-entry-page__back {
-  align-self: flex-start;
-}
-
-.phone-entry-page__name {
-  margin: 0;
-}
-
-.phone-entry-page__queue {
-  margin: 0;
-  color: var(--gb-color-muted);
-  font-size: 0.8125rem;
-}
-
-.phone-entry-page__schedule {
-  padding: var(--gb-space-3);
-  border: 1px solid var(--gb-color-border);
-  border-radius: var(--gb-radius-md);
-  background: var(--gb-color-surface);
-}
-
-.phone-entry-page__label,
-.phone-entry-page__off {
-  color: var(--gb-color-muted);
-}
-
 .phone-entry-page__stored {
   margin: 0;
   padding-left: var(--gb-space-4, 1rem);
@@ -119,21 +93,3 @@
   margin: 0;
 }
 
-.phone-entry-page__save {
-  align-self: stretch;
-}
-
-/* The keep-or-discard dialog (rule E-08). */
-.phone-entry-page__dialog {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gb-space-2);
-  padding: var(--gb-space-3);
-  border: 1px solid var(--gb-color-border-strong, var(--gb-color-border));
-  border-radius: var(--gb-radius-md);
-  background: var(--gb-color-surface);
-}
-
-.phone-entry-page__dialog p {
-  margin: 0;
-}

@@ -5,6 +5,7 @@ import {
   upgradeQueueTemplate,
   TemplateUpgradePreview
 } from '../../services/queueTemplates';
+import { Button } from '../ui';
 import './TemplateUpgradePanel.css';
 
 export type TemplateUpgradePanelProps = {
@@ -111,9 +112,9 @@ export const TemplateUpgradePanel: React.FC<TemplateUpgradePanelProps> = ({ temp
           )}
           <div className="template-upgrade__actions">
             {preview.unmatched.length === 0 && (
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void confirm()}>Confirm upgrade</button>
+              <Button variant="primary" disabled={busy} onClick={() => void confirm()}>Confirm upgrade</Button>
             )}
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
+            <Button disabled={busy} onClick={() => setPreview(null)}>Cancel</Button>
           </div>
         </div>
       )}

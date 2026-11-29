@@ -41,25 +41,28 @@ describe('Run next button of a row (feature 184, contracts/editor-icons-contract
     expect(button.textContent).toBe('');
   });
 
+  // Feature 210: the row shows the state once, at the end of its detail line; the tooltip keeps the full reason.
   it.each([
-    ['queued', 'Queued to run next'],
-    ['running', 'Running'],
-  ] as const)('shows an off button and the row text "%s" for the state', (state, text) => {
+    ['queued', 'Queued to run next', 'Queued'],
+    ['running', 'Running', 'Running'],
+  ] as const)('shows an off button with the reason "%s" and the state in the detail line', (state, reason, stateText) => {
     renderRow('a', support(state));
 
     const button = screen.getByRole('button', { name: 'Run next A' });
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute('title', text);
-    expect(within(screen.getByTestId('queue-entry')).getByText(text)).toBeInTheDocument();
+    expect(button).toHaveAttribute('title', reason);
+    const row = screen.getByTestId('queue-entry');
+    expect(within(row).getByTestId('schedule-summary').textContent).toMatch(new RegExp(` · ${stateText}$`));
+    expect(within(row).queryByRole('status')).toBeNull();
   });
 
-  it('shows an off button and the text "Scheduled" for a scheduled entry', () => {
+  it('shows an off button and the state "Scheduled" in the detail line for a scheduled entry', () => {
     renderRow('a', support('scheduled'));
 
     const button = screen.getByRole('button', { name: 'Run next A' });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('title', 'Scheduled. Use the timer to change it.');
-    expect(within(screen.getByTestId('queue-entry')).getByText('Scheduled')).toBeInTheDocument();
+    expect(within(screen.getByTestId('queue-entry')).getByTestId('schedule-summary').textContent).toMatch(/ · Scheduled$/);
   });
 
   it('calls onRunNext once with the entry ID for a press', () => {

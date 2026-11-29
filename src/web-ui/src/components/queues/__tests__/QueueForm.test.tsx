@@ -12,22 +12,17 @@ const baseValue: QueueFormValue = { name: '', emulatorSerial: '', cycleExecution
 const renderForm = (overrides: Partial<React.ComponentProps<typeof QueueForm>> = {}) => {
   const onChange = jest.fn();
   const onSubmit = jest.fn();
-  const onCancel = jest.fn();
   render(
     <QueueForm
       mode={overrides.mode ?? 'create'}
       value={overrides.value ?? baseValue}
       onChange={onChange}
       onSubmit={onSubmit}
-      onCancel={onCancel}
       fieldErrors={overrides.fieldErrors}
-      formError={overrides.formError}
-      templateControls={overrides.templateControls}
       gameControls={overrides.gameControls}
-      running={overrides.running}
     />
   );
-  return { onChange, onSubmit, onCancel };
+  return { onChange, onSubmit };
 };
 
 describe('QueueForm', () => {
@@ -47,73 +42,54 @@ describe('QueueForm', () => {
     expect(screen.queryByText(/bound emulator cannot be changed/i)).not.toBeInTheDocument();
   });
 
-  it('says when the settings apply for a running queue, and keeps the emulator read-only', () => {
-    renderForm({ mode: 'edit', running: true, value: { ...baseValue, name: 'Farm', emulatorSerial: 'emu-9' } });
-    expect(screen.getByText('Settings apply at the next start. Smart scheduling applies to the next booking. Device recovery applies within 1 minute.')).toBeInTheDocument();
+  it('keeps the emulator read-only for a running queue and the other fields editable', () => {
+    renderForm({ mode: 'edit', value: { ...baseValue, name: 'Farm', emulatorSerial: 'emu-9' } });
     expect(screen.getByLabelText('Emulator *')).toBeDisabled();
-    expect(screen.getByLabelText('Cycle execution')).not.toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Cycle execution' })).not.toBeDisabled();
     expect(screen.getByLabelText('Name *')).not.toBeDisabled();
   });
 
-  it('shows the settings note once, after the Save button', () => {
-    renderForm({ mode: 'edit', running: true, value: { ...baseValue, name: 'Farm', emulatorSerial: 'emu-9' } });
-    const note = screen.getByText('Settings apply at the next start. Smart scheduling applies to the next booking. Device recovery applies within 1 minute.');
-    const save = screen.getByRole('button', { name: 'Save' });
-    expect(screen.getAllByText('Settings apply at the next start. Smart scheduling applies to the next booking. Device recovery applies within 1 minute.')).toHaveLength(1);
-    expect(save.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it('shows the three cards', () => {
+    renderForm();
+    expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Run' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Emulator instance and recovery' })).toBeInTheDocument();
   });
 
-  it('shows no settings note for a stopped queue or in create mode', () => {
-    renderForm({ mode: 'edit', value: { ...baseValue, name: 'Farm', emulatorSerial: 'emu-9' } });
-    expect(screen.queryByText('Settings apply at the next start. Smart scheduling applies to the next booking. Device recovery applies within 1 minute.')).not.toBeInTheDocument();
-  });
-
-  it('renders slots in the new order: emulator → cycle → game → Save → separator → template section', () => {
+  it('renders the Game field in edit mode only, after the emulator and before the cycle switch', () => {
     renderForm({
       mode: 'edit',
       value: { ...baseValue, name: 'Farm', emulatorSerial: 'emu-9' },
       gameControls: <div data-testid="slot-game" />,
-      templateControls: <div data-testid="slot-templates" />,
     });
     const emulator = screen.getByLabelText('Emulator *');
-    const cycle = screen.getByLabelText('Cycle execution');
+    const cycle = screen.getByRole('switch', { name: 'Cycle execution' });
     const game = screen.getByTestId('slot-game');
-    const save = screen.getByText('Save');
-    const templates = screen.getByTestId('slot-templates');
-
     const follows = (a: Node, b: Node) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(follows(emulator, cycle)).toBe(true);
-    expect(follows(cycle, game)).toBe(true);
-    expect(follows(game, save)).toBe(true);
-    expect(follows(save, templates)).toBe(true);
+    expect(follows(emulator, game)).toBe(true);
+    expect(follows(game, cycle)).toBe(true);
   });
 
-  it('does not render the edit-only slots in create mode', () => {
-    renderForm({
-      mode: 'create',
-      templateControls: <div data-testid="slot-templates" />,
-      gameControls: <div data-testid="slot-game" />,
-    });
-    expect(screen.queryByTestId('slot-templates')).not.toBeInTheDocument();
+  it('does not render the Game field in create mode', () => {
+    renderForm({ mode: 'create', gameControls: <div data-testid="slot-game" /> });
     expect(screen.queryByTestId('slot-game')).not.toBeInTheDocument();
   });
 
-  it('renders field and form errors', () => {
-    renderForm({ fieldErrors: { name: 'Name is required' }, formError: 'Boom' });
+  it('renders the field errors', () => {
+    renderForm({ fieldErrors: { name: 'Name is required' } });
     expect(screen.getByText('Name is required')).toBeInTheDocument();
-    expect(screen.getByText('Boom')).toBeInTheDocument();
   });
 
-  it('calls onSubmit when the form is submitted', () => {
+  it('calls onSubmit when Enter is pressed in the name field', () => {
     const { onSubmit } = renderForm({ value: { ...baseValue, name: 'Farm', emulatorSerial: 'emu-1' } });
-    fireEvent.click(screen.getByText('Save'));
+    fireEvent.keyDown(screen.getByLabelText('Name *'), { key: 'Enter' });
     expect(onSubmit).toHaveBeenCalled();
   });
 
   it('emits cycle execution toggle changes', () => {
     const { onChange } = renderForm();
-    fireEvent.click(screen.getByLabelText('Cycle execution'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Cycle execution' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ cycleExecution: true }));
   });
 
@@ -121,8 +97,15 @@ describe('QueueForm', () => {
 
   it('emits pause-when-idle toggle changes', () => {
     const { onChange } = renderForm();
-    fireEvent.click(screen.getByLabelText('Pause game when idle'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Pause game when idle' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ pauseWhenIdle: true }));
+  });
+
+  it('hides the recovery fields while the switch is off, and keeps their values in the form value', () => {
+    const { onChange } = renderForm({ value: { ...baseValue, recoveryAfterMinutes: 7 } });
+    expect(screen.queryByLabelText('Recovery wait minutes')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ deviceRecoveryOn: true, recoveryAfterMinutes: 7 }));
   });
 
   it('hides the threshold input while idle-pause is disabled', () => {
@@ -142,8 +125,8 @@ describe('QueueForm', () => {
 
   it('reflects and toggles resume-after-service-restart', () => {
     const { onChange } = renderForm({ value: { ...baseValue, resumeOnServiceStart: true } });
-    const box = screen.getByLabelText('Resume after service restart') as HTMLInputElement;
-    expect(box).toBeChecked();
+    const box = screen.getByRole('switch', { name: 'Resume after service restart' });
+    expect(box).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(box);
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ resumeOnServiceStart: false }));
   });
@@ -152,13 +135,13 @@ describe('QueueForm', () => {
 
   it('shows the smart scheduling switch off by default and hides the window', () => {
     renderForm();
-    expect(screen.getByLabelText('Smart scheduling')).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Smart scheduling' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByLabelText('Window (minutes)')).not.toBeInTheDocument();
   });
 
   it('emits the smart scheduling switch change', () => {
     const { onChange } = renderForm();
-    fireEvent.click(screen.getByLabelText('Smart scheduling'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Smart scheduling' }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ smartScheduling: true }));
   });
 
@@ -209,8 +192,8 @@ describe('QueueForm', () => {
   describe('device recovery option', () => {
     it('shows the option off for a new queue, with no fields', () => {
       renderForm();
-      expect(screen.getByLabelText('Device recovery')).not.toBeChecked();
-      expect(screen.getByText('Reboot the instance when the device is not live')).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: 'Device recovery' })).toHaveAttribute('aria-checked', 'false');
+      expect(screen.getByText(/Reboot the instance when the device is not live/)).toBeInTheDocument();
       expect(screen.queryByLabelText('Recovery wait minutes')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Recovery maximum attempts')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Recovery time between attempts minutes')).not.toBeInTheDocument();
@@ -218,7 +201,7 @@ describe('QueueForm', () => {
 
     it('emits the change of the option', () => {
       const { onChange } = renderForm();
-      fireEvent.click(screen.getByLabelText('Device recovery'));
+      fireEvent.click(screen.getByRole('switch', { name: 'Device recovery' }));
       expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ deviceRecoveryOn: true }));
     });
 
@@ -246,7 +229,7 @@ describe('QueueForm', () => {
       expect(screen.getByText('Enter a whole number from 1 to 5.')).toBeInTheDocument();
       expect(screen.getByText('Enter 0 minutes or more.')).toBeInTheDocument();
       expect(screen.getByLabelText('Recovery wait minutes')).toHaveAttribute('aria-invalid', 'true');
-      expect(screen.getByLabelText('Device recovery')).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByRole('switch', { name: 'Device recovery' })).toHaveAttribute('aria-invalid', 'true');
     });
   });
 });
