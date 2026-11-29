@@ -142,17 +142,19 @@ describe('executionLogGrid helpers', () => {
       expect(projectEntryRow(command, 'x').expandable).toBe(false);
     });
 
-    it('maps a queue run to the "Queue" type and treats it as expandable', () => {
+    it('maps a queue run to the "Queue" type and treats it as expandable when it has steps', () => {
       const queueRun = {
         ...entry,
         executionType: 'queue',
-        childCount: 0,
+        childCount: 3,
         objectRef: { objectType: 'queue', objectId: 'q-1', displayNameSnapshot: 'Daily Farm' },
         summary: "Queue 'Daily Farm' completed full run: 3 sequence(s) executed."
       } as ExecutionLogEntryDto;
       const row = projectEntryRow(queueRun, 'x');
       expect(row.type).toBe('Queue');
       expect(row.expandable).toBe(true);
+      // Feature 212: a run with no steps has no expand button.
+      expect(projectEntryRow({ ...queueRun, childCount: 0 } as ExecutionLogEntryDto, 'x').expandable).toBe(false);
     });
 
     // Feature 084: rotation links let an operator walk a long run's chain of segments.

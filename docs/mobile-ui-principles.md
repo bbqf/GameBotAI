@@ -1,6 +1,6 @@
 # Mobile UI Principles
 
-Last reviewed: 2026-11-29 (features 139, 140, 171, 173, 184, 185, 202, 204, 205, and 210)
+Last reviewed: 2026-11-29 (features 139, 140, 171, 173, 184, 185, 202, 204, 205, 210, and 212)
 
 Each UI feature must state its **phone support level** and follow these rules. Reviewers use the checklist at the end.
 
@@ -103,6 +103,7 @@ The queue detail shows what the queue does now and what it will do next.
 - The bottom bar has 4 icon tabs: Queues, Monitor, Alerts, and More. More opens the More page (`?area=more`). A page that
   More lists (Configuration, Gamepacks, Update) shows a back arrow that opens More with one new history entry
   (feature 205).
+- Feature 212: Configuration, Gamepacks, and Update use the shared parts. Rows are 64 px. The Configuration edit panel is a full page with the app bar back arrow and a footer bar. Update has the footer bar "Check" and "Install <version>". Gamepacks has "Refresh" at the top of the page.
 - The first screen of the session has `history.state.idx` = 0. Back from it leaves the application.
 - The on-screen back control of the queue detail calls `history.back()`. On the first entry it replaces the entry with the queue list.
 - A phone link to a `hidden` area (`?area=execution` or `/execution`) shows Queues and replaces the entry.

@@ -35,7 +35,7 @@ describe('TokenGate', () => {
       />
     );
 
-    const baseUrlInput = screen.getByLabelText('API Base URL');
+    const baseUrlInput = screen.getByLabelText('Service address');
     fireEvent.change(baseUrlInput, { target: { value: 'http://api' } });
 
     expect(getBaseUrl).toHaveBeenCalled();
@@ -43,7 +43,7 @@ describe('TokenGate', () => {
     expect(onBaseUrlChange).toHaveBeenCalledWith('http://api');
     expect(baseUrl$.subscribe).toHaveBeenCalled();
 
-    const rememberCheckbox = screen.getByRole('checkbox');
+    const rememberCheckbox = screen.getByRole('switch', { name: 'Remember the token' });
     fireEvent.click(rememberCheckbox);
 
     expect(onRememberChange).toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe('TokenGate', () => {
       />
     );
 
-    const rememberCheckbox = screen.getByRole('checkbox');
+    const rememberCheckbox = screen.getByRole('switch', { name: 'Remember the token' });
     fireEvent.click(rememberCheckbox);
 
     expect(onRememberChange).toHaveBeenCalled();

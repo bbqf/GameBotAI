@@ -86,29 +86,29 @@ describe('ExecutionLogsPage grid', () => {
 
   // --- US1: single full-width grid replaces the split list/detail layout ---
 
-  it('renders a single grid with the six columns and no separate detail panel', async () => {
+  it('renders a single grid with the seven columns and no separate detail panel', async () => {
     render(<ExecutionLogsPage />);
     await screen.findByText('My Sequence');
 
     const headers = screen.getAllByRole('columnheader');
-    expect(headers).toHaveLength(6);
-    expect(screen.getByRole('button', { name: 'Timestamp' })).toBeInTheDocument();
+    expect(headers).toHaveLength(7);
+    expect(screen.getByRole('button', { name: 'Time' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Name' })).toBeInTheDocument();
     expect(screen.getByText('Type')).toBeInTheDocument();
-    expect(screen.getByText('Additional information')).toBeInTheDocument();
+    expect(screen.getByText('Result')).toBeInTheDocument();
 
     // The former Execution Detail panel is gone.
     expect(screen.queryByText('Execution details')).not.toBeInTheDocument();
     expect(screen.queryByText('Related objects')).not.toBeInTheDocument();
   });
 
-  it('shows top-level type, status and summary in the additional-information column', async () => {
+  it('shows top-level type, status and summary in the result column', async () => {
     render(<ExecutionLogsPage />);
     await screen.findByText('My Sequence');
 
     const row = rowOf('My Sequence');
     expect(within(row).getByText('Sequence')).toBeInTheDocument();
-    expect(within(row).getByText('success')).toBeInTheDocument();
+    expect(within(row).getByText('Done')).toBeInTheDocument();
     expect(within(row).getByText("Sequence 'My Sequence' success with 1 step executed.")).toBeInTheDocument();
   });
 

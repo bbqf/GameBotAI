@@ -3,6 +3,7 @@ import {
   ExecutionTreeNodeDto,
   ExecutionTreeNodeKind
 } from '../services/executionLogsApi';
+import { capitalize } from './settingsText';
 
 // A single line in the unified execution-logs grid. Top-level executions and
 // nested sub-elements both project onto this shape so every level shares the
@@ -110,10 +111,10 @@ const rotationNote = (entry: ExecutionLogEntryDto): string => {
 export const projectEntryRow = (entry: ExecutionLogEntryDto, timestamp: string): GridRow => ({
   key: entry.id,
   depth: 0,
-  expandable: entry.executionType === 'sequence' || entry.executionType === 'queue' || entry.childCount > 0,
+  expandable: entry.childCount > 0,
   timestamp,
   name: entry.objectRef.displayNameSnapshot,
-  type: typeLabel(entry.executionType),
+  type: capitalize(typeLabel(entry.executionType)),
   status: entry.finalStatus,
   info: `${entry.summary}${rotationNote(entry)}`,
   origin: entry.origin ?? undefined
@@ -134,7 +135,7 @@ export const projectNodeRow = (
   expandable: node.children.length > 0,
   timestamp,
   name: node.label,
-  type: typeLabel(node.nodeKind),
+  type: capitalize(typeLabel(node.nodeKind)),
   status: node.status,
   info: composeInfo(node)
 });

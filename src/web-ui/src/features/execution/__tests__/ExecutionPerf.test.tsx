@@ -64,7 +64,7 @@ describe('Execution UI perf checks', () => {
     mockStopSession.mockResolvedValue(true as any);
   });
 
-  it(`renders banner and running list under ${perfThresholdMs}ms after data arrives`, async () => {
+  it(`renders the session list under ${perfThresholdMs}ms after data arrives`, async () => {
     const commandsDeferred = deferred<typeof commandWithConnectStep[]>();
     const sessionsDeferred = deferred<typeof runningSession[]>();
 
@@ -76,7 +76,7 @@ describe('Execution UI perf checks', () => {
     commandsDeferred.resolve([commandWithConnectStep as any]);
     sessionsDeferred.resolve([runningSession as any]);
 
-    await screen.findByText(/Cached session: sess-123/i);
+    await screen.findByRole('list', { name: 'Running sessions' });
 
     const start = performance.now();
     await screen.findByRole('heading', { name: /Running sessions/i });

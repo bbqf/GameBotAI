@@ -42,11 +42,11 @@ describe('ExecutionLogsPage', () => {
     render(<ExecutionLogsPage />);
 
     expect(await screen.findByText('Alpha Command')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Timestamp' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Time' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Name' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Status' })).toBeInTheDocument();
     expect(screen.getByText('Type')).toBeInTheDocument();
-    expect(screen.getByText('Additional information')).toBeInTheDocument();
+    expect(screen.getByText('Result')).toBeInTheDocument();
 
     await waitFor(() => expect(listExecutionLogsMock).toHaveBeenCalledWith(expect.objectContaining({
       sortBy: 'timestamp',
@@ -85,8 +85,8 @@ describe('ExecutionLogsPage', () => {
 
     render(<ExecutionLogsPage />);
 
-    fireEvent.change(screen.getByLabelText('Object name'), { target: { value: 'a' } });
-    fireEvent.change(screen.getByLabelText('Object name'), { target: { value: 'bravo' } });
+    fireEvent.change(screen.getByLabelText('Filter by name'), { target: { value: 'a' } });
+    fireEvent.change(screen.getByLabelText('Filter by name'), { target: { value: 'bravo' } });
 
     await screen.findByText('Bravo Command');
 
@@ -190,7 +190,7 @@ describe('ExecutionLogsPage', () => {
     expect(await screen.findByText('Alpha Command')).toBeInTheDocument();
     expect(screen.getByText(new Date('2026-03-02T11:57:00.000Z').toLocaleString())).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Timestamp display'), { target: { value: 'relative' } });
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: 'relative' } });
     expect(await screen.findByText('3m ago')).toBeInTheDocument();
   });
 });

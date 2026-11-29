@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { TokenGate } from '../components/TokenGate';
-import { CollapsibleSection } from '../components/CollapsibleSection';
 import { ConfigParameterList } from '../components/ConfigParameterList';
 import { ConfigFileSection } from '../components/ConfigFileSection';
 import { getConfigSnapshot, updateParameters, reorderParameters } from '../services/config';
@@ -9,6 +8,10 @@ import { ApiError } from '../lib/api';
 import { useLayoutMode } from '../hooks/useLayoutMode';
 import { useAuthStatus } from '../lib/authStatus';
 import { SignInDevicesSection } from '../components/auth/SignInDevicesSection';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
+import './SettingsPages.css';
 
 export const CONFIGURATION_AREA_PATH = '/configuration';
 
@@ -19,15 +22,22 @@ type ConfigurationPageProps = {
   onBaseUrlChange: (url: string) => void;
 };
 
+const POLICY_FILES = [
+  { fileName: 'execution-log-policy.json', title: 'Execution log policy' },
+  { fileName: 'logging-policy.json', title: 'Logging policy' },
+] as const;
+
 export const ConfigurationPage: React.FC<ConfigurationPageProps> = ({ token, onTokenChange, onRememberChange, onBaseUrlChange }) => {
   const phone = useLayoutMode() === 'phone';
-  // The section of the sign-in devices shows only when the sign-in function is on (feature 187).
+  // The card of the sign-in devices shows only when the sign-in function is on (feature 187).
   const signInEnabled = useAuthStatus().status?.signInEnabled === true;
   const [params, setParams] = useState<ConfigurationParameter[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [applyError, setApplyError] = useState<string | null>(null);
-  const [dirty, setDirty] = useState(false);
+  const [openFile, setOpenFile] = useState<string | null>(null);
+  const [fileCounts, setFileCounts] = useState<Record<string, number>>({});
+  // True while an edit panel is open. On a phone the panel is a full page, so the other cards hide.
+  const [editing, setEditing] = useState(false);
 
   const fetchConfig = useCallback(async () => {
     setLoading(true);
@@ -44,27 +54,12 @@ export const ConfigurationPage: React.FC<ConfigurationPageProps> = ({ token, onT
 
   useEffect(() => { fetchConfig(); }, [fetchConfig]);
 
-  // Track dirty state for beforeunload warning
-  useEffect(() => {
-    if (!dirty) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty]);
-
   const handleApply = useCallback(async (updates: Record<string, string | null>) => {
-    setApplyError(null);
-    setDirty(true);
     try {
       const snap = await updateParameters(updates);
       setParams(Object.values(snap.parameters));
-      setDirty(false);
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Failed to apply changes';
-      setApplyError(msg);
-      throw err; // Let ConfigParameterList keep edits on failure
+      throw err instanceof ApiError ? err : new Error('Failed to apply changes');
     }
   }, []);
 
@@ -87,30 +82,41 @@ export const ConfigurationPage: React.FC<ConfigurationPageProps> = ({ token, onT
     }
   }, [params]);
 
+  const policyDetail = (fileName: string): string => {
+    const count = fileCounts[fileName];
+    if (count === undefined) return fileName;
+    return `${fileName} · ${count} ${count === 1 ? 'parameter' : 'parameters'}`;
+  };
+
   return (
-    <div className="configuration-view">
-      {/* On a phone the token field opens by default, because a new phone needs the token first. */}
-      <CollapsibleSection title="Backend Connection" defaultOpen={phone}>
+    <div className={`configuration-view${editing ? ' configuration-view--editing' : ''}`}>
+      {!phone && <PageHeader title="Configuration" />}
+
+      <section className="ui-card-block config-card" aria-label="Connection">
+        <h3 className="config-hide-when-editing">Connection</h3>
         <TokenGate
           token={token}
           onTokenChange={onTokenChange}
           onRememberChange={onRememberChange}
           onBaseUrlChange={onBaseUrlChange}
         />
-      </CollapsibleSection>
+      </section>
 
       {signInEnabled && (
-        <CollapsibleSection title="Sign-in devices" defaultOpen={phone}>
+        <section className="ui-card-block config-card" aria-label="Sign-in devices">
+          <h3 className="config-hide-when-editing">Sign-in devices</h3>
           <SignInDevicesSection />
-        </CollapsibleSection>
+        </section>
       )}
 
-      <CollapsibleSection title="Main Configuration" defaultOpen>
+      <section className="ui-card-block config-card" aria-label="Parameters">
+        <h3 className="config-hide-when-editing">Parameters</h3>
+        <p className="form-hint config-hide-when-editing">Drag a row to change the order.</p>
         {loading && <p>Loading configuration…</p>}
         {fetchError && (
           <div className="config-fetch-error">
             <p className="form-error" role="alert">{fetchError}</p>
-            <button onClick={fetchConfig}>Retry</button>
+            <Button variant="secondary" onClick={fetchConfig}>Retry</Button>
           </div>
         )}
         {!loading && !fetchError && (
@@ -118,18 +124,44 @@ export const ConfigurationPage: React.FC<ConfigurationPageProps> = ({ token, onT
             parameters={params}
             onApply={handleApply}
             onReorder={handleReorder}
-            applyError={applyError}
+            onEditingChange={setEditing}
           />
         )}
-      </CollapsibleSection>
+      </section>
 
-      <CollapsibleSection title="Execution Log Policy (execution-log-policy.json)">
-        <ConfigFileSection fileName="execution-log-policy.json" />
-      </CollapsibleSection>
-
-      <CollapsibleSection title="Logging Policy (logging-policy.json)">
-        <ConfigFileSection fileName="logging-policy.json" />
-      </CollapsibleSection>
+      <section className="ui-card-block config-card" aria-label="Policy files">
+        <h3 className="config-hide-when-editing">Policy files</h3>
+        <div className="config-policy-files">
+          {POLICY_FILES.map(({ fileName, title }) => {
+            const open = openFile === fileName;
+            return (
+              <div key={fileName} className="config-policy">
+                <button
+                  type="button"
+                  className="config-policy-row config-hide-when-editing"
+                  aria-expanded={open}
+                  onClick={() => setOpenFile(open ? null : fileName)}
+                >
+                  <span className="config-policy-row__text">
+                    <span className="config-policy-row__title">{title}</span>
+                    <span className="ui-muted config-policy-row__detail">{policyDetail(fileName)}</span>
+                  </span>
+                  <span className={`config-policy-row__chevron${open ? ' is-open' : ''}`} aria-hidden="true"><Icon name="open" /></span>
+                </button>
+                {open && (
+                  <div className="config-policy__list">
+                    <ConfigFileSection
+                      fileName={fileName}
+                      onLoaded={(count) => setFileCounts((prev) => ({ ...prev, [fileName]: count }))}
+                      onEditingChange={setEditing}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 };

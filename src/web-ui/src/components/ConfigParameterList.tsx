@@ -1,66 +1,50 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ConfigParameterRow } from './ConfigParameterRow';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ConfigParameterRow, displayValue } from './ConfigParameterRow';
+import { ConfigEditPanel } from './ConfigEditPanel';
 import type { ConfigurationParameter } from '../services/config';
+import { useLayoutMode } from '../hooks/useLayoutMode';
 
 export type ConfigParameterListProps = {
   parameters: ConfigurationParameter[];
+  /** Sends one update (feature 212: one key at a time). When it is missing, the rows are read-only. */
   onApply?: (updates: Record<string, string | null>) => Promise<void>;
   onReorder?: (orderedKeys: string[]) => Promise<void>;
-  applyError?: string | null;
+  /** Raised when the edit panel opens or closes. The phone page hides the other cards while it is open. */
+  onEditingChange?: (editing: boolean) => void;
 };
 
 export const ConfigParameterList: React.FC<ConfigParameterListProps> = ({
-  parameters, onApply, onReorder, applyError
+  parameters, onApply, onReorder, onEditingChange
 }) => {
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  const phone = useLayoutMode() === 'phone';
   const [filter, setFilter] = useState('');
-  const [applying, setApplying] = useState(false);
+  const [editingName, setEditingName] = useState<string | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
 
-  const handleChange = useCallback((name: string, value: string) => {
-    setEdits(prev => ({ ...prev, [name]: value }));
-  }, []);
+  // The row to edit comes from the current parameters, so the panel shows the value after an update.
+  const editing = useMemo(
+    () => (editingName ? parameters.find((p) => p.name === editingName) ?? null : null),
+    [editingName, parameters]
+  );
 
-  // Dirty detection: compare edits to original values
-  const dirtyKeys = useMemo(() => {
-    const dirty = new Set<string>();
-    for (const [key, val] of Object.entries(edits)) {
-      const orig = parameters.find(p => p.name === key);
-      if (!orig) continue;
-      const origVal = orig.isSecret ? '' : String(orig.value ?? '');
-      if (val !== origVal) dirty.add(key);
-    }
-    return dirty;
-  }, [edits, parameters]);
+  const openEdit = useCallback((param: ConfigurationParameter) => {
+    setEditingName(param.name);
+    onEditingChange?.(true);
+  }, [onEditingChange]);
 
-  const hasDirty = dirtyKeys.size > 0;
+  const closeEdit = useCallback(() => {
+    setEditingName(null);
+    onEditingChange?.(false);
+  }, [onEditingChange]);
 
-  // Filter
   const filterLower = filter.toLowerCase();
   const filtered = useMemo(() => {
     if (!filterLower) return parameters;
     return parameters.filter(p =>
       p.name.toLowerCase().includes(filterLower) ||
-      String(p.value ?? '').toLowerCase().includes(filterLower)
+      displayValue(p).toLowerCase().includes(filterLower)
     );
   }, [parameters, filterLower]);
-
-  // Apply All
-  const handleApply = useCallback(async () => {
-    if (!onApply || !hasDirty) return;
-    setApplying(true);
-    try {
-      const updates: Record<string, string | null> = {};
-      for (const key of dirtyKeys) {
-        updates[key] = edits[key] || null;
-      }
-      await onApply(updates);
-      setEdits({});
-    } finally {
-      setApplying(false);
-    }
-  }, [onApply, hasDirty, dirtyKeys, edits]);
 
   // Drag-and-drop handlers
   const handleDragStart = useCallback((idx: number) => (e: React.DragEvent<HTMLDivElement>) => {
@@ -102,45 +86,36 @@ export const ConfigParameterList: React.FC<ConfigParameterListProps> = ({
   }, []);
 
   return (
-    <div className="config-param-list" ref={listRef}>
-      <div className="config-param-toolbar">
+    <div className={`config-param-list${phone && editing ? ' config-param-list--editing' : ''}`}>
+      <div className="ui-filter-bar config-param-toolbar config-hide-when-editing">
         <input
           className="config-param-filter"
-          type="text"
-          placeholder="Filter parameters…"
+          type="search"
+          placeholder="Filter parameters"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           aria-label="Filter parameters"
         />
-        {onApply && (
-          <button
-            className="config-apply-btn"
-            disabled={!hasDirty || applying}
-            onClick={handleApply}
-          >
-            {applying ? 'Applying…' : 'Apply All'}
-          </button>
-        )}
       </div>
-      {applyError && <p className="form-error" role="alert">{applyError}</p>}
       {filtered.length === 0 ? (
-        <p className="config-empty-state">No matching parameters</p>
+        <p className="config-empty-state config-hide-when-editing">No matching parameters</p>
       ) : (
-        filtered.map((p, idx) => (
-          <ConfigParameterRow
-            key={p.name}
-            param={p}
-            editValue={edits[p.name]}
-            isDirty={dirtyKeys.has(p.name)}
-            onChange={onApply ? handleChange : undefined}
-            draggable={!!onReorder}
-            onDragStart={onReorder ? handleDragStart(idx) : undefined}
-            onDragOver={onReorder ? handleDragOver : undefined}
-            onDrop={onReorder ? handleDrop(idx) : undefined}
-            onDragEnd={onReorder ? handleDragEnd : undefined}
-          />
-        ))
+        <div className="config-param-rows config-hide-when-editing" role="list" aria-label="Parameters">
+          {filtered.map((p, idx) => (
+            <ConfigParameterRow
+              key={p.name}
+              param={p}
+              onEdit={onApply ? openEdit : undefined}
+              draggable={!!onReorder}
+              onDragStart={onReorder ? handleDragStart(idx) : undefined}
+              onDragOver={onReorder ? handleDragOver : undefined}
+              onDrop={onReorder ? handleDrop(idx) : undefined}
+              onDragEnd={onReorder ? handleDragEnd : undefined}
+            />
+          ))}
+        </div>
       )}
+      {onApply && <ConfigEditPanel param={editing} onApply={onApply} onClose={closeEdit} />}
     </div>
   );
 };

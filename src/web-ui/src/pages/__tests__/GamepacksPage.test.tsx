@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { GamepacksPage } from '../GamepacksPage';
 import {
   CatalogApiError,
@@ -53,16 +53,106 @@ beforeEach(() => {
 });
 
 describe('GamepacksPage', () => {
-  it('shows versions, change text, and the installed marker', async () => {
+  it('shows the list with the installed version, the status chip, and the latest version', async () => {
     render(<GamepacksPage />);
-    expect(await screen.findByText('Adds a new daily')).toBeInTheDocument();
-    expect(screen.getByText('First release')).toBeInTheDocument();
-    expect(screen.getAllByText('Installed').length).toBe(1);
+    expect(await screen.findByText(/Adds a new daily/)).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'Available gamepacks' });
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Gamepack', 'Installed', 'Status', 'Latest version', 'Actions'
+    ]);
+    const alpha = within(table).getByText('alpha').closest('tr') as HTMLElement;
+    expect(alpha).toHaveTextContent('1.0.0');
+    expect(within(alpha).getAllByText('Update')).toHaveLength(2); // the chip and the main button
+    expect(alpha).toHaveTextContent('1.2.0 · Adds a new daily');
+    const beta = within(table).getByText('beta').closest('tr') as HTMLElement;
+    expect(beta).toHaveTextContent('—');
+    expect(within(beta).getByText('Not installed')).toBeInTheDocument();
+  });
+
+  it('shows the chip Installed and no main action when the latest version is installed', async () => {
+    mockList.mockResolvedValue({
+      gamepacks: [{ name: 'gamma', installedVersion: '2.0.0', versions: [{ version: '2.0.0', changelog: 'Latest', installed: true, updateAvailable: false }] }]
+    });
+    render(<GamepacksPage />);
+    const row = (await screen.findByText('gamma')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Installed')).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: /^(Update|Install) gamma/ })).toBeNull();
+    expect(within(row).getByRole('button', { name: 'More actions for gamma' })).toBeInTheDocument();
+  });
+
+  it('lists the other versions and Show changes in the row menu', async () => {
+    mockList.mockResolvedValue({
+      gamepacks: [{
+        name: 'delta',
+        installedVersion: '1.0.0',
+        versions: [
+          { version: '1.2.0', changelog: 'Newest change', installed: false, updateAvailable: true },
+          { version: '1.1.0', changelog: 'Middle change', installed: false, updateAvailable: true },
+          { version: '1.0.0', changelog: 'First release', installed: true, updateAvailable: false }
+        ]
+      }]
+    });
+    mockInstall.mockResolvedValue(installOk);
+    render(<GamepacksPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for delta' }));
+    const items = screen.getAllByRole('menuitem').map((i) => i.textContent);
+    expect(items).toEqual(expect.arrayContaining(['Install 1.1.0', 'Show changes']));
+    expect(items).not.toContain('Install 1.2.0');
+    expect(items).not.toContain('Install 1.0.0');
+    fireEvent.click(screen.getByRole('menuitem', { name: /Install 1\.1\.0/ }));
+    await waitFor(() => expect(mockInstall).toHaveBeenCalledWith('delta', '1.1.0', false, false));
+  });
+
+  it('opens the Show changes dialog with the change text of each version and closes it', async () => {
+    render(<GamepacksPage />);
+    await screen.findByText(/Adds a new daily/);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for alpha' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Show changes/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Changes of alpha' });
+    expect(dialog).toHaveTextContent('1.2.0');
+    expect(dialog).toHaveTextContent('Adds a new daily');
+    expect(dialog).toHaveTextContent('1.0.0');
+    expect(dialog).toHaveTextContent('First release');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the options and catalog cards with the new names', async () => {
+    render(<GamepacksPage />);
+    await screen.findByText(/Adds a new daily/);
+    expect(screen.getByRole('heading', { name: 'Install options' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Dry run' })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Take over objects with the same name' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Catalog' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Catalog location')).toHaveValue('C:\\catalog');
+    expect(screen.getByRole('switch', { name: 'Allow http addresses' })).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(buttons[buttons.length - 1]).toBe('Save catalog');
+  });
+
+  it('sends the take-over and http switches', async () => {
+    mockPut.mockResolvedValue({ location: 'C:\\catalog', allowInsecure: true, tokenSet: true });
+    render(<GamepacksPage />);
+    await screen.findByText(/Adds a new daily/);
+    fireEvent.click(screen.getByRole('switch', { name: 'Allow http addresses' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save catalog' }));
+    await waitFor(() => expect(mockPut).toHaveBeenCalledWith({ location: 'C:\\catalog', allowInsecure: true, token: null }));
+  });
+
+  it('shows Clear token only when a token is set', async () => {
+    const first = render(<GamepacksPage />);
+    await screen.findByText(/Adds a new daily/);
+    expect(screen.getByRole('button', { name: 'Clear token' })).toBeInTheDocument();
+    first.unmount();
+    mockSettings.mockResolvedValue({ location: 'C:\\catalog', allowInsecure: false, tokenSet: false });
+    render(<GamepacksPage />);
+    await screen.findByText(/Adds a new daily/);
+    expect(screen.queryByRole('button', { name: 'Clear token' })).toBeNull();
   });
 
   it('shows the Update button only for a newer version and Install when none is installed', async () => {
     render(<GamepacksPage />);
-    await screen.findByText('Adds a new daily');
+    await screen.findByText(/Adds a new daily/);
     expect(screen.getByRole('button', { name: 'Update alpha 1.2.0' })).toHaveTextContent('Update');
     expect(screen.queryByRole('button', { name: 'Update alpha 1.0.0' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Install beta 0.1.0' })).toHaveTextContent('Install');
@@ -95,10 +185,10 @@ describe('GamepacksPage', () => {
   it('never fills the token field and keeps the token when the field is empty', async () => {
     mockPut.mockResolvedValue({ location: 'C:\\catalog', allowInsecure: false, tokenSet: true });
     render(<GamepacksPage />);
-    await screen.findByText('Adds a new daily');
+    await screen.findByText(/Adds a new daily/);
     expect(screen.getByLabelText('Token')).toHaveValue('');
-    expect(screen.getByText(/A token is set/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    expect(screen.getByPlaceholderText('A token is set. Type to replace it.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save catalog' }));
     await waitFor(() => expect(mockPut).toHaveBeenCalledWith({ location: 'C:\\catalog', allowInsecure: false, token: null }));
   });
 
@@ -122,7 +212,7 @@ describe('GamepacksPage', () => {
 
   it('reloads the list on Refresh', async () => {
     render(<GamepacksPage />);
-    await screen.findByText('Adds a new daily');
+    await screen.findByText(/Adds a new daily/);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(mockList).toHaveBeenCalledTimes(2));
   });
@@ -146,20 +236,20 @@ describe('GamepacksPage', () => {
   });
 
   describe('take-over', () => {
-    const TAKE_OVER = 'Take over objects of the user with the same name';
+    const TAKE_OVER = 'Take over objects with the same name';
     const dryOk = { ...installOk, dryRun: true, takenOver: 3 };
     const hint = 'Run the dry run with take-over first.';
 
     const toggle = (label: string) => fireEvent.click(screen.getByLabelText(label));
     const ready = async () => {
       render(<GamepacksPage />);
-      await screen.findByText('Adds a new daily');
+      await screen.findByText(/Adds a new daily/);
     };
 
     it('shows the check box and hint at load, with the box off', async () => {
       await ready();
-      expect(screen.getByLabelText(TAKE_OVER)).not.toBeChecked();
-      expect(screen.getByText(/The gamepack owns these objects and replaces them/)).toBeInTheDocument();
+      expect(screen.getByRole('switch', { name: TAKE_OVER })).not.toBeChecked();
+      expect(screen.getByText(/The gamepack replaces them\. The old content goes to a backup/)).toBeInTheDocument();
     });
 
     it('lists conflicts when take-over is off and keeps the box available', async () => {
@@ -174,7 +264,7 @@ describe('GamepacksPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Update alpha 1.2.0' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Task "daily" is owned by the user.');
       expect(screen.getByRole('alert')).not.toHaveTextContent('Take over');
-      expect(screen.getByLabelText(TAKE_OVER)).toBeEnabled();
+      expect(screen.getByRole('switch', { name: TAKE_OVER })).toBeEnabled();
     });
 
     it('sends takeOver in the dry run request and shows the count', async () => {
@@ -211,7 +301,7 @@ describe('GamepacksPage', () => {
       await ready();
       toggle(TAKE_OVER);
       expect(screen.getByRole('button', { name: 'Update alpha 1.2.0' })).toBeDisabled();
-      expect(screen.getAllByText(hint).length).toBe(2);
+      expect(screen.getAllByText(hint).length).toBe(1);
       expect(screen.getByRole('button', { name: 'Install beta 0.1.0' })).toBeDisabled();
     });
 
@@ -344,7 +434,7 @@ describe('GamepacksPage', () => {
     const toggle = (label: string) => fireEvent.click(screen.getByLabelText(label));
     const ready = async () => {
       render(<GamepacksPage />);
-      await screen.findByText('Adds a new daily');
+      await screen.findByText(/Adds a new daily/);
     };
 
     it('shows the summary and the take-over sentence for a failed dry run', async () => {
@@ -400,7 +490,7 @@ describe('GamepacksPage', () => {
       toggle('Dry run');
       fireEvent.click(screen.getByRole('button', { name: 'Update alpha 1.2.0' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent('No problems.');
+      expect(await screen.findByText(/Dry run for alpha 1\.2\.0/)).toHaveTextContent('No problems.');
     });
 
     it('shows a reason when the error has an empty message', async () => {

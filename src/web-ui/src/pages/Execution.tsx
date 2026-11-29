@@ -5,18 +5,14 @@ import { getRunningSessions, startSession, stopSession, RunningSessionDto } from
 import { listCommands, forceExecuteCommand, CommandDto } from '../services/commands';
 import { listSequences, executeSequence, SequenceDto } from '../services/sequences';
 import { ApiError } from '../lib/api';
-import { StatusChip } from '../features/execution/StatusChip';
 import { RunDetails } from '../features/execution/RunDetails';
 import { ParameterBindingForm } from '../components/parameters/ParameterBindingForm';
 import type { ParameterBinding } from '../components/parameters/types';
-import { CollapsibleSection } from '../components/CollapsibleSection';
-import { useLayoutMode } from '../hooks/useLayoutMode';
 import { PageHeader } from '../components/ui/PageHeader';
-import './Execution.phone.css';
-
-/** On a phone a form section sits in a collapsible block, so one primary action shows at a time. */
-const PhoneSection: React.FC<{ phone: boolean; title: string; children: React.ReactNode }> = ({ phone, title, children }) =>
-  phone ? <CollapsibleSection title={title}>{children}</CollapsibleSection> : <>{children}</>;
+import { Button } from '../components/ui/Button';
+import { IconButton } from '../components/ui/IconButton';
+import { StatusChip, type ChipState } from '../components/ui/StatusChip';
+import './SettingsPages.css';
 
 export const EXECUTION_AREA_PATH = '/execution';
 export const EXECUTION_LOGS_AREA_PATH = '/execution-logs';
@@ -28,7 +24,6 @@ export function formatCaptureRate(fps?: number | null): string {
 }
 
 export const ExecutionPage: React.FC = () => {
-  const phone = useLayoutMode() === 'phone';
   const { data: gamesData, error: gamesError } = useGames();
   const { devices, loading: loadingDevices, error: devicesError } = useAdbDevices(true);
   const [commands, setCommands] = useState<CommandDto[]>([]);
@@ -44,7 +39,6 @@ export const ExecutionPage: React.FC = () => {
   const [commandsError, setCommandsError] = useState<string | undefined>(undefined);
   const [commandMessage, setCommandMessage] = useState<string | undefined>(undefined);
   const [commandError, setCommandError] = useState<string | undefined>(undefined);
-  const [manualSessionId, setManualSessionId] = useState('');
   const [executing, setExecuting] = useState(false);
   const [sequences, setSequences] = useState<SequenceDto[]>([]);
   const [loadingSequences, setLoadingSequences] = useState(true);
@@ -61,11 +55,6 @@ export const ExecutionPage: React.FC = () => {
     (gamesData ?? []).forEach((g) => map.set(g.id, g.name));
     return map;
   }, [gamesData]);
-
-  const selectedDevice = useMemo(
-    () => devices.find((d) => d.serial === selectedAdbSerial),
-    [devices, selectedAdbSerial]
-  );
 
   const refreshRunningSessions = useCallback(async () => {
     setRunningSessionsLoading(true);
@@ -216,16 +205,12 @@ export const ExecutionPage: React.FC = () => {
     setCommandMessage(undefined);
     setCommandError(undefined);
 
-    let resolvedSessionId = manualSessionId.trim();
-    if (!resolvedSessionId) {
-      if (cachedSession) {
-        resolvedSessionId = cachedSession.sessionId;
-      } else {
-        setExecuting(false);
-        setCommandError('No running session available. Start a session first or enter a sessionId.');
-        return;
-      }
+    if (!cachedSession) {
+      setExecuting(false);
+      setCommandError('No running session available. Start a session first.');
+      return;
     }
+    const resolvedSessionId = cachedSession.sessionId;
 
     try {
       const result = await forceExecuteCommand(selectedCommandId, resolvedSessionId);
@@ -318,213 +303,210 @@ export const ExecutionPage: React.FC = () => {
     }
   };
 
+  const selectSession = (session: RunningSessionDto) => {
+    setSelectedGameId(session.gameId);
+    setSelectedAdbSerial(session.emulatorId);
+  };
+
+  const chipOf = (status: string): { state: ChipState; text: string } => {
+    const normalized = `${status ?? ''}`.toLowerCase();
+    if (normalized === 'running') return { state: 'running', text: 'Running' };
+    if (normalized === 'stopping') return { state: 'paused', text: 'Stopping' };
+    return { state: 'unknown', text: 'Unknown' };
+  };
+
+  const sessionHelp = cachedSession
+    ? 'The command runs in the selected session.'
+    : 'No session is running. Start a session first.';
+
   return (
     <div className="execution-view">
-      {!phone && <PageHeader title="Execution" />}
-      {gamesError && <div className="form-error" role="alert">{gamesError}</div>}
-      {devicesError && <div className="form-error" role="alert">{devicesError}</div>}
-      {error && <div className="form-error" role="alert">{error}</div>}
-      {message && <div className="form-hint" role="status">{message}</div>}
-      {commandError && <div className="form-error" role="alert">{commandError}</div>}
-      {commandMessage && <div className="form-hint" role="status">{commandMessage}</div>}
-      {sequenceError && <div className="form-error" role="alert">{sequenceError}</div>}
-      {sequenceMessage && <div className="form-hint" role="status">{sequenceMessage}</div>}
+      <PageHeader title="Execution" />
+      <div className="execution-grid">
+        <section className="ui-card-block execution-card" aria-label="Session">
+          <h3>Session</h3>
+          <div className="ui-message-area">
+            {gamesError && <div className="form-error" role="alert">{gamesError}</div>}
+            {devicesError && <div className="form-error" role="alert">{devicesError}</div>}
+            {error && <div className="form-error" role="alert">{error}</div>}
+            {message && <div className="form-hint" role="status">{message}</div>}
+          </div>
 
-      {cachedSession && (
-        <div className="session-banner" role="status">
-          <div>Cached session: {cachedSession.sessionId}</div>
-          <div>Game: {gameLookup.get(cachedSession.gameId) ?? cachedSession.gameId}</div>
-          <div>Emulator: {cachedSession.emulatorId || '—'}</div>
-          <button type="button" onClick={() => handleStopSession(cachedSession.sessionId)} disabled={running || executing}>
-            Stop session
-          </button>
-        </div>
-      )}
+          <div className="execution-fields">
+            <div className="ui-field">
+              <label className="ui-field__label" htmlFor="connect-game-select">Game</label>
+              <select
+                id="connect-game-select"
+                className="ui-field__input"
+                value={selectedGameId}
+                onChange={(e) => setSelectedGameId(e.target.value)}
+                disabled={running || (gamesData?.length ?? 0) === 0}
+              >
+                {(gamesData ?? []).map((g) => (
+                  <option key={g.id} value={g.id}>{g.name}</option>
+                ))}
+              </select>
+              {(gamesData?.length ?? 0) === 0 && <div className="ui-field__help">No games available.</div>}
+            </div>
 
-      <PhoneSection phone={phone} title="Start a session">
-      <section aria-label="Connect to game">
-        <h2>Start a session</h2>
-        <p>Select game and adb serial, then start a session. The returned sessionId will be cached on the service for reuse.</p>
-
-        <div className="field">
-          <label htmlFor="connect-game-select">Game</label>
-          <select
-            id="connect-game-select"
-            aria-label="Game"
-            value={selectedGameId}
-            onChange={(e) => setSelectedGameId(e.target.value)}
-            disabled={running || (gamesData?.length ?? 0) === 0}
-          >
-            {(gamesData ?? []).map((g) => (
-              <option key={g.id} value={g.id}>{g.name}</option>
-            ))}
-          </select>
-          {(gamesData?.length ?? 0) === 0 && <div className="form-hint">No games available.</div>}
-        </div>
-
-        <div className="field">
-          <label htmlFor="connect-adb-select">ADB serial</label>
-          <select
-            id="connect-adb-select"
-            aria-label="ADB serial"
-            value={selectedAdbSerial}
-            onChange={(e) => setSelectedAdbSerial(e.target.value)}
-            disabled={running || loadingDevices || devices.length === 0}
-          >
-            {devices.map((d) => (
-              <option key={d.serial} value={d.serial}>{d.serial}{d.state ? ` (${d.state})` : ''}</option>
-            ))}
-          </select>
-          {loadingDevices && <div className="form-hint">Loading adb devices...</div>}
-          {!loadingDevices && devices.length === 0 && <div className="form-hint">No adb devices detected.</div>}
-        </div>
-
-        <div className="action-details">
-          <div>Game: {(gameLookup.get(selectedGameId) ?? selectedGameId) || '—'}</div>
-          <div>ADB Serial: {(selectedDevice?.serial ?? selectedAdbSerial) || '—'}</div>
-          <div>Running session: {selectedRunningSession?.sessionId ?? 'none'}</div>
-        </div>
-
-        <div className="form-actions">
-          <button type="button" onClick={handleRun} disabled={running || !selectedGameId || !selectedAdbSerial}>Start session</button>
-        </div>
-      </section>
-      </PhoneSection>
-
-      <section aria-label="Running sessions">
-        <h2>Running sessions</h2>
-        {runningSessionsLoading && <div className="form-hint">Loading running sessions...</div>}
-        {!runningSessionsLoading && runningSessions.length === 0 && <div className="form-hint">No running sessions.</div>}
-        {!runningSessionsLoading && runningSessions.length > 0 && (
-          <ul className="running-sessions-list">
-            {runningSessions.map((s) => (
-              <li key={s.sessionId} className="running-session-row">
-                <div>Session: {s.sessionId}</div>
-                <div>Game: {gameLookup.get(s.gameId) ?? s.gameId}</div>
-                <div>Emulator: {s.emulatorId || '—'}</div>
-                <div className="running-session-status">
-                  <span className="run-label">Status:</span>
-                  <StatusChip status={s.status} />
-                </div>
-                {s.captureRateFps != null && s.captureRateFps > 0 && (
-                  <div className="running-session-capture-rate">
-                    <span className="run-label">Screen capture:</span> {formatCaptureRate(s.captureRateFps)}
-                  </div>
-                )}
-                <button type="button" onClick={() => handleStopSession(s.sessionId)} disabled={running || executing}>Stop</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-label="Run details">
-        <h2>Run details</h2>
-        <RunDetails
-          loading={runningSessionsLoading}
-          session={primaryRunDetails}
-          gameName={primaryRunDetails ? gameLookup.get(primaryRunDetails.gameId) : undefined}
-        />
-      </section>
-
-      <PhoneSection phone={phone} title="Execute a command">
-      <section aria-label="Execute command">
-        <h2>Execute a command</h2>
-        <p>Reuse a running session when sessionId is left blank.</p>
-
-        <div className="field">
-          <label htmlFor="command-select">Command</label>
-          <select
-            id="command-select"
-            aria-label="Command"
-            value={selectedCommandId ?? ''}
-            onChange={(e) => { setSelectedCommandId(e.target.value); setCommandMessage(undefined); setCommandError(undefined); }}
-            disabled={loadingCommands || executing || commands.length === 0}
-          >
-            {commands.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-          {loadingCommands && <div className="form-hint">Loading commands...</div>}
-          {!loadingCommands && commands.length === 0 && <div className="form-hint">No commands available.</div>}
-          {commandsError && <div className="form-error" role="alert">{commandsError}</div>}
-        </div>
-
-        <div className="field">
-          <label htmlFor="command-session">SessionId (optional)</label>
-          <input
-            id="command-session"
-            aria-label="SessionId"
-            value={manualSessionId}
-            onChange={(e) => setManualSessionId(e.target.value)}
-            placeholder="Leave blank to use cached session"
-            disabled={executing || loadingCommands}
-          />
-        </div>
-
-        <div className="form-actions">
-          <button type="button" onClick={handleExecuteCommand} disabled={executing || loadingCommands || commands.length === 0}>Execute command</button>
-        </div>
-      </section>
-      </PhoneSection>
-
-      <PhoneSection phone={phone} title="Execute a sequence">
-      <section aria-label="Execute sequence">
-        <h2>Execute a sequence</h2>
-        <p>Run a sequence directly. The sequence runner will execute all steps in order.</p>
-
-        <div className="field">
-          <label htmlFor="sequence-select">Sequence</label>
-          <select
-            id="sequence-select"
-            aria-label="Sequence"
-            value={effectiveSequenceId ?? ''}
-            onChange={(e) => { setSelectedSequenceId(e.target.value); setSequenceMessage(undefined); setSequenceError(undefined); }}
-            disabled={loadingSequences || executingSequence || sequences.length === 0}
-          >
-            {sequences.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-          {loadingSequences && <div className="form-hint">Loading sequences...</div>}
-          {!loadingSequences && sequences.length === 0 && <div className="form-hint">No sequences available.</div>}
-        </div>
-
-        {/*
-          Feature 078 (FR-031): a run started here has no queue behind it, so the queue built-ins are
-          not in scope. Anything the sequence declares must be supplied (or defaulted) up front.
-        */}
-        {sequenceParameters.length > 0 && (
-          <div className="field">
-            <ParameterBindingForm
-              declarations={sequenceParameters}
-              bindings={suppliedParameters}
-              disabled={executingSequence || loadingSequences}
-              onChange={(bindings) => {
-                setSequenceParameterValues((prev) => ({ ...prev, [effectiveSequenceId ?? '']: bindings }));
-                setSequenceError(undefined);
-              }}
-            />
-            <div className="form-hint">
-              This run is not attached to a queue, so <code>queue.…</code> values are unavailable here.
+            <div className="ui-field">
+              <label className="ui-field__label" htmlFor="connect-adb-select">Device</label>
+              <select
+                id="connect-adb-select"
+                className="ui-field__input"
+                value={selectedAdbSerial}
+                onChange={(e) => setSelectedAdbSerial(e.target.value)}
+                disabled={running || loadingDevices || devices.length === 0}
+              >
+                {devices.map((d) => (
+                  <option key={d.serial} value={d.serial}>{d.serial}{d.state ? ` (${d.state})` : ''}</option>
+                ))}
+              </select>
+              {loadingDevices && <div className="ui-field__help">Loading adb devices...</div>}
+              {!loadingDevices && devices.length === 0 && <div className="ui-field__help">No adb devices detected.</div>}
             </div>
           </div>
-        )}
 
-        <div className="form-actions">
-          <button
-            type="button"
-            onClick={handleExecuteSequence}
-            disabled={executingSequence || loadingSequences || sequences.length === 0 || missingRequiredParameters.length > 0}
-            title={missingRequiredParameters.length > 0
-              ? `Supply a value for ${missingRequiredParameters.join(', ')} first`
-              : undefined}
-          >
-            Execute sequence
-          </button>
+          <div className="execution-card__actions">
+            <Button variant="primary" onClick={handleRun} disabled={running || !selectedGameId || !selectedAdbSerial}>Start session</Button>
+          </div>
+
+          <h4 className="execution-card__subtitle">Running sessions</h4>
+          {runningSessionsLoading && <div className="form-hint">Loading running sessions...</div>}
+          {!runningSessionsLoading && runningSessions.length === 0 && <div className="form-hint">No running sessions.</div>}
+          {!runningSessionsLoading && runningSessions.length > 0 && (
+            <ul className="running-sessions-list execution-session-list" aria-label="Running sessions">
+              {runningSessions.map((s) => {
+                const chip = chipOf(s.status);
+                const selected = selectedRunningSession?.sessionId === s.sessionId;
+                const gameName = gameLookup.get(s.gameId) ?? s.gameId;
+                return (
+                  <li key={s.sessionId} className={`running-session-row${selected ? ' running-session-row--selected' : ''}`}>
+                    <button
+                      type="button"
+                      className="execution-session-row__main"
+                      aria-pressed={selected}
+                      aria-label={`Select session of ${gameName} on ${s.emulatorId || 'no device'}`}
+                      onClick={() => selectSession(s)}
+                    >
+                      <span className="execution-session-row__name">{gameName}</span>
+                      <span className="ui-muted execution-session-row__device">{s.emulatorId || '—'}</span>
+                      <StatusChip state={chip.state} text={chip.text} />
+                      {s.captureRateFps != null && s.captureRateFps > 0 && (
+                        <span className="ui-muted running-session-capture-rate">{formatCaptureRate(s.captureRateFps)}</span>
+                      )}
+                    </button>
+                    <IconButton
+                      icon="stop"
+                      label={`Stop session of ${gameName}`}
+                      title="Stop"
+                      tone="danger"
+                      disabled={running || executing}
+                      onClick={() => handleStopSession(s.sessionId)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <RunDetails
+            loading={runningSessionsLoading}
+            session={primaryRunDetails}
+            gameName={primaryRunDetails ? gameLookup.get(primaryRunDetails.gameId) : undefined}
+          />
+        </section>
+
+        <div className="execution-column">
+          <section className="ui-card-block execution-card" aria-label="Run a command">
+            <h3>Run a command</h3>
+            <div className="ui-message-area">
+              {commandsError && <div className="form-error" role="alert">{commandsError}</div>}
+              {commandError && <div className="form-error" role="alert">{commandError}</div>}
+              {commandMessage && <div className="form-hint" role="status">{commandMessage}</div>}
+            </div>
+            <div className="ui-field">
+              <label className="ui-field__label" htmlFor="command-select">Command</label>
+              <select
+                id="command-select"
+                className="ui-field__input"
+                value={selectedCommandId ?? ''}
+                onChange={(e) => { setSelectedCommandId(e.target.value); setCommandMessage(undefined); setCommandError(undefined); }}
+                disabled={loadingCommands || executing || commands.length === 0}
+              >
+                {commands.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              {loadingCommands && <div className="ui-field__help">Loading commands...</div>}
+              {!loadingCommands && commands.length === 0 && <div className="ui-field__help">No commands available.</div>}
+              <div className="ui-field__help">{sessionHelp}</div>
+            </div>
+            <div className="execution-card__actions">
+              <Button variant="secondary" onClick={handleExecuteCommand} disabled={executing || loadingCommands || commands.length === 0}>Run command</Button>
+            </div>
+          </section>
+
+          <section className="ui-card-block execution-card" aria-label="Run a sequence">
+            <h3>Run a sequence</h3>
+            <div className="ui-message-area">
+              {sequenceError && <div className="form-error" role="alert">{sequenceError}</div>}
+              {sequenceMessage && <div className="form-hint" role="status">{sequenceMessage}</div>}
+            </div>
+            <div className="ui-field">
+              <label className="ui-field__label" htmlFor="sequence-select">Sequence</label>
+              <select
+                id="sequence-select"
+                className="ui-field__input"
+                value={effectiveSequenceId ?? ''}
+                onChange={(e) => { setSelectedSequenceId(e.target.value); setSequenceMessage(undefined); setSequenceError(undefined); }}
+                disabled={loadingSequences || executingSequence || sequences.length === 0}
+              >
+                {sequences.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+              {loadingSequences && <div className="ui-field__help">Loading sequences...</div>}
+              {!loadingSequences && sequences.length === 0 && <div className="ui-field__help">No sequences available.</div>}
+              <div className="ui-field__help">The sequence runs all its steps in order.</div>
+            </div>
+
+            {/*
+              Feature 078 (FR-031): a run started here has no queue behind it, so the queue built-ins are
+              not in scope. Anything the sequence declares must be supplied (or defaulted) up front.
+            */}
+            {sequenceParameters.length > 0 && (
+              <div className="ui-field">
+                <ParameterBindingForm
+                  declarations={sequenceParameters}
+                  bindings={suppliedParameters}
+                  disabled={executingSequence || loadingSequences}
+                  onChange={(bindings) => {
+                    setSequenceParameterValues((prev) => ({ ...prev, [effectiveSequenceId ?? '']: bindings }));
+                    setSequenceError(undefined);
+                  }}
+                />
+                <div className="ui-field__help">
+                  This run is not attached to a queue, so <code>queue.…</code> values are unavailable here.
+                </div>
+              </div>
+            )}
+
+            <div className="execution-card__actions">
+              <Button
+                variant="secondary"
+                onClick={handleExecuteSequence}
+                disabled={executingSequence || loadingSequences || sequences.length === 0 || missingRequiredParameters.length > 0}
+              >
+                Run sequence
+              </Button>
+              {missingRequiredParameters.length > 0 && (
+                <span className="ui-field__help">Supply a value for {missingRequiredParameters.join(', ')} first</span>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
-      </PhoneSection>
+      </div>
     </div>
   );
 };

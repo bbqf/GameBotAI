@@ -14,7 +14,6 @@ import { useConnectionState } from './hooks/useConnectionState';
 import { clearUnauthorized, useUnauthorized } from './lib/unauthorized';
 import { AppBar } from './components/AppBar';
 import { SubTabs } from './components/ui/SubTabs';
-import { PageHeader } from './components/ui/PageHeader';
 import { PhoneHeader } from './components/phone/PhoneShell';
 import { PhoneTabBar } from './components/phone/PhoneTabBar';
 import { ConnectionBanner } from './components/phone/ConnectionBanner';
@@ -305,7 +304,6 @@ export const App: React.FC = () => {
 
   const renderConfiguration = () => (
     <section id="configuration-panel" className="configuration">
-      {!phone && <PageHeader title="Configuration" />}
       <ConfigurationPage
         token={token}
         onTokenChange={(t) => setToken(t)}
@@ -341,7 +339,6 @@ export const App: React.FC = () => {
 
   const renderUpdate = () => (
     <section id="update-panel" className="update">
-      {!phone && <PageHeader title="Update" />}
       <ErrorBoundary>
         <UpdatePage />
       </ErrorBoundary>
@@ -350,7 +347,6 @@ export const App: React.FC = () => {
 
   const renderGamepacks = () => (
     <section id="gamepacks-panel" className="gamepacks">
-      {!phone && <PageHeader title="Gamepacks" />}
       <ErrorBoundary>
         <GamepacksPage />
       </ErrorBoundary>
@@ -418,7 +414,7 @@ export const App: React.FC = () => {
           )}
         </>
       )}
-      <main className="content">
+      <main className={SETTINGS_SUB_TABS.includes(activeArea) ? 'content content--plain' : 'content'}>
         {phone && (
           <ConnectionBanner
             state={connectionState}

@@ -23,7 +23,7 @@ describe('Update area', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Update' }));
 
     expect(await screen.findByRole('heading', { name: 'Update', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check for Update' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Backup & Restore' })).not.toBeInTheDocument();
   });
 });

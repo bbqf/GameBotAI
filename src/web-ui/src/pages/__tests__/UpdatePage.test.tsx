@@ -51,7 +51,7 @@ const renderPage = async () => {
 };
 
 const clickCheck = async () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Check for Update' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
   await waitFor(() => expect(mockCheck).toHaveBeenCalled());
 };
 
@@ -68,8 +68,24 @@ describe('UpdatePage', () => {
   it('shows the installed version and the check button', async () => {
     await renderPage();
 
-    expect(screen.getByRole('button', { name: 'Check for Update' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Install update' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /^Install / })).not.toBeInTheDocument();
+    expect(screen.getByText('Not checked')).toBeInTheDocument();
+    expect(document.querySelectorAll('.ui-page-header').length).toBe(1);
+  });
+
+  it('shows the key-value card with the versions and the last check', async () => {
+    mockStatus.mockResolvedValue({ ...baseStatus, lastCheck: available() });
+    const { container } = render(<UpdatePage />);
+
+    expect(await screen.findByText('Update available')).toBeInTheDocument();
+    const kv = container.querySelector('.ui-kv') as HTMLElement;
+    expect(kv).not.toBeNull();
+    expect(kv).toHaveTextContent('Installed version');
+    expect(kv).toHaveTextContent('1.7.0.412');
+    expect(kv).toHaveTextContent('Latest version');
+    expect(kv).toHaveTextContent('1.7.0.430');
+    expect(kv).toHaveTextContent('Last check');
   });
 
   it('shows an error when the state cannot be loaded', async () => {
@@ -88,7 +104,20 @@ describe('UpdatePage', () => {
 
     expect(await screen.findByText('1.7.0.430')).toBeInTheDocument();
     expect(screen.getByText('Fixes and news')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Install update' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What is new in 1.7.0.430' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Install 1.7.0.430' })).toBeInTheDocument();
+  });
+
+  it('shows the notes as normal text with list items, not as monospace text', async () => {
+    mockCheck.mockResolvedValue(available('Intro line\n- First change\n- Second change'));
+    const { container } = render(<UpdatePage />);
+    await screen.findByText('1.7.0.412');
+
+    await clickCheck();
+
+    expect(await screen.findByText('Intro line')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['First change', 'Second change']);
+    expect(container.querySelector('pre')).toBeNull();
   });
 
   it('shows release notes as plain text and runs no markup', async () => {
@@ -102,7 +131,8 @@ describe('UpdatePage', () => {
     expect(await screen.findByText(hostile)).toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('script')).toBeNull();
-    expect(container.querySelector('strong + pre, pre strong')).toBeNull();
+    expect(container.querySelector('pre')).toBeNull();
+    expect(container.querySelector('strong')).toBeNull();
   });
 
   it.each([null, '', '   '])('hides the notes area when the notes are %p', async (notes) => {
@@ -112,7 +142,7 @@ describe('UpdatePage', () => {
     await clickCheck();
 
     await screen.findByText('1.7.0.430');
-    expect(screen.queryByText('Release notes')).not.toBeInTheDocument();
+    expect(screen.queryByText(/What is new in/)).not.toBeInTheDocument();
   });
 
   it('shows a confirm dialog that warns about the queues, and the cancel button closes it', async () => {
@@ -120,9 +150,9 @@ describe('UpdatePage', () => {
     await renderPage();
     await clickCheck();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Install update' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Install 1.7.0.430' }));
 
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('dialog', { name: 'Install update 1.7.0.430?' });
     expect(dialog).toHaveTextContent('All active queues stop at once');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -134,13 +164,14 @@ describe('UpdatePage', () => {
     mockInstall.mockResolvedValue({ attemptId: 'attempt-1', state: 'downloading' });
     await renderPage();
     await clickCheck();
-    fireEvent.click(await screen.findByRole('button', { name: 'Install update' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Install 1.7.0.430' }));
     expect(mockInstall).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Stop queues and install' }));
 
     await waitFor(() => expect(mockInstall).toHaveBeenCalledWith('1.7.0.430'));
-    expect(await screen.findByRole('status')).toBeInTheDocument();
+    expect(await screen.findByText('Installing…')).toBeInTheDocument();
+    expect(screen.getByText('Downloading the update...')).toBeInTheDocument();
   });
 
   it('shows progress, waits through the restart, and then shows the success state', async () => {
@@ -150,9 +181,9 @@ describe('UpdatePage', () => {
     mockStatus.mockResolvedValue(baseStatus);
     render(<UpdatePage />);
     await act(async () => { await Promise.resolve(); });
-    fireEvent.click(screen.getByRole('button', { name: 'Check for Update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     await act(async () => { await Promise.resolve(); });
-    fireEvent.click(screen.getByRole('button', { name: 'Install update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install 1.7.0.430' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop queues and install' }));
     await act(async () => { await Promise.resolve(); });
 
@@ -177,9 +208,9 @@ describe('UpdatePage', () => {
     mockInstall.mockResolvedValue({ attemptId: 'attempt-1', state: 'downloading' });
     render(<UpdatePage />);
     await act(async () => { await Promise.resolve(); });
-    fireEvent.click(screen.getByRole('button', { name: 'Check for Update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     await act(async () => { await Promise.resolve(); });
-    fireEvent.click(screen.getByRole('button', { name: 'Install update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install 1.7.0.430' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop queues and install' }));
     await act(async () => { await Promise.resolve(); });
 
@@ -187,7 +218,7 @@ describe('UpdatePage', () => {
     await act(async () => { jest.advanceTimersByTime(UPDATE_POLL_INTERVAL_MS); });
 
     expect(screen.queryByText(/is done/)).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByText('Downloading the update...')).toBeInTheDocument();
   });
 
   it('shows the failure when the attempt fails during the install', async () => {
@@ -196,9 +227,9 @@ describe('UpdatePage', () => {
     mockInstall.mockResolvedValue({ attemptId: 'attempt-1', state: 'downloading' });
     render(<UpdatePage />);
     await act(async () => { await Promise.resolve(); });
-    fireEvent.click(screen.getByRole('button', { name: 'Check for Update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
     await act(async () => { await Promise.resolve(); });
-    fireEvent.click(screen.getByRole('button', { name: 'Install update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Install 1.7.0.430' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stop queues and install' }));
     await act(async () => { await Promise.resolve(); });
 
@@ -218,13 +249,13 @@ describe('UpdatePage', () => {
     mockInstall.mockRejectedValue(new UpdateApiError(422, 'update_disk_space', 'There is not enough free disk space for the update.', 'Free disk space on the data drive, then try again.'));
     await renderPage();
     await clickCheck();
-    fireEvent.click(await screen.findByRole('button', { name: 'Install update' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Install 1.7.0.430' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Stop queues and install' }));
 
     expect(await screen.findByText('There is not enough free disk space for the update.')).toBeInTheDocument();
     expect(screen.getByText('Free disk space on the data drive, then try again.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Check for Update' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeEnabled();
   });
 
   it('shows the up-to-date state', async () => {
@@ -233,8 +264,8 @@ describe('UpdatePage', () => {
 
     await clickCheck();
 
-    expect(await screen.findByText('GameBot is up to date.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Install update' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Install / })).not.toBeInTheDocument();
   });
 
   it('shows the failed-check message and its hint', async () => {
@@ -248,6 +279,7 @@ describe('UpdatePage', () => {
 
     await clickCheck();
 
+    expect(await screen.findByText('Check failed')).toBeInTheDocument();
     expect(await screen.findByText('GitHub refused the request because of the request limit.')).toBeInTheDocument();
     expect(screen.getByText('Try again later.')).toBeInTheDocument();
   });
@@ -257,11 +289,11 @@ describe('UpdatePage', () => {
     mockCheck.mockImplementation(() => new Promise<UpdateCheckResult>((resolve) => { finish = resolve; }));
     await renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Check for Update' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
 
     expect(await screen.findByRole('button', { name: 'Checking...' })).toBeDisabled();
     await act(async () => { finish(available()); });
-    expect(await screen.findByRole('button', { name: 'Check for Update' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Check for updates' })).toBeEnabled();
   });
 
   it('shows an error when the check request itself fails', async () => {
@@ -282,7 +314,7 @@ describe('UpdatePage', () => {
     await clickCheck();
 
     expect(await screen.findByText('Update works only for an installed bot.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Install update' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Install / })).not.toBeInTheDocument();
   });
 
   it('shows the success result of the last attempt after a restart, and the close button hides it', async () => {

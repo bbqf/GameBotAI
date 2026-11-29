@@ -1,85 +1,82 @@
-/* Gamepacks page. Phone rules are in components/phone/phone.css (docs/mobile-ui-principles.md). */
+/* Gamepacks page (feature 212). Tokens only. */
 .gamepacks-page {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--gb-space-4);
 }
 
-.gamepacks-section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.gamepacks-section__title {
+  margin: 0 0 var(--gb-space-3);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.gamepacks-empty {
+  padding: var(--gb-space-4);
+  border: 1px solid var(--gb-color-border);
+  border-radius: var(--gb-radius-md);
+  background: var(--gb-color-surface);
+  color: var(--gb-color-muted);
+}
+
+.gamepacks-latest {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gamepacks-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--gb-space-4);
 }
 
 .gamepacks-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  max-width: 40rem;
-}
-
-.gamepacks-settings label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.gamepacks-settings label.gamepacks-check,
-.gamepacks-actions label.gamepacks-check {
-  flex-direction: row;
-  align-items: center;
-  gap: 0.5rem;
+  max-width: 560px;
 }
 
 .gamepacks-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-}
-
-.gamepacks-hint {
-  margin: 0;
-  opacity: 0.8;
-  font-size: 0.9em;
-}
-
-.gamepacks-pack {
-  border: 1px solid var(--gb-color-border, #ccc);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-}
-
-.gamepacks-versions {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.gamepacks-version-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.gamepacks-badge {
-  font-size: 0.8em;
-  padding: 0 0.4rem;
-  border-radius: 4px;
-  border: 1px solid currentColor;
-}
-
-.gamepacks-changelog {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  margin: 0.25rem 0;
+  justify-content: flex-end;
+  gap: var(--gb-space-2);
 }
 
 .gamepacks-summary {
-  margin: 0.25rem 0 0;
-  padding-left: 1.25rem;
+  margin: var(--gb-space-1) 0 0;
+  padding-left: 20px;
   overflow-wrap: anywhere;
+}
+
+.gamepacks-changes h4 {
+  margin: 0 0 var(--gb-space-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gamepacks-changes p {
+  margin: 0 0 var(--gb-space-3);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.gamepacks-changes:last-child p {
+  margin-bottom: 0;
+}
+
+@media (max-width: 768px), (max-height: 500px) {
+  .gamepacks-options {
+    grid-template-columns: 1fr;
+  }
+
+  .gamepacks-actions .ui-button {
+    flex: 1 1 auto;
+  }
+}
+
+.gamepacks-phone-actions {
+  display: flex;
+  justify-content: flex-end;
 }

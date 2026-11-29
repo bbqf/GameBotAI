@@ -9,11 +9,16 @@ import {
   listExecutionLogs
 } from '../services/executionLogsApi';
 import { PageHeader } from '../components/ui/PageHeader';
-import { GridRow, projectEntryRow, projectNodeRow, statusLabel } from './executionLogGrid';
+import { Button } from '../components/ui/Button';
+import { IconButton } from '../components/ui/IconButton';
+import { StatusChip } from '../components/ui/StatusChip';
+import { GridRow, projectEntryRow, projectNodeRow } from './executionLogGrid';
+import { logStatusChip } from './settingsText';
+import './SettingsPages.css';
 
 const PAGE_SIZE = 50;
 const POLL_INTERVAL_MS = 2000;
-const GRID_COLUMN_COUNT = 6;
+const GRID_COLUMN_COUNT = 7;
 const STEP_THROUGH_ORIGIN = 'step-through';
 
 const formatRelativeTime = (timestampUtc: string): string => {
@@ -35,33 +40,42 @@ const GridRowView: React.FC<{ row: GridRow; expanded: boolean; onToggle: () => v
   row,
   expanded,
   onToggle
-}) => (
-  <tr className="execution-logs-row" data-depth={row.depth} data-status={row.status}>
-    <td className="execution-logs-expand-cell">
-      {row.expandable && (
-        <button
-          type="button"
-          className="execution-logs-expand"
-          aria-expanded={expanded}
-          aria-label={expanded ? 'Collapse sub-elements' : 'Expand sub-elements'}
-          onClick={onToggle}
-        >
-          {expanded ? '▾' : '▸'}
-        </button>
-      )}
-    </td>
-    <td className="execution-logs-cell-timestamp">{row.timestamp}</td>
-    <td className="execution-logs-cell-name" style={{ paddingLeft: `${0.5 + row.depth * 1.25}rem` }}>
-      {row.name}
-      {row.origin === STEP_THROUGH_ORIGIN && (
-        <span className="badge execution-logs-badge-step-through" title="The author ran this step in a step-through.">step-through</span>
-      )}
-    </td>
-    <td className="execution-logs-cell-type">{row.type}</td>
-    <td className="execution-logs-cell-status" aria-label={statusLabel(row.status)}>{statusLabel(row.status)}</td>
-    <td className="execution-logs-cell-info">{row.info}</td>
-  </tr>
-);
+}) => {
+  const chip = logStatusChip(row.status);
+  return (
+    <tr className="execution-logs-row" data-depth={row.depth} data-status={row.status}>
+      <td className="execution-logs-expand-cell">
+        {row.expandable && (
+          <IconButton
+            icon="open"
+            label={expanded ? 'Collapse sub-elements' : 'Expand sub-elements'}
+            title={expanded ? 'Collapse sub-elements' : 'Expand sub-elements'}
+            ariaExpanded={expanded}
+            className={expanded ? 'execution-logs-expand is-open' : 'execution-logs-expand'}
+            onClick={onToggle}
+          />
+        )}
+      </td>
+      <td className="execution-logs-cell-timestamp">{row.timestamp}</td>
+      <td className="execution-logs-cell-name" style={{ paddingLeft: `${16 + row.depth * 24}px` }} title={row.name}>
+        {row.name}
+      </td>
+      <td className="execution-logs-cell-type">{row.type}</td>
+      <td className="execution-logs-cell-status"><StatusChip state={chip.state} text={chip.text} /></td>
+      <td className="execution-logs-cell-origin">
+        {row.origin === STEP_THROUGH_ORIGIN
+          ? <span title="The author ran this step in a step-through.">step-through</span>
+          : <span className="ui-muted">—</span>}
+      </td>
+      <td
+        className={`execution-logs-cell-info${row.status === 'failure' ? ' execution-logs-cell-info--failed' : ''}`}
+        title={row.info}
+      >
+        {row.info}
+      </td>
+    </tr>
+  );
+};
 
 export const ExecutionLogsPage: React.FC = () => {
   const [items, setItems] = useState<ExecutionLogEntryDto[]>([]);
@@ -243,33 +257,23 @@ export const ExecutionLogsPage: React.FC = () => {
 
   const renderGrid = () => (
     <section className="execution-logs-list" aria-label="Execution logs list">
-      <div className="execution-logs-controls">
-        <div className="execution-logs-filter-group">
-          <label htmlFor="filter-timestamp">Timestamp</label>
-          <input id="filter-timestamp" value={filterTimestamp} onChange={(e) => setFilterTimestamp(e.target.value)} placeholder="Filter timestamp" />
-        </div>
-        <div className="execution-logs-filter-group">
-          <label htmlFor="filter-object">Object name</label>
-          <input id="filter-object" value={filterObjectName} onChange={(e) => setFilterObjectName(e.target.value)} placeholder="Filter object" />
-        </div>
-        <div className="execution-logs-filter-group">
-          <label htmlFor="filter-status">Status</label>
-          <input id="filter-status" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} placeholder="Filter status" />
-        </div>
-        <div className="execution-logs-filter-group">
-          <label htmlFor="filter-origin">Origin</label>
-          <select id="filter-origin" value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)}>
-            <option value="">All runs</option>
-            <option value={STEP_THROUGH_ORIGIN}>Step-through only</option>
-          </select>
-        </div>
-        <div className="execution-logs-filter-group">
-          <label htmlFor="timestamp-mode">Timestamp display</label>
-          <select id="timestamp-mode" value={timestampMode} onChange={(e) => setTimestampMode(e.target.value as 'exact' | 'relative')}>
-            <option value="exact">Exact local time</option>
-            <option value="relative">Relative time</option>
-          </select>
-        </div>
+      <div className="ui-filter-bar execution-logs-filter-bar">
+        <input type="search" value={filterObjectName} onChange={(e) => setFilterObjectName(e.target.value)} placeholder="Filter by name" aria-label="Filter by name" />
+        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} aria-label="Status">
+          <option value="">All</option>
+          <option value="running">Running</option>
+          <option value="success">Done</option>
+          <option value="failure">Failed</option>
+        </select>
+        <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} aria-label="Origin">
+          <option value="">All runs</option>
+          <option value={STEP_THROUGH_ORIGIN}>Step-through only</option>
+        </select>
+        <input type="text" value={filterTimestamp} onChange={(e) => setFilterTimestamp(e.target.value)} placeholder="Filter by time" aria-label="Filter by time" />
+        <select className="execution-logs-filter-bar__end" value={timestampMode} onChange={(e) => setTimestampMode(e.target.value as 'exact' | 'relative')} aria-label="Time">
+          <option value="exact">Exact local time</option>
+          <option value="relative">Relative time</option>
+        </select>
       </div>
 
       {error && <div className="form-error" role="alert">{error}</div>}
@@ -279,12 +283,21 @@ export const ExecutionLogsPage: React.FC = () => {
       {!loadingList && !error && items.length > 0 && (
         <div className="execution-logs-scroll">
           <table className="execution-logs-table" role="table" aria-label="Execution logs">
+            <colgroup>
+              <col style={{ width: 48 }} />
+              <col style={{ width: 210 }} />
+              <col />
+              <col style={{ width: 110 }} />
+              <col style={{ width: 130 }} />
+              <col style={{ width: 120 }} />
+              <col style={{ width: 220 }} />
+            </colgroup>
             <thead>
               <tr>
                 <th className="execution-logs-expand-cell" aria-label="Expand" />
                 <th>
                   <button type="button" className="execution-logs-sort" onClick={() => toggleSort('timestamp')}>
-                    Timestamp
+                    Time
                   </button>
                 </th>
                 <th>
@@ -298,7 +311,8 @@ export const ExecutionLogsPage: React.FC = () => {
                     Status
                   </button>
                 </th>
-                <th>Additional information</th>
+                <th>Origin</th>
+                <th>Result</th>
               </tr>
             </thead>
             <tbody>
@@ -323,7 +337,7 @@ export const ExecutionLogsPage: React.FC = () => {
 
   return (
     <div className="execution-logs-view">
-      <PageHeader title="Execution logs" />
+      <PageHeader title="Execution logs" actions={<Button variant="secondary" icon="reload" onClick={() => void fetchList()}>Refresh</Button>} />
       {renderGrid()}
     </div>
   );
