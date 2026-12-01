@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 - Old execution logs did not go away (213-log-retention-cleanup-fix)
-  - **Change**: the retention cleanup decides the age from the time of the entry and the current retention period. An entry with an old time is deleted in the next cycle, also when its stored end date is far away. An entry with the status "running" stays. The cleanup also deletes old broken `.json` files and old `.tmp` files in the log folder. When a file delete fails, the entry stays and the next cycle tries again. The service writes the log lines 7104 (removed files) and 7105 (failed deletes). The integration tests delete their data folders in `%TEMP%\GameBotTests` when the test process stops, and the folders that are older than one day at the next start.
+  - **Change**: the retention cleanup decides the age from the time of the entry and the current retention period. An entry with an old time is deleted in the next cycle, also when its stored end date is far away. An entry with the status "running" stays. The cleanup also deletes old broken `.json` files and old `.tmp` files in the log folder. When a file delete fails, the entry stays and the next cycle tries again. The service writes the log lines 7104 (removed files) and 7105 (failed deletes). At the start of a test run, the integration tests delete the data folders in `%TEMP%\GameBotTests` of test processes that stopped, and the folders that are older than one day. Nothing runs when the test process stops, so the coverage collector can write its data.
   - **Not changed**: the API and the format of the stored data. `RetentionExpiresUtc` stays in the JSON file, but the cleanup does not use it.
   - **Version**: the patch version is now 1.12.48.
 

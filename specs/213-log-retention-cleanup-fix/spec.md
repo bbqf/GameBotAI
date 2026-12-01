@@ -88,7 +88,7 @@ A developer runs the integration tests many times. The `GameBotTests` folder in 
 **Acceptance Scenarios**:
 
 1. **Given** folders in `%TEMP%\GameBotTests` that are older than 1 day, **When** a test asks for a new data folder, **Then** the helper deletes the old folders first.
-2. **Given** a test run that made data folders, **When** the test process stops normally, **Then** the folders of that process are deleted.
+2. **Given** a test run that made data folders and then stopped, **When** a new test process asks for a data folder, **Then** the folders of the stopped process are deleted.
 3. **Given** a folder that another test process uses now (newer than 1 day), **When** a test in a different process asks for a new data folder, **Then** that folder stays.
 
 ### Edge Cases
@@ -115,7 +115,7 @@ A developer runs the integration tests many times. The `GameBotTests` folder in 
 - **FR-006b**: The returned delete count MUST include only entries. When the cleanup deletes one or more broken `.json` or `.tmp` files in a cycle, the service MUST write one information line with that number.
 - **FR-007**: The service MUST keep the `RetentionExpiresUtc` field in the entry JSON and in the API with no change to its format.
 - **FR-008**: The integration test helper that makes a data folder MUST delete folders in `%TEMP%\GameBotTests` whose creation time is older than 1 day before it makes a new folder.
-- **FR-009**: The integration test helper MUST delete the data folders that the current test process made when that process stops normally.
+- **FR-009**: The integration test helper MUST record the owner process of each data folder. At its first call in a process, it MUST delete the data folders whose owner process stopped. It MUST NOT do work when the test process stops, because that work can stop the coverage collector from writing its data.
 - **FR-010**: Unit and integration tests MUST cover: an entry written while retention was off and deleted after retention is on; a shorter `RetentionDays` that applies to old entries; broken `.json` and `.tmp` files deleted and kept by age; a failed delete that keeps the entry; a "running" entry that stays; retention off deletes nothing.
 
 ### Key Entities

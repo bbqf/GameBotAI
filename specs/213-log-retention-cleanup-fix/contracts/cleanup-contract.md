@@ -39,5 +39,6 @@ The service writes each line at most one time for each cycle.
 
 `PrepareCleanDataDir()` keeps its signature and return value. Added behavior:
 - On the first call in a process: delete folders in `%TEMP%\GameBotTests` with a creation time older than 1 day.
-- Each new folder goes into a list. On `ProcessExit`, delete each folder in the list.
+- For each new folder, write `<folder>.owner` with "<process id> <process start time in UTC ticks>". On the first call in a process, also delete each folder whose owner process stopped, and its owner file.
+- Do no work at process exit.
 - Ignore `IOException` and `UnauthorizedAccessException` on each delete.
