@@ -106,7 +106,7 @@ internal interface IExecutionLogService {
   Task<ExecutionLogEntry?> GetAsync(string id, CancellationToken ct = default);
   Task<ExecutionLogRetentionPolicy> GetRetentionAsync(CancellationToken ct = default);
   Task<ExecutionLogRetentionPolicy> UpdateRetentionAsync(bool enabled, int? retentionDays, int? cleanupIntervalMinutes, CancellationToken ct = default);
-  Task<int> CleanupExpiredAsync(CancellationToken ct = default);
+  Task<ExecutionLogCleanupResult> CleanupExpiredAsync(CancellationToken ct = default);
 }
 
 internal sealed class ExecutionLogService : IExecutionLogService {
@@ -845,10 +845,11 @@ internal sealed class ExecutionLogService : IExecutionLogService {
     return await _retentionRepository.SaveAsync(updated, ct).ConfigureAwait(false);
   }
 
-  public async Task<int> CleanupExpiredAsync(CancellationToken ct = default) {
+  public async Task<ExecutionLogCleanupResult> CleanupExpiredAsync(CancellationToken ct = default) {
     var policy = await _retentionRepository.GetAsync(ct).ConfigureAwait(false);
-    if (!policy.Enabled) return 0;
-    return await _repository.DeleteExpiredAsync(DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
+    if (!policy.Enabled) return ExecutionLogCleanupResult.None;
+    var retention = TimeSpan.FromDays(Math.Max(1, policy.RetentionDays));
+    return await _repository.DeleteExpiredAsync(DateTimeOffset.UtcNow, retention, ct).ConfigureAwait(false);
   }
 
   internal static ExecutionLogDetailProjection BuildDetailProjection(ExecutionLogEntry entry) {

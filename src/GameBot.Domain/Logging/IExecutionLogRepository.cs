@@ -19,7 +19,13 @@ public interface IExecutionLogRepository {
   Task<IReadOnlyList<ExecutionLogEntry>> GetSubtreeAsync(string rootId, CancellationToken ct = default);
 
   Task<ExecutionLogPage> QueryAsync(ExecutionLogQuery query, CancellationToken ct = default);
-  Task<int> DeleteExpiredAsync(DateTimeOffset nowUtc, CancellationToken ct = default);
+
+  /// <summary>
+  /// Deletes each entry that is older than <paramref name="retention"/> (age from the timestamp of the entry)
+  /// and has a status other than "running". Also deletes old broken .json files and old .tmp files.
+  /// A failed delete keeps the entry for the next cycle.
+  /// </summary>
+  Task<ExecutionLogCleanupResult> DeleteExpiredAsync(DateTimeOffset nowUtc, TimeSpan retention, CancellationToken ct = default);
 
   /// <summary>
   /// Closes each entry that has the status "running" and a timestamp before

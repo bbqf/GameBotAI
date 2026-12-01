@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Old execution logs did not go away (213-log-retention-cleanup-fix)
+  - **Change**: the retention cleanup decides the age from the time of the entry and the current retention period. An entry with an old time is deleted in the next cycle, also when its stored end date is far away. An entry with the status "running" stays. The cleanup also deletes old broken `.json` files and old `.tmp` files in the log folder. When a file delete fails, the entry stays and the next cycle tries again. The service writes the log lines 7104 (removed files) and 7105 (failed deletes). The integration tests delete their data folders in `%TEMP%\GameBotTests` when the test process stops, and the folders that are older than one day at the next start.
+  - **Not changed**: the API and the format of the stored data. `RetentionExpiresUtc` stays in the JSON file, but the cleanup does not use it.
+  - **Version**: the patch version is now 1.12.48.
+
 ### Added
 - Move the Settings pages to the shared UI components (212-settings-pages-shared-ui)
   - **Change**: Execution logs has a filter bar (name, Status, Origin, time, and the time display), 56 px run rows, 48 px step rows with an indent, status chips, and chevron buttons. Configuration has the cards Connection, Parameters, and Policy files. A parameter is a list row, and "Edit <name>" opens a side panel that changes one value. A value from the environment is read-only (lock). The "Apply All" button is removed. Gamepacks is a list with one main action per row ("Update" or "Install"), a menu with the other versions and "Show changes", switches for the install options, and a catalog form card. Update has a key-value card, header actions (footer bar on the phone), a list for the release notes, and the shared confirm dialog. Execution has the cards Session, Run a command, and Run a sequence. A click on a session row selects its game and device. The "SessionId" field is removed. The extra white card around the five pages is removed.

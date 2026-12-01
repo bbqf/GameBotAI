@@ -102,5 +102,10 @@ internal sealed class RecordingExecutionLog : IExecutionLogService {
   }
   public Task<ExecutionLogRetentionPolicy> GetRetentionAsync(CancellationToken ct = default) => Task.FromResult(new ExecutionLogRetentionPolicy());
   public Task<ExecutionLogRetentionPolicy> UpdateRetentionAsync(bool enabled, int? retentionDays, int? cleanupIntervalMinutes, CancellationToken ct = default) => Task.FromResult(new ExecutionLogRetentionPolicy());
-  public Task<int> CleanupExpiredAsync(CancellationToken ct = default) => Task.FromResult(0);
+  public ExecutionLogCleanupResult CleanupResult { get; set; } = ExecutionLogCleanupResult.None;
+  public int CleanupCalls { get; private set; }
+  public Task<ExecutionLogCleanupResult> CleanupExpiredAsync(CancellationToken ct = default) {
+    CleanupCalls++;
+    return Task.FromResult(CleanupResult);
+  }
 }

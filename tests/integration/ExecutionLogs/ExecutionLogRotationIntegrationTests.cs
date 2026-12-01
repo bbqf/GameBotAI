@@ -53,7 +53,7 @@ public sealed class ExecutionLogRotationIntegrationTests {
     var closed = await repo.GetAsync(closedId).ConfigureAwait(false);
     await repo.UpsertAsync(new ExecutionLogEntry {
       Id = closed!.Id,
-      TimestampUtc = closed.TimestampUtc,
+      TimestampUtc = DateTimeOffset.UtcNow.AddDays(-8),
       ExecutionType = closed.ExecutionType,
       FinalStatus = closed.FinalStatus,
       ObjectRef = closed.ObjectRef,

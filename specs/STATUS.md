@@ -231,6 +231,7 @@ Status vocabulary:
 | 201 | Recovery reboot keeps the queue Running and binds a new session | Implemented |
 | 202 | Shared UI components and design tokens; Queues list | Implemented |
 | 203 | Notifications area on the shared UI components | Implemented |
+| 213 | Execution log retention cleanup applies the current period to all entries and removes stray files | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

@@ -187,5 +187,5 @@ internal sealed class StepLogRecordingLog : IExecutionLogService {
   public Task<ExecutionLogEntry?> GetAsync(string id, CancellationToken ct = default) => Task.FromResult<ExecutionLogEntry?>(null);
   public Task<ExecutionLogRetentionPolicy> GetRetentionAsync(CancellationToken ct = default) => throw new NotSupportedException();
   public Task<ExecutionLogRetentionPolicy> UpdateRetentionAsync(bool enabled, int? retentionDays, int? cleanupIntervalMinutes, CancellationToken ct = default) => throw new NotSupportedException();
-  public Task<int> CleanupExpiredAsync(CancellationToken ct = default) => Task.FromResult(0);
+  public Task<ExecutionLogCleanupResult> CleanupExpiredAsync(CancellationToken ct = default) => Task.FromResult(ExecutionLogCleanupResult.None);
 }
