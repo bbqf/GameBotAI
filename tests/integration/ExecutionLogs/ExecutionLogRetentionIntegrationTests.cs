@@ -47,7 +47,7 @@ public sealed class ExecutionLogRetentionIntegrationTests {
     await logRepo.AddAsync(expired).ConfigureAwait(false);
 
     var deleted = await logService.CleanupExpiredAsync().ConfigureAwait(false);
-    deleted.Should().BeGreaterThan(0);
+    deleted.DeletedEntries.Should().BeGreaterThan(0);
 
     var stillThere = await logRepo.GetAsync("expired-entry-001").ConfigureAwait(false);
     stillThere.Should().BeNull();

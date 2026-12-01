@@ -112,9 +112,9 @@ public sealed class ExecutionLogRepositoryQueryTests {
     await repository.AddAsync(CreateEntry("expired", now.AddDays(-2), "Old", "failure", now.AddMinutes(-10))).ConfigureAwait(false);
     await repository.AddAsync(CreateEntry("active", now.AddMinutes(-1), "Recent", "success", now.AddDays(10))).ConfigureAwait(false);
 
-    var deleted = await repository.DeleteExpiredAsync(now).ConfigureAwait(false);
+    var deleted = await repository.DeleteExpiredAsync(now, TimeSpan.FromDays(1)).ConfigureAwait(false);
 
-    deleted.Should().Be(1);
+    deleted.DeletedEntries.Should().Be(1);
     (await repository.GetAsync("expired").ConfigureAwait(false)).Should().BeNull();
     (await repository.GetAsync("active").ConfigureAwait(false)).Should().NotBeNull();
 

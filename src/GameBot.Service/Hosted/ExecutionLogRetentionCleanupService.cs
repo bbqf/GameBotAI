@@ -43,9 +43,15 @@ internal sealed partial class ExecutionLogRetentionCleanupService : BackgroundSe
         using var scope = _serviceProvider.CreateScope();
         var svc = scope.ServiceProvider.GetRequiredService<IExecutionLogService>();
         var policy = await svc.GetRetentionAsync(stoppingToken).ConfigureAwait(false);
-        var deleted = await svc.CleanupExpiredAsync(stoppingToken).ConfigureAwait(false);
-        if (deleted > 0) {
-          Log.CleanupRemoved(_logger, deleted);
+        var result = await svc.CleanupExpiredAsync(stoppingToken).ConfigureAwait(false);
+        if (result.DeletedEntries > 0) {
+          Log.CleanupRemoved(_logger, result.DeletedEntries);
+        }
+        if (result.DeletedStrayFiles > 0) {
+          Log.CleanupStrayRemoved(_logger, result.DeletedStrayFiles);
+        }
+        if (result.FailedDeletes > 0) {
+          Log.CleanupDeleteFailed(_logger, result.FailedDeletes, result.FirstError ?? string.Empty);
         }
 
         await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, policy.CleanupIntervalMinutes)), stoppingToken).ConfigureAwait(false);
@@ -77,5 +83,11 @@ internal sealed partial class ExecutionLogRetentionCleanupService : BackgroundSe
 
     [LoggerMessage(EventId = 7103, Level = LogLevel.Warning, Message = "Execution log start sweep failed.")]
     public static partial void StartSweepFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 7104, Level = LogLevel.Information, Message = "Execution log cleanup removed {Count} broken or temporary files.")]
+    public static partial void CleanupStrayRemoved(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 7105, Level = LogLevel.Warning, Message = "Execution log cleanup could not delete {Count} files. The next cycle tries again. First error: {Error}")]
+    public static partial void CleanupDeleteFailed(ILogger logger, int count, string error);
   }
 }

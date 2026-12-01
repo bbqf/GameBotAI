@@ -19,6 +19,9 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
   /// </summary>
   internal Func<Task>? RemoveStepHookForTests { get; set; }
 
+  /// <summary>Test hook. Replaces the delete of a file, so a test can simulate a locked file.</summary>
+  internal Action<string> DeleteFileForTests { get; set; } = File.Delete;
+
   public FileExecutionLogRepository(string storageRoot) {
     _dir = Path.Combine(storageRoot, "execution-logs");
     Directory.CreateDirectory(_dir);
@@ -147,31 +150,36 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
     return new ExecutionLogPage(items, nextCursor);
   }
 
-  public async Task<int> DeleteExpiredAsync(DateTimeOffset nowUtc, CancellationToken ct = default) {
+  public async Task<ExecutionLogCleanupResult> DeleteExpiredAsync(DateTimeOffset nowUtc, TimeSpan retention, CancellationToken ct = default) {
+    if (retention <= TimeSpan.Zero) {
+      throw new ArgumentOutOfRangeException(nameof(retention), "The retention period must be more than zero.");
+    }
+
     await EnsureEntriesLoadedAsync(ct).ConfigureAwait(false);
 
     // Hold the write lock for the full remove step. Without the lock, an AddAsync or UpsertAsync
     // between the read of the list and the set of the new list is lost from the list (feature 198).
     await _mutex.WaitAsync(ct).ConfigureAwait(false);
     try {
-      var deleted = 0;
+      var counters = new CleanupCounters();
       var current = _entries;
       var remaining = ImmutableArray.CreateBuilder<ExecutionLogEntry>(current.Length);
+      var entryIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
       foreach (var entry in current) {
         ct.ThrowIfCancellationRequested();
-        if (entry.RetentionExpiresUtc <= nowUtc) {
-          try {
-            var file = Path.Combine(_dir, entry.Id + ".json");
-            File.Delete(file);
-            deleted++;
-          }
-          catch {
-          }
+        entryIds.Add(entry.Id);
+        // The age comes from the timestamp and the current period. The stored RetentionExpiresUtc is not used.
+        var expired = !string.Equals(entry.FinalStatus, "running", StringComparison.OrdinalIgnoreCase)
+          && entry.TimestampUtc + retention <= nowUtc;
+        if (expired && TryDelete(Path.Combine(_dir, entry.Id + ".json"), counters)) {
+          counters.DeletedEntries++;
         }
         else {
           remaining.Add(entry);
         }
       }
+
+      DeleteStrayFiles(nowUtc, retention, entryIds, counters, ct);
 
       if (RemoveStepHookForTests is { } hook) {
         await hook().ConfigureAwait(false);
@@ -179,11 +187,52 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
 
       _entries = remaining.ToImmutable();
 
-      return deleted;
+      return counters.ToResult();
     }
     finally {
       _mutex.Release();
     }
+  }
+
+  // Deletes the file. A file that is already gone counts as deleted. A failure is counted and kept for the next cycle.
+  private bool TryDelete(string file, CleanupCounters counters) {
+    try {
+      DeleteFileForTests(file);
+      return true;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+      counters.FailedDeletes++;
+      counters.FirstError ??= ex.Message;
+      return false;
+    }
+  }
+
+  // Deletes old .tmp files and old .json files that are not an entry in the list (broken files).
+  private void DeleteStrayFiles(DateTimeOffset nowUtc, TimeSpan retention, HashSet<string> entryIds, CleanupCounters counters, CancellationToken ct) {
+    var candidates = Directory.EnumerateFiles(_dir)
+      .Where(f => {
+        var ext = Path.GetExtension(f);
+        if (string.Equals(ext, ".tmp", StringComparison.OrdinalIgnoreCase)) return true;
+        return string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase)
+          && !entryIds.Contains(Path.GetFileNameWithoutExtension(f));
+      })
+      .ToList();
+    foreach (var file in candidates) {
+      ct.ThrowIfCancellationRequested();
+      if (File.GetLastWriteTimeUtc(file) + retention > nowUtc.UtcDateTime) continue;
+      if (TryDelete(file, counters)) {
+        counters.DeletedStrayFiles++;
+      }
+    }
+  }
+
+  private sealed class CleanupCounters {
+    public int DeletedEntries;
+    public int DeletedStrayFiles;
+    public int FailedDeletes;
+    public string? FirstError;
+
+    public ExecutionLogCleanupResult ToResult() => new(DeletedEntries, DeletedStrayFiles, FailedDeletes, FirstError);
   }
 
   public async Task<int> CloseAbandonedRunningAsync(DateTimeOffset processStartUtc, CancellationToken ct = default) {
