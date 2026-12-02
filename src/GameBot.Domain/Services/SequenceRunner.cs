@@ -645,6 +645,12 @@ namespace GameBot.Domain.Services {
         return true;
       }
 
+      // Feature 214: a goal-reached step ends the run. It touches no device, so a dry run also ends here.
+      if (step.StepType == SequenceStepType.Action
+          && string.Equals(step.Action?.Type, ActionTypes.GoalReached, StringComparison.OrdinalIgnoreCase)) {
+        return RecordGoalReachedStep(step, stepKey, appliedDelay, sequenceId, result, stepOutcomes);
+      }
+
       if (TryRecordDryRunSkip(step, stepKey, appliedDelay, dryRun, result, stepOutcomes)) {
         return false;
       }
@@ -757,6 +763,47 @@ namespace GameBot.Domain.Services {
           actionOutcome: DryRunOutcomes.SkippedDryRun,
           message: $"dry run: '{step.Action?.Type}' was not dispatched");
       if (!string.IsNullOrWhiteSpace(stepKey)) stepOutcomes[stepKey] = DryRunOutcomes.SkippedDryRun;
+      return true;
+    }
+
+    // Feature 214: records the goal-reached step and ends the run. Always returns true (early stop).
+    private bool RecordGoalReachedStep(
+        SequenceStep step,
+        string stepKey,
+        int appliedDelay,
+        string sequenceId,
+        SequenceExecutionResult result,
+        Dictionary<string, string> stepOutcomes) {
+      var text = string.Empty;
+      if (GameBot.Domain.Commands.GoalReached.GoalReachedPayload.TryRead(step.Action, out var payload, out _)) {
+        text = payload!.Message;
+      }
+      else if (step.Action is not null
+          && step.Action.Parameters.TryGetValue("message", out var raw)
+          && raw is not null) {
+        // A text that is too long after the substitution is cut. A blank text cannot come from a saved sequence.
+        text = raw as string ?? raw.ToString() ?? string.Empty;
+      }
+
+      if (text.Length > GameBot.Domain.Commands.GoalReached.GoalReachedPayload.MaxMessageLength) {
+        text = text.Substring(0, GameBot.Domain.Commands.GoalReached.GoalReachedPayload.MaxMessageLength);
+      }
+
+      if (_logger != null && text.Contains("{{", StringComparison.Ordinal)) {
+        LogGoalPlaceholderUnresolved(_logger, sequenceId, stepKey, null);
+      }
+
+      result.AddStep(
+          stepKey,
+          appliedDelay,
+          "Succeeded",
+          conditionType: step.Condition is null ? null : step.Condition.Type,
+          conditionResult: step.Condition is null ? null : "true",
+          actionOutcome: "goal_reached",
+          message: text,
+          stepId: step.StepId);
+      if (!string.IsNullOrWhiteSpace(stepKey)) stepOutcomes[stepKey] = "goal_reached";
+      result.ReachGoal(text);
       return true;
     }
 
@@ -1652,8 +1699,9 @@ namespace GameBot.Domain.Services {
         priorIterationExecutedSteps = stepCount > 0;
 
         if (earlyStop) {
-          result.AddLoopStep(stepKey, "Failed", iterResults);
-          stepOutcomes[stepKey] = "failed";
+          // Feature 214: a goal-reached step inside the body ends the loop. That is not a failure.
+          result.AddLoopStep(stepKey, result.IsGoalReached ? "Succeeded" : "Failed", iterResults);
+          stepOutcomes[stepKey] = result.IsGoalReached ? "success" : "failed";
           return true;
         }
         if (breakTriggered) { breakFired = true; brokeVia = iterBrokeVia; break; }
@@ -1749,8 +1797,9 @@ namespace GameBot.Domain.Services {
         priorIterationExecutedSteps = stepCount > 0;
 
         if (earlyStop) {
-          result.AddLoopStep(stepKey, "Failed", iterResults);
-          stepOutcomes[stepKey] = "failed";
+          // Feature 214: a goal-reached step inside the body ends the loop. That is not a failure.
+          result.AddLoopStep(stepKey, result.IsGoalReached ? "Succeeded" : "Failed", iterResults);
+          stepOutcomes[stepKey] = result.IsGoalReached ? "success" : "failed";
           return true;
         }
         if (breakTriggered) { brokeVia = iterBrokeVia; break; }
@@ -1807,8 +1856,9 @@ namespace GameBot.Domain.Services {
         priorIterationExecutedSteps = stepCount > 0;
 
         if (earlyStop) {
-          result.AddLoopStep(stepKey, "Failed", iterResults);
-          stepOutcomes[stepKey] = "failed";
+          // Feature 214: a goal-reached step inside the body ends the loop. That is not a failure.
+          result.AddLoopStep(stepKey, result.IsGoalReached ? "Succeeded" : "Failed", iterResults);
+          stepOutcomes[stepKey] = result.IsGoalReached ? "success" : "failed";
           return true;
         }
         if (breakTriggered) { brokeVia = iterBrokeVia; break; }
@@ -1934,7 +1984,7 @@ namespace GameBot.Domain.Services {
           stepOutcomes, result, sequenceId, iterScope, actionDispatcher, dryRun, ct).ConfigureAwait(false);
 
       if (earlyStop) {
-        stepOutcomes[stepKey] = "failed";
+        stepOutcomes[stepKey] = result.IsGoalReached ? "success" : "failed";
         return (true, false, null);
       }
 
@@ -2277,7 +2327,7 @@ namespace GameBot.Domain.Services {
           }
         }
         // Exit early if sequence was marked failed by a block (T013)
-        if (string.Equals(result.Status, "Failed", StringComparison.OrdinalIgnoreCase)) {
+        if (string.Equals(result.Status, "Failed", StringComparison.OrdinalIgnoreCase) || result.IsGoalReached) {
           return;
         }
       }
@@ -2400,13 +2450,14 @@ namespace GameBot.Domain.Services {
           if (s is JsonElement se) {
             if (se.ValueKind == JsonValueKind.Object && se.TryGetProperty("type", out var nestedType)) {
               await ExecuteBlocksAsync(new List<object> { se }, executeCommandAsync, gateEvaluator, conditionEvaluator, result, sequenceId, ct).ConfigureAwait(false);
+              if (result.IsGoalReached) return; // feature 214
             }
             else if (se.ValueKind == JsonValueKind.Object) {
               var step = ToSequenceStep(se);
               var earlyStop = await ExecuteSingleStepAsync(step, executeCommandAsync, null, gateEvaluator, result, sequenceId, ct).ConfigureAwait(false);
               if (earlyStop) {
                 var dur = (int)(DateTimeOffset.UtcNow - start).TotalMilliseconds;
-                result.AddBlock(new BlockResult { BlockType = "while", Iterations = iterations, Evaluations = evals, DurationMs = dur, Status = "Failed" });
+                result.AddBlock(new BlockResult { BlockType = "while", Iterations = iterations, Evaluations = evals, DurationMs = dur, Status = result.IsGoalReached ? "Succeeded" : "Failed" });
                 return;
               }
             }
@@ -2489,6 +2540,7 @@ namespace GameBot.Domain.Services {
         if (s is JsonElement se) {
           if (se.ValueKind == JsonValueKind.Object && se.TryGetProperty("type", out var nestedType)) {
             await ExecuteBlocksAsync(new List<object> { se }, executeCommandAsync, gateEvaluator, conditionEvaluator, result, sequenceId, ct).ConfigureAwait(false);
+            if (result.IsGoalReached) return; // feature 214
           }
           else if (se.ValueKind == JsonValueKind.Object) {
             var step = ToSequenceStep(se);
@@ -2569,13 +2621,14 @@ namespace GameBot.Domain.Services {
           if (s is JsonElement se) {
             if (se.ValueKind == JsonValueKind.Object && se.TryGetProperty("type", out var nestedType)) {
               await ExecuteBlocksAsync(new List<object> { se }, executeCommandAsync, gateEvaluator, conditionEvaluator, result, sequenceId, ct).ConfigureAwait(false);
+              if (result.IsGoalReached) return; // feature 214
             }
             else if (se.ValueKind == JsonValueKind.Object) {
               var step = ToSequenceStep(se);
               var earlyStop = await ExecuteSingleStepAsync(step, executeCommandAsync, null, gateEvaluator, result, sequenceId, ct).ConfigureAwait(false);
               if (earlyStop) {
                 var dur = (int)(DateTimeOffset.UtcNow - start).TotalMilliseconds;
-                result.AddBlock(new BlockResult { BlockType = "repeatUntil", Iterations = iterations, Evaluations = evals, DurationMs = dur, Status = "Failed" });
+                result.AddBlock(new BlockResult { BlockType = "repeatUntil", Iterations = iterations, Evaluations = evals, DurationMs = dur, Status = result.IsGoalReached ? "Succeeded" : "Failed" });
                 return;
               }
             }
@@ -2720,14 +2773,15 @@ namespace GameBot.Domain.Services {
           if (s is JsonElement se) {
             if (se.ValueKind == JsonValueKind.Object && se.TryGetProperty("type", out var nestedType)) {
               await ExecuteBlocksAsync(new List<object> { se }, executeCommandAsync, gateEvaluator, conditionEvaluator, result, sequenceId, ct).ConfigureAwait(false);
+              if (result.IsGoalReached) return; // feature 214
             }
             else if (se.ValueKind == JsonValueKind.Object) {
               var step = ToSequenceStep(se);
               var earlyStop = await ExecuteSingleStepAsync(step, executeCommandAsync, null, gateEvaluator, result, sequenceId, ct).ConfigureAwait(false);
               if (earlyStop) {
                 var dur = (int)(DateTimeOffset.UtcNow - start).TotalMilliseconds;
-                result.AddBlock(new BlockResult { BlockType = "repeatCount", Iterations = iterations, Evaluations = evals, DurationMs = dur, Status = "Failed" });
-                if (_logger != null) LogBlockEnd(_logger, "repeatCount", "Failed", iterations, evals, null);
+                result.AddBlock(new BlockResult { BlockType = "repeatCount", Iterations = iterations, Evaluations = evals, DurationMs = dur, Status = result.IsGoalReached ? "Succeeded" : "Failed" });
+                if (_logger != null) LogBlockEnd(_logger, "repeatCount", result.IsGoalReached ? "Succeeded" : "Failed", iterations, evals, null);
                 return;
               }
             }
@@ -2801,6 +2855,8 @@ namespace GameBot.Domain.Services {
         LoggerMessage.Define<string>(LogLevel.Information, new EventId(51003, nameof(LogGatePassed)), "Gate passed for {CommandId}");
     private static readonly Action<ILogger, string, string, Exception?> LogGateTimeout =
         LoggerMessage.Define<string, string>(LogLevel.Warning, new EventId(51004, nameof(LogGateTimeout)), "Gate timeout for {CommandId}; stopping sequence {SequenceId}");
+    private static readonly Action<ILogger, string, string, Exception?> LogGoalPlaceholderUnresolved =
+        LoggerMessage.Define<string, string>(LogLevel.Warning, new EventId(51500, nameof(LogGoalPlaceholderUnresolved)), "Goal-reached text in sequence {SequenceId} has a placeholder with no value at step {StepKey}");
     private static readonly Action<ILogger, string, Exception?> LogCommandStart =
         LoggerMessage.Define<string>(LogLevel.Information, new EventId(51005, nameof(LogCommandStart)), "Command execute start {CommandId}");
     private static readonly Action<ILogger, string, int, Exception?> LogCommandEnd =
@@ -3003,9 +3059,25 @@ namespace GameBot.Domain.Services {
       }
     }
 
+    /// <summary>The resolved text of the goal-reached step. Null when the run did not end with a goal.</summary>
+    public string? GoalMessage { get; private set; }
+
+    /// <summary>True when a goal-reached step ended the run.</summary>
+    public bool IsGoalReached => string.Equals(Status, GoalReachedStatus, StringComparison.Ordinal);
+
+    internal const string GoalReachedStatus = "GoalReached";
+
+    /// <summary>Ends the run with the status GoalReached and the resolved text.</summary>
+    public void ReachGoal(string message) {
+      EndedAt = DateTimeOffset.UtcNow;
+      Status = GoalReachedStatus;
+      GoalMessage = message;
+    }
+
     public void Complete() {
       EndedAt = DateTimeOffset.UtcNow;
-      if (!string.Equals(Status, "Failed", StringComparison.OrdinalIgnoreCase)) {
+      if (!string.Equals(Status, "Failed", StringComparison.OrdinalIgnoreCase)
+          && !IsGoalReached) {
         Status = "Succeeded";
       }
     }

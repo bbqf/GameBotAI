@@ -17,6 +17,10 @@ public sealed record SequenceRunRecord {
 
   /// <summary>The status of the run.</summary>
   public SequenceRunStatus Status { get; init; }
+
+  /// <summary>The text of the goal-reached step (feature 214). Only for the status goalReached. Null for other records.</summary>
+  [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+  public string? Message { get; init; }
 }
 
 /// <summary>
@@ -51,6 +55,18 @@ public sealed class SequenceRunStatistics {
   /// <summary>The total number of cancelled records since the first record.</summary>
   public long CancelledCount { get; set; }
 
+  /// <summary>The total number of goal-reached records since the first record (feature 214). 0 in an old file.</summary>
+  public long GoalReachedCount { get; set; }
+
+  /// <summary>The end of the newest goal-reached record. Null when there is none.</summary>
+  public DateTimeOffset? LastGoalReachedAt { get; set; }
+
+  /// <summary>
+  /// The text of the newest goal-reached record. It stays when that record leaves the kept records.
+  /// Null when there is none.
+  /// </summary>
+  public string? LastGoalMessage { get; set; }
+
   /// <summary>The most recent run records, oldest first. At most <see cref="MaxRecentRuns"/> records.</summary>
   [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
   public Collection<SequenceRunRecord> RecentRuns { get; } = new();
@@ -82,6 +98,11 @@ public sealed class SequenceRunStatistics {
       case SequenceRunStatus.Cancelled:
         CancelledCount++;
         break;
+      case SequenceRunStatus.GoalReached:
+        GoalReachedCount++;
+        LastGoalReachedAt = record.EndedAt;
+        LastGoalMessage = record.Message;
+        break;
     }
   }
 
@@ -101,7 +122,10 @@ public sealed class SequenceRunStatistics {
       LastSuccessAt = LastSuccessAt,
       SuccessCount = SuccessCount,
       FailureCount = FailureCount,
-      CancelledCount = CancelledCount
+      CancelledCount = CancelledCount,
+      GoalReachedCount = GoalReachedCount,
+      LastGoalReachedAt = LastGoalReachedAt,
+      LastGoalMessage = LastGoalMessage
     };
     // The records are immutable, so a copy of the list is a deep copy.
     foreach (var record in RecentRuns) copy.RecentRuns.Add(record);

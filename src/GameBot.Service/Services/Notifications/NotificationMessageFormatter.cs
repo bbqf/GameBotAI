@@ -19,6 +19,7 @@ internal static class NotificationMessageFormatter {
   private const string Green = "\U0001F7E2";
   private const string Red = "\U0001F534";
   private const string Yellow = "\U0001F7E1";
+  private const string Blue = "\U0001F535";
 
   /// <summary>
   /// Makes the message text. An absent or blank name is replaced by the ID.
@@ -28,10 +29,13 @@ internal static class NotificationMessageFormatter {
     string queueId,
     string? sequenceName,
     string sequenceId,
-    NotificationMessageStatus status) {
+    NotificationMessageStatus status,
+    string? message = null) {
     var queue = string.IsNullOrWhiteSpace(queueName) ? queueId : queueName;
     var sequence = string.IsNullOrWhiteSpace(sequenceName) ? sequenceId : sequenceName;
-    return $"{queue} : {sequence} : {Circle(status)} {StatusWord(status)}";
+    var text = $"{queue} : {sequence} : {Circle(status)} {StatusWord(status)}";
+    // Feature 214: a goal message adds the text of the goal-reached step.
+    return string.IsNullOrWhiteSpace(message) ? text : $"{text} : {message}";
   }
 
   /// <summary>
@@ -69,6 +73,7 @@ internal static class NotificationMessageFormatter {
     NotificationMessageStatus.Success => Green,
     NotificationMessageStatus.Recovered => Green,
     NotificationMessageStatus.Failure => Red,
+    NotificationMessageStatus.GoalReached => Blue,
     _ => Yellow
   };
 
@@ -76,6 +81,7 @@ internal static class NotificationMessageFormatter {
     NotificationMessageStatus.Success => "success",
     NotificationMessageStatus.Recovered => "recovered",
     NotificationMessageStatus.Failure => "failure",
+    NotificationMessageStatus.GoalReached => "goal reached",
     _ => "cancelled"
   };
 }

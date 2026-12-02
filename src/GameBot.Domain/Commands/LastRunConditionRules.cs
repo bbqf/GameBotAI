@@ -16,7 +16,7 @@ public static class LastRunConditionRules {
   public const string SequenceRequiredMessage = "lastRun condition requires sequence ('self' or a sequence id).";
 
   /// <summary>The message when <c>status</c> is absent or not a known value.</summary>
-  public const string StatusInvalidMessage = "lastRun status must be one of success|failure|cancelled.";
+  public const string StatusInvalidMessage = "lastRun status must be one of success|failure|cancelled|goalReached.";
 
   /// <summary>The message when both <c>since</c> and <c>within</c> are set.</summary>
   public const string BothWindowsMessage = "lastRun condition accepts only one of since or within, not both.";
@@ -77,7 +77,7 @@ public static class LastRunConditionRules {
     return errors;
   }
 
-  /// <summary>Reads <c>success</c>, <c>failure</c> or <c>cancelled</c>, not case-sensitive.</summary>
+  /// <summary>Reads <c>success</c>, <c>failure</c>, <c>cancelled</c> or <c>goalReached</c>, not case-sensitive.</summary>
   public static bool TryParseStatus(string? value, out SequenceRunStatus status) {
     status = default;
     if (string.Equals(value, "success", StringComparison.OrdinalIgnoreCase)) {
@@ -92,6 +92,11 @@ public static class LastRunConditionRules {
 
     if (string.Equals(value, "cancelled", StringComparison.OrdinalIgnoreCase)) {
       status = SequenceRunStatus.Cancelled;
+      return true;
+    }
+
+    if (string.Equals(value, "goalReached", StringComparison.OrdinalIgnoreCase)) {
+      status = SequenceRunStatus.GoalReached;
       return true;
     }
 

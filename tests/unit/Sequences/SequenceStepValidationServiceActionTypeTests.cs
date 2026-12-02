@@ -78,8 +78,8 @@ public sealed class SequenceStepValidationServiceActionTypeTests {
   [Fact]
   public void SupportedValuesTextJoinsAllInOrder() {
     SequenceActionTypes.SupportedValuesText.Split(", ").Should().Equal(SequenceActionTypes.All);
-    SequenceActionTypes.All.Should().HaveCount(14)
-      .And.Contain(new[] { ActionTypes.RescheduleSelf, ActionTypes.Notify, ActionTypes.QuizLookup, ActionTypes.QuizLearn, ActionTypes.WaitForStill });
+    SequenceActionTypes.All.Should().HaveCount(15)
+      .And.Contain(new[] { ActionTypes.RescheduleSelf, ActionTypes.Notify, ActionTypes.QuizLookup, ActionTypes.QuizLearn, ActionTypes.WaitForStill, ActionTypes.GoalReached });
     SequenceActionTypes.All.Take(PrimitiveActionTypes.All.Count).Should().Equal(PrimitiveActionTypes.All);
   }
 
@@ -87,6 +87,7 @@ public sealed class SequenceStepValidationServiceActionTypeTests {
     ActionTypes.Command => new() { ["commandId"] = "cmd-1" },
     ActionTypes.RescheduleSelf => new() { ["option"] = "OncePerRun" },
     ActionTypes.Notify => new() { ["message"] = "hello" },
+    ActionTypes.GoalReached => new() { ["message"] = "hello" },
     _ => null
   };
 }

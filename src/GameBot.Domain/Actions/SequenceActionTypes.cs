@@ -16,7 +16,7 @@ public static class SequenceActionTypes {
   /// </summary>
   public static IReadOnlyList<string> All { get; } = new ReadOnlyCollection<string>(
     PrimitiveActionTypes.All
-      .Concat(new[] { ActionTypes.RescheduleSelf, ActionTypes.Notify, ActionTypes.QuizLookup, ActionTypes.QuizLearn, ActionTypes.WaitForStill })
+      .Concat(new[] { ActionTypes.RescheduleSelf, ActionTypes.Notify, ActionTypes.QuizLookup, ActionTypes.QuizLearn, ActionTypes.WaitForStill, ActionTypes.GoalReached })
       .ToArray());
 
   /// <summary>

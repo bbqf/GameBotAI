@@ -102,6 +102,12 @@ internal sealed class PrimitiveActionSchemaFilter : ISchemaFilter {
         + "the window is the last such duration. Use since or within, not both. The step outcome is sent when the alert "
         + "was delivered and suppressed when the window already has an alert; a delivery that fails does not start a window. "
         + "A step without dedupeKey sends every time.",
+      [ActionTypes.GoalReached] =
+        "message, string, required, not blank, at most 1000 characters. The text can have {{parameterName}} and "
+        + "{{step.<stepRef>.matchedImageId}} placeholders; a placeholder with no value at run time stays as written. "
+        + "No other field is accepted. The step ends the run at once. No later step runs. The run result is GoalReached, "
+        + "not a success and not a failure. A queue with the notification level failure or successAndFailure sends the "
+        + "message queue : sequence : goal reached : text. The step touches no device.",
       [ActionTypes.QuizLookup] =
         "game, category, store, strings, required, not blank. question, region {x, y, width, height} (integers in capture "
         + "pixels, width and height more than 0), required: where the question text is. answers, list of 2 or more regions, "

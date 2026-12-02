@@ -269,8 +269,17 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     && !res.Steps.Any(s => string.Equals(s.Status, "Failed", StringComparison.OrdinalIgnoreCase))
     && !res.Blocks.Any(b => string.Equals(b.Status, "Failed", StringComparison.OrdinalIgnoreCase));
 
+  /// <summary>
+  /// Feature 214: the status text of a run for the execution log: <c>success</c>, <c>goalReached</c> or <c>failure</c>.
+  /// </summary>
+  internal static string RunStatusText(SequenceExecutionResult res) {
+    if (res.IsGoalReached) return "goalReached";
+    return string.Equals(res.Status, "Succeeded", StringComparison.OrdinalIgnoreCase) ? "success" : "failure";
+  }
+
   private static int? ElapsedTimeLimitMs(string status) {
-    if (string.Equals(status, "success", StringComparison.OrdinalIgnoreCase)) return null;
+    if (string.Equals(status, "success", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(status, "goalReached", StringComparison.OrdinalIgnoreCase)) return null;
     return SequenceTimeLimitScope.Current is { HasElapsed: true } scope ? scope.TimeLimitMs : null;
   }
 
@@ -442,7 +451,7 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
 
     var sequence = await _sequenceRepository.GetAsync(sequenceId).ConfigureAwait(false);
     var sequenceName = sequence?.Name ?? sequenceId;
-    var status = string.Equals(res.Status, "Succeeded", StringComparison.OrdinalIgnoreCase) ? "success" : "failure";
+    var status = RunStatusText(res);
     var flattenedSequenceSteps = FlattenSequenceSteps(sequence?.Steps ?? Array.Empty<SequenceStep>()).ToArray();
     var sequenceStepsByCommandId = flattenedSequenceSteps
       .Where(step => !string.IsNullOrWhiteSpace(step.CommandId))
@@ -476,7 +485,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
           ["executedCount"] = commandSteps.Count,
           // feature 065: mark firings produced by a self-reschedule so they are attributable (FR-014).
           ["selfRescheduleOrigin"] = string.IsNullOrWhiteSpace(selfRescheduleOriginActionId) ? null : true,
-          ["selfRescheduleOriginActionId"] = selfRescheduleOriginActionId
+          ["selfRescheduleOriginActionId"] = selfRescheduleOriginActionId,
+          // Feature 214: the resolved text of the goal-reached step.
+          ["goalMessage"] = res.IsGoalReached ? res.GoalMessage : null
         },
         "normal")
     };
@@ -762,7 +773,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     }
 
     var elapsedTimeLimitMs = ElapsedTimeLimitMs(status);
-    var summaryPrefix = $"Sequence '{sequenceName}' {status}";
+    var summaryPrefix = res.IsGoalReached
+      ? $"Sequence '{sequenceName}' reached its goal"
+      : $"Sequence '{sequenceName}' {status}";
     // Feature 170: a run that reached its time limit with onTimeLimit = end gets the status success.
     // The reason and the limit value stay on the entry.
     if (status == "failure" && EndsAtLimitByChoice(res)) {

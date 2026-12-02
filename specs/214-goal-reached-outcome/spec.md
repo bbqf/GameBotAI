@@ -2,7 +2,7 @@
 
 **Feature Branch**: `214-goal-reached-outcome`  
 **Created**: 2026-12-02  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "GitHub issue #434 (FR-047): a run outcome 'goal reached' that is not success and not failure. A step ends the run with 'goal reached' and an author text with placeholders. The run history, the queue health, the per-step run log, the queue notifications, the OpenAPI document and the step editor show the new outcome. 'goal reached' does not change the failure streak or the queue failure policy."
 
 Closes #434

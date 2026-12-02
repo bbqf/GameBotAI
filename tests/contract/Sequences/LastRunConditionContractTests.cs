@@ -51,7 +51,7 @@ public sealed class LastRunConditionContractTests {
 
   public static TheoryData<string, object, string> BadConditions() => new() {
     { "no-sequence", new { type = "lastRun", status = "success", since = "11:00" }, "lastRun condition requires sequence ('self' or a sequence id)." },
-    { "status-failed", new { type = "lastRun", sequence = "self", status = "failed", since = "11:00" }, "lastRun status must be one of success|failure|cancelled." },
+    { "status-failed", new { type = "lastRun", sequence = "self", status = "failed", since = "11:00" }, "lastRun status must be one of success|failure|cancelled|goalReached." },
     { "both", new { type = "lastRun", sequence = "self", status = "success", since = "11:00", within = "01:00:00" }, "lastRun condition accepts only one of since or within, not both." },
     { "neither", new { type = "lastRun", sequence = "self", status = "success" }, "lastRun condition requires one of since or within." },
     { "since-9", new { type = "lastRun", sequence = "self", status = "success", since = "9:00" }, "lastRun since must be a time of day in HH:mm format (00:00 to 23:59)." },

@@ -600,7 +600,7 @@ internal sealed class StepThroughService : IStepThroughService {
         rootId,
         session.SequenceId,
         session.SequenceName,
-        failed ? "failure" : "success",
+        failed ? "failure" : entries.Any(e => e.Outcome == "goal_reached") ? "goalReached" : "success",
         summary,
         new ExecutionLogContext {
           Depth = 0,

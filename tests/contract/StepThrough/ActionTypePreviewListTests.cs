@@ -36,7 +36,9 @@ public sealed class ActionTypePreviewListTests {
     [ActionTypes.Notify] = Mode.Previews,
     [ActionTypes.QuizLookup] = Mode.Previews,
     [ActionTypes.QuizLearn] = Mode.Previews,
-    [ActionTypes.WaitForStill] = Mode.Previews
+    [ActionTypes.WaitForStill] = Mode.Previews,
+    // Feature 214: a goal-reached step has no outside effect. It ends the step-through, and the stepper runs it.
+    [ActionTypes.GoalReached] = Mode.Runs
   };
 
   private sealed class StubRepo : ISequenceRepository {

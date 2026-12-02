@@ -28,11 +28,14 @@ internal sealed class QueueSequenceStatsSchemaFilter : ISchemaFilter {
     ["lastRunEndedAt"] = "The end of the last completed run (service-local time, with offset).",
     ["lastRunStatus"] = "The status of the last completed run. success: the run completed and did not fail "
       + "(a run that a Break step ends is a success). failure: the run ended with an error or a failed step. "
-      + "cancelled: the queue stopped the run (a stop by hand, a failure-policy stop or the sequence time limit).",
+      + "cancelled: the queue stopped the run (a stop by hand, a failure-policy stop or the sequence time limit). goalReached: a goal-reached step ended the run; it is not a success and not a failure.",
     ["lastSuccessAt"] = "The end of the last successful run. Null when no run succeeded.",
     ["successCount"] = "The total number of successful runs since the first record.",
     ["failureCount"] = "The total number of failed runs since the first record.",
-    ["cancelledCount"] = "The total number of cancelled runs since the first record."
+    ["cancelledCount"] = "The total number of cancelled runs since the first record.",
+    ["goalReachedCount"] = "The total number of runs that a goal-reached step ended, since the first record.",
+    ["lastGoalReachedAt"] = "The end of the last run that a goal-reached step ended. Null when there is none.",
+    ["lastGoalMessage"] = "The text of the last goal-reached step that ended a run. It stays after the run leaves the 100 kept runs. Null when there is none."
   };
 
   public void Apply(OpenApiSchema schema, SchemaFilterContext context) {
@@ -48,7 +51,8 @@ internal sealed class QueueSequenceStatsSchemaFilter : ISchemaFilter {
         status.Enum = new List<IOpenApiAny> {
           new OpenApiString("success"),
           new OpenApiString("failure"),
-          new OpenApiString("cancelled")
+          new OpenApiString("cancelled"),
+          new OpenApiString("goalReached")
         };
       }
 

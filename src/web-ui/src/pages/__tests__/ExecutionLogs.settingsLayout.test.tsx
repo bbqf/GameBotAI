@@ -76,7 +76,7 @@ describe('Execution logs layout (feature 212)', () => {
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'failure' } });
 
     await waitFor(() => expect(listMock).toHaveBeenLastCalledWith(expect.objectContaining({ filterStatus: 'failure' })));
-    expect(Array.from((screen.getByLabelText('Status') as HTMLSelectElement).options).map((o) => o.text)).toEqual(['All', 'Running', 'Done', 'Failed']);
+    expect(Array.from((screen.getByLabelText('Status') as HTMLSelectElement).options).map((o) => o.text)).toEqual(['All', 'Running', 'Done', 'Failed', 'Goal reached']);
   });
 
   it('shows no expand button for a run with no steps', async () => {

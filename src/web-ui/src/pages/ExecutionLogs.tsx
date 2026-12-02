@@ -264,6 +264,7 @@ export const ExecutionLogsPage: React.FC = () => {
           <option value="running">Running</option>
           <option value="success">Done</option>
           <option value="failure">Failed</option>
+          <option value="goalReached">Goal reached</option>
         </select>
         <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} aria-label="Origin">
           <option value="">All runs</option>

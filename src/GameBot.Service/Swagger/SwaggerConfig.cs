@@ -751,7 +751,7 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
         + "pause, an idle pause between firings or a failure-policy pause, and 'health.pauseKind' "
         + "('idle' | 'failurePolicy') tells them apart. "
         + "'sequenceStats' gives the run statistics of each sequence that the queue ran, keyed by sequence ID: "
-        + "the last run start and end, the last run status (success | failure | cancelled), the last success "
+        + "the last run start and end, the last run status (success | failure | cancelled | goalReached), the last success "
         + "time and the total counts. It is {} when the queue has no recorded run. The values stay after a "
         + "queue restart and a service restart.";
       SetResponseExample(operation, "200", QueueDetailExample(), context, typeof(GameBot.Service.Contracts.Queues.QueueDetailResponse));

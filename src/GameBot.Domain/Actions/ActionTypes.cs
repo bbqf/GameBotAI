@@ -45,6 +45,12 @@ public static class ActionTypes {
   public const string Notify = "notify";
 
   /// <summary>
+  /// Goal-reached action (feature 214): ends the run at once with the outcome "goal reached". The
+  /// step has a required text. It does not touch a device and it is not a failure.
+  /// </summary>
+  public const string GoalReached = "goal-reached";
+
+  /// <summary>
   /// Quiz-lookup action (feature 142): reads a quiz question and its answers from the screen, looks the
   /// question up in a quiz answer store, and gives the outcome <c>pick_N</c> (the position to tap),
   /// <c>unreadable</c>, or <c>service_unavailable</c>. A service-level action: it never taps.

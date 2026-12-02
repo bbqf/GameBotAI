@@ -53,6 +53,8 @@ export const ICON_PATHS = {
   image: 'M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z',
   // Feature 212: a closed lock for a read-only row.
   lock: 'M18 8h-1V6a5 5 0 00-10 0v2H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V10a2 2 0 00-2-2zm-6 9a2 2 0 110-4 2 2 0 010 4zm3.1-9H8.9V6a3.1 3.1 0 016.2 0v2z',
+  // Feature 214: the icon of the goal-reached step (a flag).
+  flag: 'M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

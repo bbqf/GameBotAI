@@ -32,7 +32,7 @@ internal sealed class LastRunConditionSchemaFilter : ISchemaFilter {
   private static readonly Dictionary<string, string> FieldDescriptions = new() {
     ["sequence"] = "'self' (the sequence that contains the step), or a sequence ID. The save path does not "
       + "check that the ID exists; an unknown ID gives false.",
-    ["status"] = "The status of the run to look for: success, failure or cancelled (not case-sensitive).",
+    ["status"] = "The status of the run to look for: success, failure, cancelled or goalReached (not case-sensitive).",
     ["since"] = "A service-local time of day in HH:mm format (00:00 to 23:59). The window starts at the most "
       + "recent occurrence of that time, at or before now. On a daylight-saving day, it is the most recent "
       + "real occurrence. Set exactly one of since or within.",
@@ -54,7 +54,8 @@ internal sealed class LastRunConditionSchemaFilter : ISchemaFilter {
       status.Enum = new List<IOpenApiAny> {
         new OpenApiString("success"),
         new OpenApiString("failure"),
-        new OpenApiString("cancelled")
+        new OpenApiString("cancelled"),
+        new OpenApiString("goalReached")
       };
     }
 

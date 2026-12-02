@@ -121,3 +121,8 @@
 .monitor-outcome-failure {
   color: var(--gb-color-danger);
 }
+
+/* Feature 214: the run outcome "goal reached" is blue. */
+.monitor-outcome-goalReached {
+  color: var(--gb-color-primary);
+}

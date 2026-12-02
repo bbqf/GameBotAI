@@ -10,6 +10,8 @@ export const LOG_STATUS_CHIP: Record<string, ChipView> = {
   running: { state: 'running', text: 'Running' },
   success: { state: 'done', text: 'Done' },
   failure: { state: 'failed', text: 'Failed' },
+  goalReached: { state: 'goal', text: 'Goal reached' },
+  goal_reached: { state: 'goal', text: 'Goal reached' },
   skipped: { state: 'stopped', text: 'Skipped' },
   not_executed: { state: 'stopped', text: 'Not run' },
   no_break: { state: 'stopped', text: 'No break' },
@@ -29,6 +31,7 @@ export const sessionStatusChip = (status: string | null | undefined): ChipView =
     case 'success': return { state: 'done', text: 'Done' };
     case 'failed':
     case 'error': return { state: 'failed', text: 'Failed' };
+    case 'goalreached': return { state: 'goal', text: 'Goal reached' };
     default: return { state: 'unknown', text: 'Unknown' };
   }
 };

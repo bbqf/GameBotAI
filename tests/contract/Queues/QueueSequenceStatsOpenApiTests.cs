@@ -49,7 +49,7 @@ public sealed class QueueSequenceStatsOpenApiTests {
 
     Schema(document, "QueueSequenceStatsResponse").GetProperty("properties").GetProperty("lastRunStatus")
       .GetProperty("enum").EnumerateArray().Select(v => v.GetString())
-      .Should().Equal("success", "failure", "cancelled");
+      .Should().Equal("success", "failure", "cancelled", "goalReached");
   }
 
   [Fact]

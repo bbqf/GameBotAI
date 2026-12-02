@@ -812,6 +812,8 @@ internal sealed class ExecutionLogService : IExecutionLogService {
       "still" or "timeout_elapsed" => "success",
       // feature 137: a notify step with a dedupe key either sent the alert or skipped it on purpose.
       "sent" or "suppressed" => "success",
+      // feature 214: a goal-reached step ended the run. It has its own status.
+      "goal_reached" => "goal_reached",
       "noop" => "skipped",
       // feature 067: if-step branch decisions — a taken branch is a success, a no-op is skipped.
       "then" or "else" => "success",
@@ -935,6 +937,7 @@ internal sealed class ExecutionLogService : IExecutionLogService {
   private static string NormalizeStatus(string status) {
     if (string.Equals(status, "success", StringComparison.OrdinalIgnoreCase)) return "success";
     if (string.Equals(status, "running", StringComparison.OrdinalIgnoreCase)) return "running";
+    if (string.Equals(status, "goalReached", StringComparison.OrdinalIgnoreCase)) return "goalReached";
     return "failure";
   }
 

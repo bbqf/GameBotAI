@@ -48,7 +48,7 @@ namespace GameBot.Service.Contracts.Queues {
     /// <summary>Resolved when the response is built; null when the sequence no longer exists.</summary>
     public string? SequenceName { get; set; }
 
-    /// <summary>"success" or "failure".</summary>
+    /// <summary>"success", "failure" or "goalReached".</summary>
     public string Status { get; set; } = string.Empty;
   }
 }

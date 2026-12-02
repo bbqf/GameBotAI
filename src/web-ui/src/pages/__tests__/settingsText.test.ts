@@ -5,7 +5,7 @@ const v = (version: string, extra: Record<string, boolean> = {}) => ({ version, 
 describe('settingsText', () => {
   it('maps each log status to a chip text', () => {
     expect(Object.entries(LOG_STATUS_CHIP).map(([k, c]) => [k, c.text])).toEqual([
-      ['running', 'Running'], ['success', 'Done'], ['failure', 'Failed'], ['skipped', 'Skipped'], ['not_executed', 'Not run'], ['no_break', 'No break'],
+      ['running', 'Running'], ['success', 'Done'], ['failure', 'Failed'], ['goalReached', 'Goal reached'], ['goal_reached', 'Goal reached'], ['skipped', 'Skipped'], ['not_executed', 'Not run'], ['no_break', 'No break'],
     ]);
     expect(LOG_STATUS_CHIP.failure.state).toBe('failed');
     expect(logStatusChip('other').text).toBe('Other');
