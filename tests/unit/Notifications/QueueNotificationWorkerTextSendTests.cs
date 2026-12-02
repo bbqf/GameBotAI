@@ -79,7 +79,7 @@ public sealed class QueueNotificationWorkerTextSendTests {
     var throwing = new ThrowingTargetStore();
     var dispatcher = new QueueNotificationDispatcher(new CapturingLogger<QueueNotificationDispatcher>());
     var worker = new QueueNotificationWorker(
-      dispatcher, new MemoryQueueRepository(), new MemorySequenceRepository(), throwing,
+      dispatcher, new MemoryQueueRepository(), new MemorySequenceRepository(), throwing, new FakeAlertEventStore(),
       new INotificationChannel[] { new RecordingChannel() }, new CapturingLogger<QueueNotificationWorker>());
     await worker.StartAsync(CancellationToken.None);
     try {

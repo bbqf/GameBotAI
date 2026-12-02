@@ -128,6 +128,8 @@ app.MapConfigFilesEndpoints(storageRoot);
 app.MapCoverageEndpoints();
 app.MapOcrReadEndpoints();
 app.MapExecutionLogEndpoints();
+// Alert event table (feature 215)
+app.MapAlertEventEndpoints();
 // Quiz answer store: list, read, delete (feature 142)
 app.MapQuizEndpoints();
 // Gamepack install, list, and rollback (feature 143)

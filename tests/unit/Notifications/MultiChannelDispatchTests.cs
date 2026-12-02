@@ -24,7 +24,7 @@ public sealed class MultiChannelDispatchTests {
     var telegram = new RecordingChannel("telegram");
     var pigeon = new RecordingChannel("carrier-pigeon");
     var dispatcher = new QueueNotificationDispatcher(new CapturingLogger<QueueNotificationDispatcher>());
-    using var worker = new QueueNotificationWorker(dispatcher, queues, sequences, targets,
+    using var worker = new QueueNotificationWorker(dispatcher, queues, sequences, targets, new FakeAlertEventStore(),
       new INotificationChannel[] { telegram, pigeon }, new CapturingLogger<QueueNotificationWorker>());
 
     await worker.HandleAsync(NotificationWork.ForJob(NotificationHarness.Job(NotificationRunStatus.Failure)));

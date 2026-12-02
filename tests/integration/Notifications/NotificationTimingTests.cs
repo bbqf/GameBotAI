@@ -57,7 +57,7 @@ public sealed class NotificationTimingTests {
     target.Settings["chatId"] = "1";
     targets.Create(target);
     var dispatcher = new QueueNotificationDispatcher(NullLogger<QueueNotificationDispatcher>.Instance);
-    using var worker = new QueueNotificationWorker(dispatcher, queues, sequences, targets, new INotificationChannel[] { channel }, NullLogger<QueueNotificationWorker>.Instance);
+    using var worker = new QueueNotificationWorker(dispatcher, queues, sequences, targets, new FakeAlertEventStore(), new INotificationChannel[] { channel }, NullLogger<QueueNotificationWorker>.Instance);
     await worker.StartAsync(CancellationToken.None);
 
     var start = DateTime.UtcNow;

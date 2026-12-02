@@ -1,3 +1,4 @@
+using GameBot.Domain.Alerts;
 using GameBot.Domain.Commands;
 using GameBot.Domain.Commands.Notify;
 using GameBot.Domain.Notifications;
@@ -19,6 +20,7 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
   private readonly IQueueRepository _queues;
   private readonly ISequenceRepository _sequences;
   private readonly INotificationTargetStore _targets;
+  private readonly IAlertEventStore _alertEvents;
   private readonly Dictionary<string, INotificationChannel> _channels;
   private readonly NotificationDispatchLimits _limits;
   private readonly ILogger<QueueNotificationWorker> _logger;
@@ -27,11 +29,16 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
   private readonly Dictionary<string, SendChain> _chains = new(StringComparer.Ordinal);
   private int _activeSends;
 
+  // Feature 215: the last message that the alert event log got. The event log acts as one extra target
+  // that gets all run messages and all device alerts. Only the worker thread uses this field.
+  private LastSentMessage? _lastRecorded;
+
   public QueueNotificationWorker(
     QueueNotificationDispatcher dispatcher,
     IQueueRepository queues,
     ISequenceRepository sequences,
     INotificationTargetStore targets,
+    IAlertEventStore alertEvents,
     IEnumerable<INotificationChannel> channels,
     ILogger<QueueNotificationWorker> logger,
     NotificationDispatchLimits? limits = null) {
@@ -39,6 +46,7 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
     _queues = queues;
     _sequences = sequences;
     _targets = targets;
+    _alertEvents = alertEvents;
     _channels = channels.ToDictionary(c => c.Type, StringComparer.OrdinalIgnoreCase);
     _limits = limits ?? new NotificationDispatchLimits();
     _logger = logger;
@@ -114,7 +122,7 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
     if (message is null) return;
 
     var text = NotificationMessageFormatter.Format(queue.Name, queue.Id, sequenceName, job.SequenceId, message.Value, job.Message);
-    StartSend(text, job, message.Value);
+    StartSend(text, job, message.Value, queue.Name, sequenceName);
   }
 
   // Feature 121: a device alert goes to all enabled targets. It ignores the level of the queue and the
@@ -129,6 +137,7 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
     }
 
     var text = NotificationMessageFormatter.FormatAlert(queueName, alert.QueueId, alert.Kind, alert.Reason, alert.Attempts);
+    RecordAlert(alert, queueName, text);
     List<NotificationTarget> targets;
     try {
       targets = _targets.List().Where(t => t.Enabled).ToList();
@@ -167,7 +176,8 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
   // wait for the sends. It sets the completion exactly one time, also on a fault.
   private async Task HandleTextAsync(TextSend send) {
     try {
-      var text = await LabelTextAsync(send).ConfigureAwait(false);
+      var (text, queueName) = await LabelTextAsync(send).ConfigureAwait(false);
+      await RecordTextAsync(send, queueName).ConfigureAwait(false);
       List<NotificationTarget> targets;
       try {
         targets = _targets.List().Where(t => t.Enabled).ToList();
@@ -212,8 +222,8 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
 
   // Feature 183: adds the queue label. A run outside a queue has no label. A missing queue, a blank
   // name, or a failed read gives the queue ID as the label, so the message is never dropped.
-  private async Task<string> LabelTextAsync(TextSend send) {
-    if (string.Equals(send.ScopeKey, NotifyPayload.AdhocScope, StringComparison.Ordinal)) return send.Text;
+  private async Task<(string Text, string? QueueName)> LabelTextAsync(TextSend send) {
+    if (string.Equals(send.ScopeKey, NotifyPayload.AdhocScope, StringComparison.Ordinal)) return (send.Text, null);
 
     string? queueName = null;
     try {
@@ -223,7 +233,7 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
       Log.QueueReadFailed(_logger, send.ScopeKey, ex.GetType().Name);
     }
 
-    return NotificationMessageFormatter.FormatNotifyText(queueName, send.ScopeKey, send.Text);
+    return (NotificationMessageFormatter.FormatNotifyText(queueName, send.ScopeKey, send.Text), queueName);
   }
 
   // The state table of research R-003, for levels Failure and Success+Failure.
@@ -276,12 +286,16 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
   }
 
   // Starts one send task and does not wait for it. The task never touches the streak state.
-  private void StartSend(string text, QueueNotificationJob job, NotificationMessageStatus status) {
+  private void StartSend(string text, QueueNotificationJob job, NotificationMessageStatus status, string? queueName, string? sequenceName) {
     if (Interlocked.Increment(ref _activeSends) > _limits.MaxParallelSends) {
       Interlocked.Decrement(ref _activeSends);
       Log.SendDropped(_logger, job.QueueId, job.SequenceId, _limits.MaxParallelSends);
       return;
     }
+
+    // Feature 215: the record comes before the read of the target list, so it also works with no target.
+    var message = new LastSentMessage(job.QueueId, job.SequenceId, StatusKey(status), text);
+    RecordRun(job, status, message, queueName, sequenceName);
 
     List<NotificationTarget> targets;
     try {
@@ -294,7 +308,6 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
     }
 
     // Feature 126: a failure goes to a target only when the last message sent to it is not the same.
-    var message = new LastSentMessage(job.QueueId, job.SequenceId, StatusKey(status), text);
     if (status == NotificationMessageStatus.Failure) {
       targets = targets.Where(t => !_lastSent.IsSame(t.Id, message)).ToList();
     }
@@ -321,6 +334,62 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
       }
     });
   }
+
+  // Feature 215: records one run message. A failure that is the same as the last recorded message is
+  // skipped, the same as for a Telegram target. This method never throws, so a store fault cannot stop a send.
+  private void RecordRun(QueueNotificationJob job, NotificationMessageStatus status, LastSentMessage message, string? queueName, string? sequenceName) {
+    try {
+      if (status == NotificationMessageStatus.Failure && _lastRecorded == message) return;
+      _lastRecorded = message;
+      var extra = status == NotificationMessageStatus.GoalReached ? job.Message : null;
+      _alertEvents.Append(AlertEvent.Create(
+        DateTimeOffset.UtcNow, AlertEventKinds.Run, AlertStatusKey(status), job.QueueId, queueName, job.SequenceId, sequenceName,
+        string.IsNullOrWhiteSpace(extra) ? null : extra));
+    }
+    catch (Exception ex) {
+      Log.RecordFailed(_logger, ex.GetType().Name);
+    }
+  }
+
+  // Feature 215: records one device alert. It never throws.
+  private void RecordAlert(QueueAlert alert, string? queueName, string text) {
+    try {
+      _lastRecorded = new LastSentMessage(alert.QueueId, "alert", "alert", text);
+      var status = alert.Kind switch {
+        QueueAlertKind.NotLive => AlertEventStatuses.NotLive,
+        QueueAlertKind.LiveAgain => AlertEventStatuses.LiveAgain,
+        _ => AlertEventStatuses.RecoveryFailed
+      };
+      _alertEvents.Append(AlertEvent.Create(
+        DateTimeOffset.UtcNow, AlertEventKinds.Device, status, alert.QueueId, queueName, null, null,
+        NotificationMessageFormatter.AlertExtraText(alert.Kind, alert.Reason, alert.Attempts)));
+    }
+    catch (Exception ex) {
+      Log.RecordFailed(_logger, ex.GetType().Name);
+    }
+  }
+
+  // Feature 215: records one notify text. It does not change the last recorded message. It never throws.
+  private async Task RecordTextAsync(TextSend send, string? queueName) {
+    try {
+      var (sequenceName, _) = await ReadSequenceAsync(send.SequenceId).ConfigureAwait(false);
+      var adhoc = string.Equals(send.ScopeKey, NotifyPayload.AdhocScope, StringComparison.Ordinal);
+      _alertEvents.Append(AlertEvent.Create(
+        DateTimeOffset.UtcNow, AlertEventKinds.Notify, AlertEventStatuses.Message, adhoc ? null : send.ScopeKey, queueName,
+        send.SequenceId, sequenceName, send.Text));
+    }
+    catch (Exception ex) {
+      Log.RecordFailed(_logger, ex.GetType().Name);
+    }
+  }
+
+  private static string AlertStatusKey(NotificationMessageStatus status) => status switch {
+    NotificationMessageStatus.Success => AlertEventStatuses.Success,
+    NotificationMessageStatus.Failure => AlertEventStatuses.Failure,
+    NotificationMessageStatus.Recovered => AlertEventStatuses.Recovered,
+    NotificationMessageStatus.GoalReached => AlertEventStatuses.GoalReached,
+    _ => AlertEventStatuses.Cancelled
+  };
 
   // A send waits for the earlier send of the same target, queue and sequence. That earlier send ends
   // at its own time limit, so a stuck target delays only later messages of the same pair.
@@ -431,6 +500,9 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
 
     [LoggerMessage(EventId = 12041, Level = LogLevel.Warning, Message = "The notify text of sequence {SequenceId} reached some targets. {Failed} of {Total} targets did not accept it.")]
     public static partial void TextPartiallyDelivered(ILogger logger, string sequenceId, int failed, int total);
+
+    [LoggerMessage(EventId = 12050, Level = LogLevel.Warning, Message = "The alert event could not be recorded. The message is sent. Error type: {ErrorType}.")]
+    public static partial void RecordFailed(ILogger logger, string errorType);
 
     [LoggerMessage(EventId = 12039, Level = LogLevel.Warning, Message = "Notification to target {TargetId} ({TargetName}) faulted. Error type: {ErrorType}.")]
     public static partial void TargetFaulted(ILogger logger, string targetId, string targetName, string errorType);

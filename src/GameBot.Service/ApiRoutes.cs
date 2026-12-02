@@ -24,6 +24,7 @@ internal static class ApiRoutes {
   internal const string ImageDetectAll = Images + "/detect-all";
   internal const string Metrics = Base + "/metrics";
   internal const string ExecutionLogs = Base + "/execution-logs";
+  internal const string AlertEvents = Base + "/alerts/events";
   internal const string Adb = Base + "/adb";
   internal const string Ocr = Base + "/ocr";
   internal const string Gamepacks = Base + "/gamepacks";

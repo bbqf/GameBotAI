@@ -112,7 +112,7 @@ public sealed class QueueNotificationWorkerTests {
   public async Task AnUnreadableQueueDropsTheJobAndTheWorkerGoesOn() {
     await using var h = new NotificationHarness(NotificationLevel.Failure);
     var throwing = new ThrowingQueues();
-    using var worker = new QueueNotificationWorker(h.Dispatcher, throwing, h.Sequences, h.Targets, new INotificationChannel[] { h.Channel }, h.WorkerLog);
+    using var worker = new QueueNotificationWorker(h.Dispatcher, throwing, h.Sequences, h.Targets, h.AlertEvents, new INotificationChannel[] { h.Channel }, h.WorkerLog);
 
     await worker.HandleAsync(NotificationWork.ForJob(NotificationHarness.Job(NotificationRunStatus.Failure)));
 
@@ -522,7 +522,7 @@ public sealed class QueueNotificationWorkerTests {
   public async Task Dedup_ANewWorkerAfterARestartSendsTheFailure() {
     await using var h = new NotificationHarness(NotificationLevel.Failure);
     await h.RunAsync(Fail);
-    using var restarted = new QueueNotificationWorker(h.Dispatcher, h.Queues, h.Sequences, h.Targets, new INotificationChannel[] { h.Channel }, h.WorkerLog);
+    using var restarted = new QueueNotificationWorker(h.Dispatcher, h.Queues, h.Sequences, h.Targets, h.AlertEvents, new INotificationChannel[] { h.Channel }, h.WorkerLog);
 
     await restarted.HandleAsync(NotificationWork.ForJob(NotificationHarness.Job(Fail)));
     await NotificationHarness.WaitForAsync(() => h.Channel.Sent.Count == 2);

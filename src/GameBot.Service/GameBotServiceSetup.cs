@@ -186,6 +186,8 @@ internal static class GameBotServiceSetup {
       options.SchemaFilter<OcrReadSchemaFilter>();
       options.SchemaFilter<SessionMonitoringSchemaFilter>();
       options.SchemaFilter<AuthSchemaFilter>();
+      options.SchemaFilter<AlertEventsSchemaFilter>();
+      options.OperationFilter<AlertEventsSchemaFilter>();
     });
     builder.Services.AddControllers().AddJsonOptions(o => {
       o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
