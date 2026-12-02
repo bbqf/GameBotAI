@@ -55,7 +55,7 @@ test.describe('Navigation layout (desktop)', () => {
 
     const sub = page.getByRole('navigation', { name: 'Settings Navigation' });
     near((await sub.boundingBox())!.height, 44);
-    await expect(sub.getByRole('tab')).toHaveText(['Execution logs', 'Execution', 'Configuration', 'Gamepacks', 'Update']);
+    await expect(sub.getByRole('tab')).toHaveText(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Update']);
     await expect(sub.getByRole('tab', { name: 'Execution logs' })).toHaveAttribute('aria-selected', 'true');
     await expect(titles(page)).toHaveText(['Execution logs']);
     await expect(topTab(page, 'Settings')).toHaveAttribute('aria-selected', 'true');
@@ -91,9 +91,13 @@ test.describe('Navigation layout (desktop)', () => {
     await expect(topTab(page, 'Monitor')).toHaveAttribute('aria-selected', 'true');
     await expect(titles(page)).toHaveText(['Monitor']);
 
-    await open(page, '/?area=notifications');
+    await open(page, '/?area=alerts');
     await expect(topTab(page, 'Alerts')).toHaveAttribute('aria-selected', 'true');
     await expect(titles(page)).toHaveText(['Alerts']);
+
+    await open(page, '/?area=notifications');
+    await expect(topTab(page, 'Settings')).toHaveAttribute('aria-selected', 'true');
+    await expect(titles(page)).toHaveText(['Alert settings']);
   });
 
   test('D-10: the address names no area: Authoring > Commands shows', async ({ page }) => {
@@ -129,7 +133,7 @@ test.describe('Navigation layout (desktop)', () => {
       await topTab(page, name).click();
       await expect(topTab(page, name)).toHaveAttribute('aria-selected', 'true');
     }
-    for (const sub of ['Execution logs', 'Execution', 'Configuration', 'Gamepacks', 'Update']) {
+    for (const sub of ['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Update']) {
       await topTab(page, 'Queues').click();
       await topTab(page, 'Settings').click();
       await page.getByRole('navigation', { name: 'Settings Navigation' }).getByRole('tab', { name: sub, exact: true }).click();

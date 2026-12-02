@@ -39,6 +39,7 @@ import { CONFIGURATION_AREA_PATH, ConfigurationPage } from './pages/Configuratio
 import { EXECUTION_AREA_PATH, EXECUTION_LOGS_AREA_PATH, ExecutionPage } from './pages/Execution';
 import { ExecutionLogsPage } from './pages/ExecutionLogs';
 import { NOTIFICATIONS_AREA_PATH, NotificationsPage } from './pages/NotificationsPage';
+import { ALERTS_AREA_PATH, AlertsPage } from './pages/AlertsPage';
 import { UPDATE_AREA_PATH, UpdatePage } from './pages/UpdatePage';
 import { GAMEPACKS_AREA_PATH, GamepacksPage } from './pages/GamepacksPage';
 import { MONITORING_AREA_PATH, MonitoringPage } from './pages/MonitoringPage';
@@ -63,11 +64,12 @@ const legacyPathToTab = (pathname: string): { tab: AuthoringTab; create?: boolea
 const getInitialArea = (phone: boolean): NavigationAreaId => {
   const params = new URLSearchParams(window.location.search);
   const requested = params.get('area');
-  if (requested === 'configuration' || requested === 'execution' || requested === 'execution-logs' || requested === 'authoring' || requested === 'queues' || requested === 'notifications' || requested === 'update' || requested === 'gamepacks' || requested === 'monitoring' || requested === 'more') return requested;
+  if (requested === 'configuration' || requested === 'execution' || requested === 'execution-logs' || requested === 'authoring' || requested === 'queues' || requested === 'alerts' || requested === 'notifications' || requested === 'update' || requested === 'gamepacks' || requested === 'monitoring' || requested === 'more') return requested;
   const path = window.location.pathname.toLowerCase();
   if (path.startsWith('/more')) return 'more';
   if (path.startsWith(CONFIGURATION_AREA_PATH)) return 'configuration';
   if (path.startsWith(EXECUTION_LOGS_AREA_PATH)) return 'execution-logs';
+  if (path.startsWith(ALERTS_AREA_PATH)) return 'alerts';
   if (path.startsWith(NOTIFICATIONS_AREA_PATH)) return 'notifications';
   if (path.startsWith(UPDATE_AREA_PATH)) return 'update';
   if (path.startsWith(GAMEPACKS_AREA_PATH)) return 'gamepacks';
@@ -337,6 +339,14 @@ export const App: React.FC = () => {
     </section>
   );
 
+  const renderAlerts = () => (
+    <section id="alerts-panel" className="alerts">
+      <ErrorBoundary>
+        <AlertsPage />
+      </ErrorBoundary>
+    </section>
+  );
+
   const renderUpdate = () => (
     <section id="update-panel" className="update">
       <ErrorBoundary>
@@ -381,6 +391,7 @@ export const App: React.FC = () => {
     if (activeArea === 'queues') return renderQueues();
     if (activeArea === 'monitoring') return renderMonitoring();
     if (activeArea === 'configuration') return renderConfiguration();
+    if (activeArea === 'alerts') return renderAlerts();
     if (activeArea === 'notifications') return renderNotifications();
     if (activeArea === 'update') return renderUpdate();
     if (activeArea === 'gamepacks') return renderGamepacks();

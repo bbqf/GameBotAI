@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLayoutMode, type LayoutMode } from '../../hooks/useLayoutMode';
 import { Button } from './Button';
+import { Icon } from './Icon';
 import { IconButton } from './IconButton';
 import { RowActionMenu } from './RowActionMenu';
 import type { ListColumn, ListState, RowAction, RowActions } from './types';
@@ -41,6 +42,10 @@ export type ListViewProps<T> = {
   compact?: boolean;
   /** Desktop only. The key of the row that is open in a side panel. The row gets a mark (rule D2). */
   selectedRowKey?: string;
+  /** Desktop only. The active sort. A column with `sortKey` shows its header as a button. */
+  sort?: { key: string; direction: 'asc' | 'desc' };
+  /** Desktop only. Called with the `sortKey` of the clicked header. */
+  onSortChange?: (key: string) => void;
   tableClassName?: string;
   rowClassName?: string;
   rowTestId?: (row: T) => string;
@@ -72,6 +77,16 @@ export function ListView<T>(props: ListViewProps<T>): React.ReactElement {
   return mode === 'phone' ? <PhoneList {...props} /> : <DesktopList {...props} />;
 }
 
+const sortAria = <T,>(
+  column: ListColumn<T>,
+  sort: ListViewProps<T>['sort'],
+  onSortChange: ListViewProps<T>['onSortChange']
+): 'ascending' | 'descending' | 'none' | undefined => {
+  if (!column.sortKey || !sort || !onSortChange) return undefined;
+  if (sort.key !== column.sortKey) return 'none';
+  return sort.direction === 'asc' ? 'ascending' : 'descending';
+};
+
 const StateMessage: React.FC<{ state: Exclude<ListState, 'ready'> }> = ({ state }) => {
   if (state.kind === 'loading') return <span role="status">Loading…</span>;
   if (state.kind === 'empty') return <span>{state.text ?? 'No items.'}</span>;
@@ -97,6 +112,8 @@ function DesktopList<T>({
   openLabel,
   actionsColumn,
   state = 'ready',
+  sort,
+  onSortChange,
   tableClassName,
   rowClassName,
   rowTestId,
@@ -130,7 +147,19 @@ function DesktopList<T>({
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.id} scope="col" className={c.align === 'end' ? 'ui-list__cell--end' : undefined}>{c.header}</th>
+              <th
+                key={c.id}
+                scope="col"
+                className={c.align === 'end' ? 'ui-list__cell--end' : undefined}
+                aria-sort={sortAria(c, sort, onSortChange)}
+              >
+                {c.sortKey && sort && onSortChange ? (
+                  <button type="button" className="ui-list__sort" onClick={() => onSortChange(c.sortKey as string)}>
+                    <span>{c.header}</span>
+                    {sort.key === c.sortKey && <Icon name={sort.direction === 'asc' ? 'collapse' : 'expand'} size={16} />}
+                  </button>
+                ) : c.header}
+              </th>
             ))}
             {hasActions && <th scope="col" className="ui-list__cell--end">{actions.header}</th>}
           </tr>

@@ -21,7 +21,7 @@ describe('PhoneTabBar', () => {
   it.each<[NavigationAreaId, string]>([
     ['queues', 'Queues'],
     ['monitoring', 'Monitor'],
-    ['notifications', 'Alerts'],
+    ['alerts', 'Alerts'],
     ['more', 'More'],
     ['configuration', 'More'],
     ['authoring', 'More']
@@ -36,7 +36,7 @@ describe('PhoneTabBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Monitor' }));
     expect(onChange).toHaveBeenLastCalledWith('monitoring');
     fireEvent.click(screen.getByRole('button', { name: 'Alerts' }));
-    expect(onChange).toHaveBeenLastCalledWith('notifications');
+    expect(onChange).toHaveBeenLastCalledWith('alerts');
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(onChange).toHaveBeenLastCalledWith('more');
   });

@@ -1,0 +1,25 @@
+/* The Alerts page (feature 215). */
+.alerts-time {
+  font-family: var(--gb-font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.alerts-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alerts-filter-bar input {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+
+.alerts-paging {
+  display: flex;
+  align-items: center;
+  gap: var(--gb-space-3, 12px);
+  margin: 12px 0 0;
+}

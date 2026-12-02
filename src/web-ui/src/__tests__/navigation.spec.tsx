@@ -1,7 +1,10 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { App } from '../App';
 
+jest.mock('../services/alertEventsApi', () => ({
+  listAlertEvents: () => Promise.resolve({ items: [], total: 0, page: 1, pageSize: 25 })
+}));
 jest.mock('../pages/CommandsPage', () => ({ CommandsPage: () => <div role="heading" aria-level={2}>Commands</div> }));
 jest.mock('../pages/GamesPage', () => ({ GamesPage: () => <div role="heading" aria-level={2}>Games</div> }));
 jest.mock('../pages/SequencesPage', () => ({ SequencesPage: () => <div role="heading" aria-level={2}>Sequences</div> }));
@@ -121,14 +124,25 @@ describe('Desktop Settings and Authoring sub-tabs (feature 205)', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('opens Execution logs from the Settings tab and shows 5 sub-tabs', () => {
+  it('opens Execution logs from the Settings tab and shows 6 sub-tabs', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
     const nav = screen.getByRole('navigation', { name: 'Settings Navigation' });
     const labels = within(nav).getAllByRole('tab').map((t) => t.textContent);
-    expect(labels).toEqual(['Execution logs', 'Execution', 'Configuration', 'Gamepacks', 'Update']);
+    expect(labels).toEqual(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Update']);
     expect(within(nav).getByRole('tab', { name: 'Execution logs' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: 'Execution logs' })).toBeInTheDocument();
+  });
+
+  it('opens the event table from the Alerts tab and Alert settings from ?area=notifications (feature 215)', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Alerts' }));
+    expect(screen.getByRole('table', { name: 'Alert events' })).toBeInTheDocument();
+    cleanup();
+    window.history.replaceState(null, '', '/?area=notifications');
+    render(<App />);
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Alert settings' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('keeps Settings selected when a sub-tab opens', () => {

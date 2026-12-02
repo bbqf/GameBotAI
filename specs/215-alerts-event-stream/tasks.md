@@ -60,7 +60,7 @@
   - with no target, a queue run with a failure and then a success gives 2 rows from `GET /api/alerts/events`, `recovered` first, then `failure`;
   - with a fake Telegram handler, the row texts agree with the sent Telegram texts (SC-001);
   - after a restart of the host on the same data folder, the rows still show (FR-008).
-- [ ] T015 [P] [US1] Write Vitest tests in `src/web-ui/src/pages/__tests__/AlertsPage.test.tsx` with a mock of `alertEventsApi`. Cover these cases:
+- [X] T015 [P] [US1] Write Vitest tests in `src/web-ui/src/pages/__tests__/AlertsPage.test.tsx` with a mock of `alertEventsApi`. Cover these cases:
   - the desktop table has the columns Time, Status, Queue, Sequence, and Text;
   - each status key shows the chip state and text of research R-008;
   - an empty sequence or text shows "—"; the tooltip has the full text;
@@ -69,13 +69,13 @@
   - a failed poll keeps the rows and shows the error text in `ui-message-area`;
   - the poll every 5 seconds keeps the page number (use fake timers);
   - the phone rows show "<queue> · <sequence>", the chip, and the time text; a tap opens the `InfoDialog` with the full text.
-- [ ] T016 [P] [US1] Update `src/web-ui/src/types/__tests__/navigation.test.ts`. Cover these cases:
+- [X] T016 [P] [US1] Update `src/web-ui/src/types/__tests__/navigation.test.ts`. Cover these cases:
   - `MAIN_TABS` and `PHONE_TABS` have `alerts` in place of `notifications`; `mainTabOf('alerts')` and `phoneTabOf('alerts')` give `alerts`;
   - `SETTINGS_SUB_TABS` is `execution-logs`, `notifications`, `execution`, `configuration`, `gamepacks`, `update`;
   - the `notifications` area has the label "Alert settings", the group `settings`, and the phone level `full`;
   - `mainTabOf('notifications')` gives `settings`; `phoneTabOf('notifications')` gives `more`; `hasMoreBack('notifications')` is true;
   - `MORE_ROWS` starts with `notifications`.
-- [ ] T016a [P] [US1] Update `src/web-ui/src/__tests__/navigation.spec.tsx`, `src/web-ui/src/components/phone/__tests__/MorePage.test.tsx`, and the Playwright specs `src/web-ui/tests/e2e/navigation-layout.spec.ts`, `src/web-ui/tests/e2e/navigation-layout.mobile.spec.ts`, and `src/web-ui/tests/e2e/navigation.spec.ts`. Cover these cases:
+- [X] T016a [P] [US1] Update `src/web-ui/src/__tests__/navigation.spec.tsx`, `src/web-ui/src/components/phone/__tests__/MorePage.test.tsx`, and the Playwright specs `src/web-ui/tests/e2e/navigation-layout.spec.ts`, `src/web-ui/tests/e2e/navigation-layout.mobile.spec.ts`, and `src/web-ui/tests/e2e/navigation.spec.ts`. Cover these cases:
   - the Settings tab shows the sub-tab "Alert settings" in the second place;
   - the top tab "Alerts" and the bottom tab "Alerts" open the event table;
   - `?area=notifications` and the path `/notifications` open the targets page, and the Settings tab is active;
@@ -99,9 +99,9 @@
 - [X] T019 [P] [US1] Create `src/GameBot.Domain/Alerts/AlertEventQuery.cs` (research R-006 and R-009, data-model "AlertEventQueryRequest"). Add the records `AlertEventQueryRequest`, `AlertEventRow` (the event and its 5 texts), and `AlertEventPage(Items, Total, Page, PageSize)`. Add `static AlertEventPage Run(IReadOnlyList<AlertEvent> snapshot, AlertEventQueryRequest request)`. It applies the 5 filters with `Contains` and `StringComparison.OrdinalIgnoreCase`. It applies `Q` to all 5 texts. It sorts with a stable sort and uses time, newest first, as the second key. Then it takes the page. Make T010 and T011 pass.
 - [X] T020 [US1] Add `internal const string AlertEvents = Base + "/alerts/events";` to `src/GameBot.Service/ApiRoutes.cs`. Create the DTOs `AlertEventDto` and `AlertEventListResponseDto` in `src/GameBot.Service/Contracts/Alerts/AlertEventListResponse.cs`. Create `src/GameBot.Service/Endpoints/AlertEventsEndpoints.cs` with `MapAlertEventEndpoints`. The group has the tag `Alerts` and the 401 metadata. `GET ""` has the name `ListAlertEvents`. It checks each parameter of the contract and gives 400 `invalid_query` with the contract texts. Map it in `src/GameBot.Service/GameBotServiceSetup.cs` next to `MapExecutionLogEndpoints`. Make T012 pass.
 - [X] T021 [P] [US1] Create `src/GameBot.Service/Swagger/AlertEventsSchemaFilter.cs`. It adds the `status` enum with the 9 keys and an STE description for each query parameter and field. Register it with the other schema filters. Make T013 pass.
-- [ ] T022 [P] [US1] Create `src/web-ui/src/services/alertEventsApi.ts`. Add the types `AlertEventStatus`, `AlertEvent`, `AlertEventPage`, and `AlertEventQuery`. Add `listAlertEvents(query)`. It calls `GET /api/alerts/events` with the shared API client. It sends `tzOffsetMinutes = -new Date().getTimezoneOffset()`. It does not send blank filters.
-- [ ] T023 [P] [US1] Create `src/web-ui/src/pages/alertEventText.ts` with `chipStateOf(status: AlertEventStatus): ChipState`. Use the table of research R-008.
-- [ ] T024 [US1] Change the navigation in `src/web-ui/src/types/navigation.ts` (research R-011) in one step:
+- [X] T022 [P] [US1] Create `src/web-ui/src/services/alertEventsApi.ts`. Add the types `AlertEventStatus`, `AlertEvent`, `AlertEventPage`, and `AlertEventQuery`. Add `listAlertEvents(query)`. It calls `GET /api/alerts/events` with the shared API client. It sends `tzOffsetMinutes = -new Date().getTimezoneOffset()`. It does not send blank filters.
+- [X] T023 [P] [US1] Create `src/web-ui/src/pages/alertEventText.ts` with `chipStateOf(status: AlertEventStatus): ChipState`. Use the table of research R-008.
+- [X] T024 [US1] Change the navigation in `src/web-ui/src/types/navigation.ts` (research R-011) in one step:
   - add `'alerts'` to `NavigationAreaId`;
   - add the area `{ id: 'alerts', label: 'Alerts', path: '/alerts', order: 2, phone: 'reduced', icon: 'alerts', group: 'main' }`;
   - in `MainTabId`, `PhoneTabId`, `MAIN_TABS`, `PHONE_TABS`, and `phoneTabOf`, use `alerts` in place of `notifications`;
@@ -110,8 +110,8 @@
   - add `notifications` to `SETTINGS_SUB_TABS` after `execution-logs`, to the start of `MORE_ROWS`, and to `hasMoreBack`.
 
   Make T016 pass. The `MorePage` reads `MORE_ROWS`, so the More row needs no other change.
-- [ ] T025 [US1] Change `src/web-ui/src/App.tsx`. `getInitialArea` accepts the area `alerts` and the path `/alerts`; put the `/alerts` check before the `/notifications` check. For `activeArea === 'alerts'`, show `AlertsPage`. Show the `notifications` page under the Settings sub-tabs on the desktop, and with the back arrow to More on the phone.
-- [ ] T026 [US1] Create `src/web-ui/src/pages/AlertsPage.tsx` and `src/web-ui/src/pages/AlertsPage.css` (contract "Alerts page"):
+- [X] T025 [US1] Change `src/web-ui/src/App.tsx`. `getInitialArea` accepts the area `alerts` and the path `/alerts`; put the `/alerts` check before the `/notifications` check. For `activeArea === 'alerts'`, show `AlertsPage`. Show the `notifications` page under the Settings sub-tabs on the desktop, and with the back arrow to More on the phone.
+- [X] T026 [US1] Create `src/web-ui/src/pages/AlertsPage.tsx` and `src/web-ui/src/pages/AlertsPage.css` (contract "Alerts page"):
   - `PageHeader` with the title "Alerts";
   - `ListView` with the `aria-label` "Alert events" and the 5 columns and widths of the contract;
   - the time in monospace; the status as `StatusChip` with `chipStateOf`; a `text()` function for each column, so that "—" and the tooltip work;
@@ -136,22 +136,22 @@
 
 ### Tests for User Story 2
 
-- [ ] T027 [P] [US2] Add filter and sort tests to `tests/unit/Alerts/AlertEventQueryTests.cs`. Cover these cases:
+- [X] T027 [P] [US2] Add filter and sort tests to `tests/unit/Alerts/AlertEventQueryTests.cs`. Cover these cases:
   - each of the 5 filters matches a part of the text and ignores the case; "rm b" finds "Farm B";
   - the status filter matches the text; "goal" finds `goalReached`;
   - 2 filters combine with AND; `Q` matches any column and combines with AND; blank filters match all rows;
   - the sort by each of the 5 columns works in both directions;
   - rows with the same value stay in time order, newest first;
   - a filter that matches nothing gives `Total` 0.
-- [ ] T028 [P] [US2] Add a 200 case to `tests/contract/Alerts/AlertEventsContractTests.cs` with `filterQueue` and `sortBy=queue&sortDirection=asc`. The 400 cases are in T012 only.
-- [ ] T029 [P] [US2] Write Vitest tests in `src/web-ui/src/components/ui/__tests__/ListView.sort.test.tsx`. Cover these cases:
+- [X] T028 [P] [US2] Add a 200 case to `tests/contract/Alerts/AlertEventsContractTests.cs` with `filterQueue` and `sortBy=queue&sortDirection=asc`. The 400 cases are in T012 only.
+- [X] T029 [P] [US2] Write Vitest tests in `src/web-ui/src/components/ui/__tests__/ListView.sort.test.tsx`. Cover these cases:
   - a column with `sortKey` shows a header button;
   - the active header has `aria-sort` "ascending" or "descending" and the `collapse` or `expand` icon;
   - the other sortable headers have `aria-sort` "none";
   - a click calls `onSortChange` with the key;
   - a column with no `sortKey` shows plain text;
   - a list with no `sort` prop shows as before; the current `ListView.test.tsx` stays green.
-- [ ] T030 [P] [US2] Add filter and sort tests to `src/web-ui/src/pages/__tests__/AlertsPage.test.tsx`. Cover these cases:
+- [X] T030 [P] [US2] Add filter and sort tests to `src/web-ui/src/pages/__tests__/AlertsPage.test.tsx`. Cover these cases:
   - the filter bar has the 5 fields with their placeholders and `aria-label`s, and no labels above them;
   - a filter change sends the filter after a debounce of 300 ms, and the page goes back to 1;
   - a click on "Status" sends `sortBy=status&sortDirection=asc`; a second click sends `desc`;
@@ -161,7 +161,7 @@
 
 ### Implementation for User Story 2
 
-- [ ] T031 [US2] Add the sort headers to the shared list (research R-013):
+- [X] T031 [US2] Add the sort headers to the shared list (research R-013):
   - add `sortKey?: string` to `ListColumn` in `src/web-ui/src/components/ui/types.ts`;
   - add the props `sort?: { key: string; direction: 'asc' | 'desc' }` and `onSortChange?: (key: string) => void` to `src/web-ui/src/components/ui/ListView.tsx`;
   - in `DesktopList`, a header with `sortKey` and `onSortChange` is a `<button type="button" className="ui-list__sort">` with the header text;
@@ -169,7 +169,7 @@
   - add the `.ui-list__sort` styles to `src/web-ui/src/components/ui/ui.css`: no border, the header font, the full cell width, and a focus ring.
 
   Make T029 pass.
-- [ ] T032 [US2] Add the filter bar and the sort to `src/web-ui/src/pages/AlertsPage.tsx`:
+- [X] T032 [US2] Add the filter bar and the sort to `src/web-ui/src/pages/AlertsPage.tsx`:
   - the desktop `ui-filter-bar` has 5 text fields, 40 px high, with 14 px text (rule H3);
   - the phone has one field "Filter", full width and 44 px high;
   - a filter change uses a debounce of 300 ms and sets the page to 1;
@@ -192,11 +192,11 @@
 
 The navigation tests are in US1 (T016, T016a), because T024 and T025 move the navigation.
 
-- [ ] T033 [P] [US3] Update `src/web-ui/src/pages/__tests__/NotificationsPage.spec.tsx`. The page title is "Alert settings". All target functions work as before: list, add, edit, test, and delete.
+- [X] T033 [P] [US3] Update `src/web-ui/src/pages/__tests__/NotificationsPage.spec.tsx`. The page title is "Alert settings". All target functions work as before: list, add, edit, test, and delete.
 
 ### Implementation for User Story 3
 
-- [ ] T036 [US3] In `src/web-ui/src/pages/NotificationsPage.tsx`, change the title from "Alerts" to "Alert settings". If the `aria-label` of the section says "Alerts", change it too. Make T033 pass.
+- [X] T036 [US3] In `src/web-ui/src/pages/NotificationsPage.tsx`, change the title from "Alerts" to "Alert settings". If the `aria-label` of the section says "Alerts", change it too. Make T033 pass.
 
 **Checkpoint**: All functions of the old Alerts page work from "Alert settings". The old address opens it.
 
