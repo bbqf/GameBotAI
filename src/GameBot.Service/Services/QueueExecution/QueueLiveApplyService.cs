@@ -190,13 +190,13 @@ internal sealed partial class QueueLiveApplyService {
       var selected = new HashSet<string>(diff.Differences.Select(d => d.Key), StringComparer.Ordinal);
       var outcome = await BuildAndSwapAsync(queueId, schedule, plan, template, names, selected, ct).ConfigureAwait(false);
       if (outcome.Status == LiveApplyStatus.Applied) {
-        LogAutoApplied(_logger, queueId, outcome.Applied.Count, caller.ToString(), outcome.PlanVersion);
+        LogAutoApplied(_logger, queueId, outcome.Applied.Count, caller, outcome.PlanVersion);
         return Record(handle, AutoApplyState.Applied, outcome.Applied.Count, Array.Empty<string>());
       }
 
       var errors = outcome.Errors.Concat(outcome.Issues.Select(i => i.Message)).ToList();
       if (errors.Count == 0) errors.Add("The template changes are not valid.");
-      LogAutoApplyFailed(_logger, queueId, string.Join(" ", errors));
+      if (_logger.IsEnabled(LogLevel.Warning)) LogAutoApplyFailed(_logger, queueId, string.Join(" ", errors));
       return Record(handle, AutoApplyState.Failed, 0, errors);
     }
     finally {
@@ -292,7 +292,7 @@ internal sealed partial class QueueLiveApplyService {
   private static partial void LogApplied(ILogger logger, string queueId, int planVersion, int count, string keys);
 
   [LoggerMessage(EventId = 1174, Level = LogLevel.Information, Message = "Queue {QueueId} got {Count} template changes automatically ({Caller}, plan version {PlanVersion})")]
-  private static partial void LogAutoApplied(ILogger logger, string queueId, int count, string caller, int planVersion);
+  private static partial void LogAutoApplied(ILogger logger, string queueId, int count, AutoApplyCaller caller, int planVersion);
 
   [LoggerMessage(EventId = 1175, Level = LogLevel.Warning, Message = "Queue {QueueId} could not get the template changes automatically: {Errors}")]
   private static partial void LogAutoApplyFailed(ILogger logger, string queueId, string errors);
