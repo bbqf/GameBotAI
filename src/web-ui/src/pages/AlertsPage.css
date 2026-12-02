@@ -2,6 +2,8 @@
 .alerts-time {
   font-family: var(--gb-font-mono, ui-monospace, monospace);
   font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+  white-space: nowrap;
 }
 
 .alerts-text {
