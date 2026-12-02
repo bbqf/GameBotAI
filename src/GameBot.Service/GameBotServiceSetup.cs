@@ -325,6 +325,9 @@ internal static class GameBotServiceSetup {
     builder.Services.AddSingleton<GameBot.Service.Services.Notifications.INotificationDispatcher>(
       sp => sp.GetRequiredService<GameBot.Service.Services.Notifications.QueueNotificationDispatcher>());
     builder.Services.AddHostedService<GameBot.Service.Services.Notifications.QueueNotificationWorker>();
+    // Feature 215: the store of the alert events and the writer that puts them on the disk.
+    builder.Services.AddSingleton<GameBot.Domain.Alerts.IAlertEventStore>(_ => new GameBot.Domain.Alerts.FileAlertEventStore(storageRoot));
+    builder.Services.AddHostedService<GameBot.Service.Hosted.AlertEventWriter>();
   }
 
   // Feature 142: the quiz answer store, the random pick, the per-run lookup results, and the two step handlers.
