@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Alerts event stream (215-alerts-event-stream)
+  - **Change**: the Alerts top tab shows a table of each alert message that the notification worker decides to send: run results, device alerts, and notify texts. The table also has the messages when no Telegram target exists. A repeated failure is not recorded, the same as for a Telegram target. The table has the columns Time, Status, Queue, Sequence, and Text. It updates every 5 seconds, has 25 rows on each page, and has a filter for each column and a sort on each header. The phone shows two-line rows with one filter field. The events are in JSON Lines day files in `<data>\alert-events`. The execution log retention cleanup removes old events with the same policy. The new API is `GET /api/alerts/events`, with server-side sort, filter, and pages.
+  - **Web UI**: the old Alerts page with the targets is now "Alert settings" under Settings (desktop) and More (phone). It keeps the address `/notifications`. `ListView` has optional sort headers.
+  - **Not changed**: the messages that Telegram gets, the targets, and the levels.
+  - **Version**: the patch version is now 1.12.50.
+
+### Added
 - Run outcome "goal reached" (214-goal-reached-outcome, closes #434)
   - **Change**: a new sequence step `goal-reached` ends the run at once with the fourth run outcome `goalReached`. The step has a required text (at most 1000 characters) with the placeholders `{{name}}` and `{{step.<stepRef>.matchedImageId}}`. A goal is not a success and not a failure. The run statistics have `goalReachedCount`, `lastGoalReachedAt`, and `lastGoalMessage`. The cycle entries, the `lastRun` condition (`status: goalReached`), and the execution log (`finalStatus` `goalReached`, step outcome `goal_reached`) have the new value. At the levels `failure` and `successAndFailure`, a queue sends the blue message `<queue> : <sequence> : 🔵 goal reached : <text>`. A goal does not change the failure streaks, sends no "recovered" message, and does not count for the failure policy or the daily retry. A dry run and a step-through end at the step.
   - **Web UI**: the sequence editor has the button "Goal reached". The execution log has the blue chip "Goal reached" and a status filter option.

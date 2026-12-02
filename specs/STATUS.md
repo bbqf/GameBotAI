@@ -233,6 +233,7 @@ Status vocabulary:
 | 203 | Notifications area on the shared UI components | Implemented |
 | 213 | Execution log retention cleanup applies the current period to all entries and removes stray files | Implemented |
 | 214 | Run outcome "goal reached": a step ends the run, queue statistics, blue message, and UI | Implemented |
+| 215 | Alerts event stream: a table of each alert message that the worker decides to send, with filters, sort, and retention | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

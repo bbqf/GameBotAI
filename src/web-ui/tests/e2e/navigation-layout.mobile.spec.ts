@@ -47,7 +47,7 @@ test.describe('Navigation layout (phone)', () => {
     await expect(page.locator('.phone-header__title')).toHaveText('More');
     await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
     const rows = page.locator('button.phone-more__row');
-    await expect(rows).toHaveText(['Configuration', 'Gamepacks', 'Update']);
+    await expect(rows).toHaveText(['Alert settings', 'Configuration', 'Gamepacks', 'Update']);
     for (const row of await rows.all()) near((await row.boundingBox())!.height, 56);
     await expect(page.getByText('Desktop only', { exact: true })).toBeVisible();
     const dimmed = page.locator('.phone-more__row[aria-disabled="true"]');

@@ -44,6 +44,16 @@ describe('NotificationsPage', () => {
     mockQueues.mockResolvedValue([]);
   });
 
+  it('has the title "Alert settings" (feature 215)', async () => {
+    mockList.mockResolvedValue([]);
+
+    render(<NotificationsPage />);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Alert settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Alerts' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add target' })).toBeInTheDocument();
+  });
+
   it('shows the guide and the empty target hint with no target', async () => {
     mockList.mockResolvedValue([]);
 

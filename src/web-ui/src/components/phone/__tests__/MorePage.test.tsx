@@ -8,10 +8,10 @@ describe('MorePage', () => {
     expect(screen.getByRole('heading', { name: 'More' })).toBeInTheDocument();
   });
 
-  it('shows 3 buttons in order, each with an icon and a chevron', () => {
+  it('shows 4 buttons in order, each with an icon and a chevron', () => {
     render(<MorePage onOpen={jest.fn()} />);
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Configuration', 'Gamepacks', 'Update']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Alert settings', 'Configuration', 'Gamepacks', 'Update']);
     buttons.forEach((b) => expect(b.querySelectorAll('svg')).toHaveLength(2));
   });
 

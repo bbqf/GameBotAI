@@ -1488,3 +1488,23 @@ tr.ui-list__row.ui-list__row--selected {
   padding-right: 12px;
   padding-left: 12px;
 }
+
+/* Feature 215: a sortable column header. */
+.ui-list__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gb-space-1, 4px);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ui-list__sort:focus-visible {
+  outline: 2px solid var(--gb-color-focus, currentColor);
+  outline-offset: 2px;
+}

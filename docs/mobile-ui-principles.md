@@ -1,6 +1,6 @@
 # Mobile UI Principles
 
-Last reviewed: 2026-11-29 (features 139, 140, 171, 173, 184, 185, 202, 204, 205, 210, and 212)
+Last reviewed: 2026-12-02 (features 215, 139, 140, 171, 173, 184, 185, 202, 204, 205, 210, and 212)
 
 Each UI feature must state its **phone support level** and follow these rules. Reviewers use the checklist at the end.
 
@@ -34,7 +34,8 @@ The level is the field `phone` in `src/types/navigation.ts`. A new area cannot c
 | Queues | `reduced` |
 | Monitor | `full` |
 | Execution | `hidden` |
-| Alerts | `full` |
+| Alerts (the event table, feature 215) | `reduced` |
+| Alert settings (the targets, feature 215) | `full` |
 | More (the page with the menu rows, feature 205) | `full` |
 | Configuration | `full` |
 | Update | `full` |
@@ -101,7 +102,7 @@ The queue detail shows what the queue does now and what it will do next.
 - Each screen has its own history entry (`pushState`). The address holds `area`, for a queue detail `queue`, and for an entry page `entry`.
 - Back and forward restore the screen of the entry. They add no entry.
 - The bottom bar has 4 icon tabs: Queues, Monitor, Alerts, and More. More opens the More page (`?area=more`). A page that
-  More lists (Configuration, Gamepacks, Update) shows a back arrow that opens More with one new history entry
+  More lists (Alert settings, Configuration, Gamepacks, Update) shows a back arrow that opens More with one new history entry
   (feature 205).
 - Feature 212: Configuration, Gamepacks, and Update use the shared parts. Rows are 64 px. The Configuration edit panel is a full page with the app bar back arrow and a footer bar. Update has the footer bar "Check" and "Install <version>". Gamepacks has "Refresh" at the top of the page.
 - The first screen of the session has `history.state.idx` = 0. Back from it leaves the application.
@@ -152,7 +153,7 @@ Do this check on a real phone before a release that changes the phone UI. Record
 2. Open the UI from the home screen. Check that no browser bar shows.
 3. Read the status of each queue. Start one queue, then stop it. Do not zoom.
 4. Switch one entry on and off in the queue detail.
-5. Open Notifications, Configuration, and Update. Do one typical task in each area.
+5. Open Alert settings, Configuration, and Update. Do one typical task in each area.
 6. Open **More**, then Authoring. Check that the notice shows and **Back to Queues** works.
 7. Turn the phone to landscape. Check that no control is cut off.
 8. Turn Wi-Fi off. Check that "Connection lost" shows. Turn Wi-Fi on. Check that the banner goes away.

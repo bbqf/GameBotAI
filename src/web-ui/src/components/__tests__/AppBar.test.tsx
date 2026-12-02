@@ -25,7 +25,7 @@ describe('AppBar', () => {
   });
 
   it('marks only the active tab', () => {
-    renderBar('notifications');
+    renderBar('alerts');
     expect(screen.getByRole('tab', { name: 'Alerts' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Queues' })).toHaveAttribute('aria-selected', 'false');
   });

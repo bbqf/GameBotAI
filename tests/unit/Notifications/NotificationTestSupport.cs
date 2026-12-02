@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using GameBot.Domain.Alerts;
 using GameBot.Domain.Commands;
 using GameBot.Domain.Notifications;
 using GameBot.Domain.Queues;
@@ -120,6 +121,33 @@ internal sealed class RecordingChannel : INotificationChannel {
   }
 }
 
+/// <summary>An alert event store that keeps each appended event. A test can make <c>Append</c> throw.</summary>
+internal sealed class FakeAlertEventStore : IAlertEventStore {
+  private readonly List<AlertEvent> _events = new();
+
+  /// <summary>When true, <see cref="Append"/> throws. A test uses this to simulate a failed store.</summary>
+  public bool ThrowOnAppend { get; set; }
+
+  public Action<string, int>? OnSkippedLines { get; set; }
+
+  public IReadOnlyList<AlertEvent> Events { get { lock (_events) return _events.ToList(); } }
+
+  public System.Threading.Channels.ChannelReader<AlertEvent> PendingWrites { get; } = System.Threading.Channels.Channel.CreateUnbounded<AlertEvent>().Reader;
+
+  public void Append(AlertEvent e) {
+    if (ThrowOnAppend) throw new InvalidOperationException("store failed");
+    lock (_events) _events.Add(e);
+  }
+
+  public IReadOnlyList<AlertEvent> Snapshot() => Events;
+
+  public Task WriteAsync(AlertEvent e, CancellationToken ct) => Task.CompletedTask;
+
+  public Task EnsureLoadedAsync(CancellationToken ct) => Task.CompletedTask;
+
+  public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoffUtc, CancellationToken ct) => Task.FromResult(0);
+}
+
 /// <summary>A logger that keeps each formatted line.</summary>
 internal sealed class CapturingLogger<T> : ILogger<T> {
   private readonly List<string> _lines = new();
@@ -147,7 +175,7 @@ internal sealed class NotificationHarness : IAsyncDisposable {
     }
 
     Dispatcher = new QueueNotificationDispatcher(DispatcherLog, limits);
-    Worker = new QueueNotificationWorker(Dispatcher, Queues, Sequences, Targets, new INotificationChannel[] { Channel }, WorkerLog, limits);
+    Worker = new QueueNotificationWorker(Dispatcher, Queues, Sequences, Targets, AlertEvents, new INotificationChannel[] { Channel }, WorkerLog, limits);
   }
 
   public MemoryQueueRepository Queues { get; } = new();
@@ -157,6 +185,8 @@ internal sealed class NotificationHarness : IAsyncDisposable {
   public MemoryTargetStore Targets { get; } = new();
 
   public RecordingChannel Channel { get; } = new();
+
+  public FakeAlertEventStore AlertEvents { get; } = new();
 
   public CapturingLogger<QueueNotificationDispatcher> DispatcherLog { get; } = new();
 

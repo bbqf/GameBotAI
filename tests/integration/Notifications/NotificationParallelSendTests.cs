@@ -40,7 +40,7 @@ public sealed class NotificationParallelSendTests {
     };
     var dispatcher = new QueueNotificationDispatcher(new CapturingLogger<QueueNotificationDispatcher>(), limits);
     var log = new CapturingLogger<QueueNotificationWorker>();
-    using var worker = new QueueNotificationWorker(dispatcher, queues, sequences, targets, new INotificationChannel[] { fast, stuck }, log, limits);
+    using var worker = new QueueNotificationWorker(dispatcher, queues, sequences, targets, new FakeAlertEventStore(), new INotificationChannel[] { fast, stuck }, log, limits);
 
     var clock = Stopwatch.StartNew();
     for (var i = 0; i < 50; i++) {

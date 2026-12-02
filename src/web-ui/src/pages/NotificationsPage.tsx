@@ -114,7 +114,7 @@ export const NotificationsPage: React.FC = () => {
   // On the phone the form is a full page: the rest of the page does not show.
   if (phone && editing !== null) {
     return (
-      <section className="notifications-page" aria-label="Notifications">
+      <section className="notifications-page" aria-label="Alert settings">
         {editor}
         {dialog}
       </section>
@@ -124,9 +124,9 @@ export const NotificationsPage: React.FC = () => {
   // The side panel covers the right edge. The page keeps a free space there, and the target list shows only its main
   // columns, so all rows and their actions stay visible with no sideways scroll (rule D2).
   return (
-    <section className={`notifications-page${editing !== null ? ' notifications-page--panel-open' : ''}`} aria-label="Notifications">
+    <section className={`notifications-page${editing !== null ? ' notifications-page--panel-open' : ''}`} aria-label="Alert settings">
       <PageHeader
-        title="Alerts"
+        title="Alert settings"
         actions={<Button variant="primary" icon="add" onClick={() => setEditing('new')}>Add target</Button>}
       />
       {error && <div role="alert" className="form-error">{error}</div>}

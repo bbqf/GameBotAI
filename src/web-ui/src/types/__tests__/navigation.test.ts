@@ -40,14 +40,15 @@ describe('navigationAreas phone support level', () => {
     expect(monitoring).toMatchObject({ label: 'Monitor', path: '/monitoring', order: 1, group: 'main', icon: 'monitor' });
   });
 
-  it('has 10 areas with the agreed labels, icons, and groups', () => {
-    expect(navigationAreas).toHaveLength(10);
+  it('has 11 areas with the agreed labels, icons, and groups', () => {
+    expect(navigationAreas).toHaveLength(11);
     expect(navigationAreas.map((a) => [a.id, a.label, a.icon, a.group])).toEqual([
       ['queues', 'Queues', 'queue', 'main'],
       ['monitoring', 'Monitor', 'monitor', 'main'],
-      ['notifications', 'Alerts', 'alerts', 'main'],
+      ['alerts', 'Alerts', 'alerts', 'main'],
       ['authoring', 'Authoring', 'authoring', 'main'],
       ['execution-logs', 'Execution logs', 'logs', 'settings'],
+      ['notifications', 'Alert settings', 'alerts', 'settings'],
       ['execution', 'Execution', 'execution', 'settings'],
       ['configuration', 'Configuration', 'settings', 'settings'],
       ['gamepacks', 'Gamepacks', 'gamepacks', 'settings'],
@@ -62,6 +63,7 @@ describe('navigationAreas phone support level', () => {
 
   it('keeps the other levels', () => {
     expect(level('queues')).toBe('reduced');
+    expect(level('alerts')).toBe('reduced');
     expect(level('notifications')).toBe('full');
     expect(level('configuration')).toBe('full');
     expect(level('update')).toBe('full');
@@ -80,7 +82,8 @@ describe('navigation groups (feature 205)', () => {
   it.each<[NavigationAreaId, string]>([
     ['queues', 'queues'],
     ['monitoring', 'monitoring'],
-    ['notifications', 'notifications'],
+    ['alerts', 'alerts'],
+    ['notifications', 'settings'],
     ['authoring', 'authoring'],
     ['execution-logs', 'settings'],
     ['execution', 'settings'],
@@ -95,7 +98,8 @@ describe('navigation groups (feature 205)', () => {
   it.each<[NavigationAreaId, string]>([
     ['queues', 'queues'],
     ['monitoring', 'monitoring'],
-    ['notifications', 'notifications'],
+    ['alerts', 'alerts'],
+    ['notifications', 'more'],
     ['more', 'more'],
     ['configuration', 'more'],
     ['authoring', 'more'],
@@ -106,7 +110,7 @@ describe('navigation groups (feature 205)', () => {
 
   it('hasMoreBack is true only for the pages and notices that the More page lists', () => {
     const withBack = navigationAreas.filter((a) => hasMoreBack(a.id)).map((a) => a.id);
-    expect(withBack).toEqual(['authoring', 'execution-logs', 'configuration', 'gamepacks', 'update']);
+    expect(withBack).toEqual(['authoring', 'execution-logs', 'notifications', 'configuration', 'gamepacks', 'update']);
   });
 
   it('desktopArea maps more to execution-logs and keeps any other area', () => {
@@ -116,13 +120,26 @@ describe('navigation groups (feature 205)', () => {
   });
 
   it('lists the Settings sub-tabs in order', () => {
-    expect(SETTINGS_SUB_TABS).toEqual(['execution-logs', 'execution', 'configuration', 'gamepacks', 'update']);
+    expect(SETTINGS_SUB_TABS).toEqual(['execution-logs', 'notifications', 'execution', 'configuration', 'gamepacks', 'update']);
     expect(SETTINGS_FIRST).toBe('execution-logs');
   });
 
   it('lists the More rows in order', () => {
-    expect(MORE_ROWS).toEqual(['configuration', 'gamepacks', 'update']);
+    expect(MORE_ROWS).toEqual(['notifications', 'configuration', 'gamepacks', 'update']);
     expect(MORE_DESKTOP_ONLY_ROWS).toEqual(['execution-logs', 'authoring']);
+  });
+
+  it('gives the Alerts area its own address and keeps the address of Alert settings', () => {
+    expect(navigationAreas.find((a) => a.id === 'alerts')).toMatchObject({ path: '/alerts', order: 2, phone: 'reduced', group: 'main' });
+    expect(navigationAreas.find((a) => a.id === 'notifications')).toMatchObject({
+      path: '/notifications', label: 'Alert settings', group: 'settings', phone: 'full', order: 1
+    });
+  });
+
+  it('puts Alert settings under Settings and under More with a back arrow', () => {
+    expect(mainTabOf('notifications')).toBe('settings');
+    expect(phoneTabOf('notifications')).toBe('more');
+    expect(hasMoreBack('notifications')).toBe(true);
   });
 
   it('lists the Authoring tabs in order', () => {
