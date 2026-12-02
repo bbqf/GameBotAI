@@ -130,6 +130,15 @@ describe('AlertsPage on the desktop', () => {
     expect(await screen.findByText('Farm A')).toBeInTheDocument();
   });
 
+  it('shows the load error, not a crash, when the response has no item list', async () => {
+    mockList.mockResolvedValue({} as AlertEventPage);
+
+    render(<AlertsPage />);
+
+    expect(await screen.findByText('The alert events could not be loaded.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Alerts' })).toBeInTheDocument();
+  });
+
   it('keeps the rows and shows the error in the message area when a poll fails', async () => {
     jest.useFakeTimers();
     try {

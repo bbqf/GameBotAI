@@ -72,6 +72,8 @@ export const AlertsPage: React.FC = () => {
         q: filters.q
       });
       if (id !== requestId.current) return;
+      // A response with no item list is a load error, not a crash of the page.
+      if (!Array.isArray(result?.items)) throw new Error('The response has no item list.');
       setData(result);
       setError(false);
       const last = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
