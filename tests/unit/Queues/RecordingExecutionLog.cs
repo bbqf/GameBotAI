@@ -100,7 +100,9 @@ internal sealed class RecordingExecutionLog : IExecutionLogService {
       Hierarchy = new ExecutionHierarchyContext(id, null, 0, null)
     });
   }
-  public Task<ExecutionLogRetentionPolicy> GetRetentionAsync(CancellationToken ct = default) => Task.FromResult(new ExecutionLogRetentionPolicy());
+  /// <summary>The policy that <see cref="GetRetentionAsync"/> gives.</summary>
+  public ExecutionLogRetentionPolicy Policy { get; set; } = new();
+  public Task<ExecutionLogRetentionPolicy> GetRetentionAsync(CancellationToken ct = default) => Task.FromResult(Policy);
   public Task<ExecutionLogRetentionPolicy> UpdateRetentionAsync(bool enabled, int? retentionDays, int? cleanupIntervalMinutes, CancellationToken ct = default) => Task.FromResult(new ExecutionLogRetentionPolicy());
   public ExecutionLogCleanupResult CleanupResult { get; set; } = ExecutionLogCleanupResult.None;
   public int CleanupCalls { get; private set; }

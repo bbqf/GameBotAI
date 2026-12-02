@@ -210,7 +210,7 @@ The navigation tests are in US1 (T016, T016a), because T024 and T025 move the na
 
 ### Tests for User Story 4
 
-- [ ] T037 [P] [US4] Write unit tests in `tests/unit/Alerts/AlertEventRetentionTests.cs`. Use the pattern of `tests/unit/ExecutionLogs/ExecutionLogRetentionCleanupServiceLogTests.cs`. Cover these cases:
+- [X] T037 [P] [US4] Write unit tests in `tests/unit/Alerts/AlertEventRetentionTests.cs`. Use the pattern of `tests/unit/ExecutionLogs/ExecutionLogRetentionCleanupServiceLogTests.cs`. Cover these cases:
   - with the policy on and N days, one cycle calls `DeleteOlderThanAsync` with the cutoff `UtcNow − max(1, N)` days;
   - when the count is more than 0, the cycle writes log 12053;
   - with the policy off, the cycle does not call `DeleteOlderThanAsync`;
@@ -219,7 +219,7 @@ The navigation tests are in US1 (T016, T016a), because T024 and T025 move the na
 
 ### Implementation for User Story 4
 
-- [ ] T038 [US4] Change `src/GameBot.Service/Hosted/ExecutionLogRetentionCleanupService.cs` (research R-005). After `CleanupExpiredAsync`, when `policy.Enabled` is true, get `IAlertEventStore` from the scope. Call `DeleteOlderThanAsync(DateTimeOffset.UtcNow - TimeSpan.FromDays(Math.Max(1, policy.RetentionDays)))` in its own `try`/`catch`. Add the `LoggerMessage` methods for 12053 and 12054. Make T037 pass.
+- [X] T038 [US4] Change `src/GameBot.Service/Hosted/ExecutionLogRetentionCleanupService.cs` (research R-005). After `CleanupExpiredAsync`, when `policy.Enabled` is true, get `IAlertEventStore` from the scope. Call `DeleteOlderThanAsync(DateTimeOffset.UtcNow - TimeSpan.FromDays(Math.Max(1, policy.RetentionDays)))` in its own `try`/`catch`. Add the `LoggerMessage` methods for 12053 and 12054. Make T037 pass.
 
 **Checkpoint**: All 4 stories work.
 

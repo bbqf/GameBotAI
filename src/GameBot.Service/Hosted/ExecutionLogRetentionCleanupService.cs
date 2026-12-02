@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameBot.Domain.Alerts;
 using GameBot.Domain.Logging;
 using GameBot.Service.Services.ExecutionLog;
 
@@ -54,6 +55,11 @@ internal sealed partial class ExecutionLogRetentionCleanupService : BackgroundSe
           Log.CleanupDeleteFailed(_logger, result.FailedDeletes, result.FirstError ?? string.Empty);
         }
 
+        // Feature 215: the alert events use the same policy. A fault here does not stop the cycle.
+        if (policy.Enabled) {
+          await CleanupAlertEventsAsync(scope.ServiceProvider, policy, stoppingToken).ConfigureAwait(false);
+        }
+
         await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, policy.CleanupIntervalMinutes)), stoppingToken).ConfigureAwait(false);
       }
       catch (OperationCanceledException) {
@@ -63,6 +69,23 @@ internal sealed partial class ExecutionLogRetentionCleanupService : BackgroundSe
         Log.CleanupFailed(_logger, ex);
         await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken).ConfigureAwait(false);
       }
+    }
+  }
+
+  private async Task CleanupAlertEventsAsync(IServiceProvider services, ExecutionLogRetentionPolicy policy, CancellationToken ct) {
+    try {
+      var store = services.GetRequiredService<IAlertEventStore>();
+      var cutoff = DateTimeOffset.UtcNow - TimeSpan.FromDays(Math.Max(1, policy.RetentionDays));
+      var removed = await store.DeleteOlderThanAsync(cutoff, ct).ConfigureAwait(false);
+      if (removed > 0) {
+        Log.AlertCleanupRemoved(_logger, removed);
+      }
+    }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested) {
+      throw;
+    }
+    catch (Exception ex) {
+      Log.AlertCleanupFailed(_logger, ex.GetType().Name);
     }
   }
 
@@ -86,6 +109,12 @@ internal sealed partial class ExecutionLogRetentionCleanupService : BackgroundSe
 
     [LoggerMessage(EventId = 7104, Level = LogLevel.Information, Message = "Execution log cleanup removed {Count} broken or temporary files.")]
     public static partial void CleanupStrayRemoved(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 12053, Level = LogLevel.Information, Message = "Alert event cleanup removed {Count} events.")]
+    public static partial void AlertCleanupRemoved(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 12054, Level = LogLevel.Warning, Message = "Alert event cleanup failed. The next cycle tries again. Error type: {ErrorType}.")]
+    public static partial void AlertCleanupFailed(ILogger logger, string errorType);
 
     [LoggerMessage(EventId = 7105, Level = LogLevel.Warning, Message = "Execution log cleanup could not delete {Count} files. The next cycle tries again. First error: {Error}")]
     public static partial void CleanupDeleteFailed(ILogger logger, int count, string error);
