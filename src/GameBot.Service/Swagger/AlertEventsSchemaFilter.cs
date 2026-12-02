@@ -60,5 +60,28 @@ internal sealed class AlertEventsSchemaFilter : ISchemaFilter, IOperationFilter 
       if (ParameterDescriptions.TryGetValue(parameter.Name, out var description)) parameter.Description = description;
       if (parameter.Name is "page" or "pageSize" or "tzOffsetMinutes") parameter.Schema = new OpenApiSchema { Type = "integer", Format = "int32" };
     }
+
+    if (operation.Responses.TryGetValue("200", out var ok) && ok.Content.TryGetValue("application/json", out var json)) {
+      json.Example = new OpenApiObject {
+        ["items"] = new OpenApiArray {
+          new OpenApiObject {
+            ["id"] = new OpenApiString("3f2a9c1e5b7d4a6f8e0c1d2b3a4f5e6d"),
+            ["occurredAtUtc"] = new OpenApiString("2026-12-02T13:45:10.123Z"),
+            ["timeText"] = new OpenApiString("2026-12-02 14:45:10"),
+            ["kind"] = new OpenApiString("run"),
+            ["status"] = new OpenApiString("goalReached"),
+            ["statusText"] = new OpenApiString("Goal reached"),
+            ["queueId"] = new OpenApiString("q1"),
+            ["queueLabel"] = new OpenApiString("Farm A"),
+            ["sequenceId"] = new OpenApiString("s1"),
+            ["sequenceLabel"] = new OpenApiString("Daily quest"),
+            ["text"] = new OpenApiString("Level 40 reached")
+          }
+        },
+        ["total"] = new OpenApiInteger(132),
+        ["page"] = new OpenApiInteger(1),
+        ["pageSize"] = new OpenApiInteger(25)
+      };
+    }
   }
 }

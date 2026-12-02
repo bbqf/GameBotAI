@@ -227,27 +227,27 @@ The navigation tests are in US1 (T016, T016a), because T024 and T025 move the na
 
 ## Phase 7: Polish and cross-cutting concerns
 
-- [ ] T039 [P] Update `docs/architecture.md`:
+- [X] T039 [P] Update `docs/architecture.md`:
   - add the section "Alert event stream (feature 215)"; write about the record points, the virtual last-sent rule, and the store with its day files;
   - in the same section, write about the writer, the retention, and the API `GET /api/alerts/events`;
   - add `<data>\alert-events` to the persistence layout;
   - change the web UI line: the Alerts page, and "Alert settings" under Settings;
   - change the "Notifications UI" bullet;
   - set a new "Last reviewed" date.
-- [ ] T040 [P] Update `docs/ui-guidelines.md`:
+- [X] T040 [P] Update `docs/ui-guidelines.md`:
   - N4: add "Alert settings" to the Settings sub-tabs;
   - N5: add "Alert settings" to the More rows;
   - add the rule "ST6. Alerts" for the Alerts page: the filter bar with 5 text fields and the sort headers;
   - write the 3 exceptions: S3 (status texts with 2 words), L13, and ST1 (text fields in the filter bar);
   - add the `ListView` sort props to section 13;
   - set a new "Last reviewed" date.
-- [ ] T041 [P] Update `docs/mobile-ui-principles.md`. Add "Alerts | `reduced`" for the event table and "Alert settings | `full`" to the table of support levels. Use the new names on line 103 and line 155.
-- [ ] T042 [P] Add the line for feature 215 to `specs/STATUS.md`. Set `**Status**: Implemented` in `specs/215-alerts-event-stream/spec.md`. Add a `CHANGELOG.md` entry in STE that also names the version bump.
-- [ ] T043 Run `dotnet build "C:\src\GameBot\GameBot.sln"` with zero warnings. Run `dotnet test` for the unit, integration, and contract projects. Run `npm --prefix "C:\src\GameBot\src\web-ui" run lint`, `run test`, and `run build`. Fix each failure (constitution "release blocker").
+- [X] T041 [P] Update `docs/mobile-ui-principles.md`. Add "Alerts | `reduced`" for the event table and "Alert settings | `full`" to the table of support levels. Use the new names on line 103 and line 155.
+- [X] T042 [P] Add the line for feature 215 to `specs/STATUS.md`. Set `**Status**: Implemented` in `specs/215-alerts-event-stream/spec.md`. Add a `CHANGELOG.md` entry in STE that also names the version bump.
+- [X] T043 Run `dotnet build "C:\src\GameBot\GameBot.sln"` with zero warnings. Run `dotnet test` for the unit, integration, and contract projects. Run `npm --prefix "C:\src\GameBot\src\web-ui" run lint`, `run test`, and `run build`. Fix each failure (constitution "release blocker").
 - [ ] T044 Run `scripts/ci/measure-shards.ps1` for the test projects that have new test classes. Split each shard that is more than 20% above the average of its project (constitution "Shard balance").
 - [ ] T045 Do the steps of `specs/215-alerts-event-stream/quickstart.md` with the service and the web UI, on the desktop and at phone width. Fix each difference.
 - [ ] T046 Write the performance note for the PR description (constitution IV). Give the median query time from T011. Measure and give the memory of the store with 10,000 events. Say that the worker record is one memory append and one channel write.
-- [ ] T047 Before the push, update `installer/versioning/version.override.json`. Run `git fetch origin master`. Set `patch` to the `patch` on `origin/master` plus 1, or to 0 if `minor` or `major` changed. Set `updatedBy` and `updatedAtUtc`.
+- [X] T047 Before the push, update `installer/versioning/version.override.json`. Run `git fetch origin master`. Set `patch` to the `patch` on `origin/master` plus 1, or to 0 if `minor` or `major` changed. Set `updatedBy` and `updatedAtUtc`.
 
 ---
 

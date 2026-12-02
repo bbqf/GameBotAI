@@ -2,7 +2,7 @@
 
 **Feature Branch**: `215-alerts-event-stream`
 **Created**: 2026-12-02
-**Status**: Draft
+**Status**: Implemented
 **Input**: User description: "as an operator, I want the current Alerts tab in both UIs to be moved under settings, as it reflects the settings of the alerts. The Alerts tab has to implement the same alert stream that's being sent via current alerting mechanism. The tab should display a stream of events, as they appear in Telegram if configured. We'll need to store the events somewhere, keeping the same retention period as is in use for the execution logs. The alerts tab should show a table according to the current UI guidelines, showing the time, status - color+text, source queue, sequence and extended text if any. The table should be sorted descending by time by default, but should support filtering (partial string)/sorting on any column"
 
 ## Terms

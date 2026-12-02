@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-11-29 (features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages, with the Queues filter bar)
+Last reviewed: 2026-12-02 (feature 215, the Alerts page, and features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages, with the Queues filter bar)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -77,9 +77,9 @@ The buttons are flat. They have no gradient and do not move on hover.
 - **N3. Desktop.** Top tabs with an icon and a name, in the app bar.
 - **N4. Second level.** On the desktop, sub-tabs go in a second row under the app bar.
   - Authoring: Commands, Games, Sequences, Images, Backup & Restore.
-  - Settings: Execution logs, Execution, Configuration, Gamepacks, Update. A click on the Settings tab opens
+  - Settings: Execution logs, Alert settings, Execution, Configuration, Gamepacks, Update. A click on the Settings tab opens
     Execution logs.
-- **N5. More.** On the phone, More is a page of menu rows: Configuration, Gamepacks, and Update (56 px high). A menu
+- **N5. More.** On the phone, More is a page of menu rows: Alert settings, Configuration, Gamepacks, and Update (56 px high). A menu
   row has an icon, a name, and a chevron. The group "Desktop only" follows, with the dimmed rows Execution logs and
   Authoring and the text "Use a computer". A dimmed row is not a button. A page opened from More shows a back arrow
   that returns to More.
@@ -248,6 +248,11 @@ page and the command form use the same rows. The block colors are the tokens `--
   ("Check for updates", then "Install <version>"). On the phone they are in the footer bar ("Check", "Install <version>").
   The release notes are normal text, and a line that starts with "- " is a list item. The install confirm uses the shared
   confirm dialog.
+- **ST6. Alerts** (feature 215). The page shows the alert events in a `ListView` with the columns Time, Status, Queue,
+  Sequence, and Text. The filter bar has 5 text fields (placeholder and `aria-label` "Filter by time", and so on), 40 px
+  high, with 14 px text. Each header is a sort button. The phone shows one field "Filter" and no sort. The page has
+  these exceptions: S3 (the status texts have 2 words, for example "Goal reached"), L13 (the table has a paging row with
+  "Page N of M" and no row action), and ST1 (the filter bar has text fields, not a search box).
 - **ST5. Execution.** The page has the cards "Session", "Run a command", and "Run a sequence" in 2 columns (1 column under
   1100 px). A click on a session row selects its game and device. There is no free session id field. An error shows in the
   card that caused it.
@@ -286,6 +291,7 @@ The shared components are in `src/web-ui/src/components/ui/`. Import them from `
 only the tokens of section 1, and each hover rule is inside `@media (hover: hover)`.
 
 - **Icon, icons.ts**: the one icon set. Rule: all icons come from the shared icon set (checklist). Feature 208 adds `loop`, `branch`, `tap`, `timer`, and `image`.
+- **ListView sort** (feature 215): `ListColumn.sortKey`, and the optional `ListView` props `sort` and `onSortChange`. A header with a sort key is a button. The active header has `aria-sort` and the `collapse` (A to Z) or `expand` (Z to A) icon. A list with no `sort` prop does not change.
 - **InfoDialog** (feature 212): a dialog with a title, text, and one "Close" button. It uses the style of ConfirmDialog. "Show changes" of a gamepack uses it.
 - **lock icon** (feature 212): a closed lock for a read-only row (rule ST2).
 - **StepRow, StepBlock, StepAddRow** (`components/steps/`): one 56 px step row, the block with a colored left border, and the add row (rules E1 to E3).
