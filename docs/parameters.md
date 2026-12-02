@@ -111,6 +111,9 @@ items joined by `|`.
   key. The web UI cannot set `fieldTemplates` yet ([issue 358](https://github.com/bbqf/GameBotAI/issues/358)),
   so use the API.
 
+- **Text of a `goal-reached` step (feature 214):** the text accepts `{{name}}` and
+  `{{step.<stepRef>.matchedImageId}}`. The save refuses an unknown parameter and a `stepRef` that is not an earlier
+  step. At run time, a placeholder that has no value stays as written, and the run still ends with "goal reached".
 ## Give a value
 
 **Sequence step that calls a command:** `parameterBindings` on the step (a step of type `Action` with a

@@ -33,6 +33,7 @@ import { getUnresolvedCommandLabel, summarizeEntry, summarizeSequenceStep } from
 import { PrimitiveActionFields } from '../components/sequences/PrimitiveActionFields';
 import { QUIZ_LEARN_TYPE, QUIZ_LOOKUP_TYPE, createDefaultQuizAction } from '../components/sequences/QuizActionFields';
 import { createDefaultWaitForStillAction } from '../components/sequences/WaitForStillFields';
+import { createDefaultGoalReachedAction } from '../components/sequences/GoalReachedFields';
 import type { ActionStepEntry, LoopStepEntry, BreakStepEntry, IfStepEntry, StepEntry } from '../types/stepEntry';
 import type { SequenceLinearStep, LoopConfigDto, IfConfigDto, SequencePrimitiveActionPayload, SequenceCommandReference, CommandStepOutcomeExpectedState, ParameterConditionOperator, ParameterStepCondition, SequenceStepCondition } from '../types/sequenceFlow';
 import { COMMAND_STEP_OUTCOME_STATES, PARAMETER_CONDITION_OPERATORS } from '../types/sequenceFlow';
@@ -91,6 +92,13 @@ const createDefaultWaitForStillStep = (stepId: string): SequenceStep => ({
   ...createDefaultStep('', stepId),
   actionType: 'primitive',
   primitiveAction: createDefaultWaitForStillAction(),
+});
+
+// Feature 214: a new goal-reached step. It is an inline action with its own field form and an empty text.
+const createDefaultGoalReachedStep = (stepId: string): SequenceStep => ({
+  ...createDefaultStep('', stepId),
+  actionType: 'primitive',
+  primitiveAction: createDefaultGoalReachedAction(),
 });
 
 /** The open side panel (feature 208): a draft copy of one step and the original it came from. */
@@ -2661,6 +2669,7 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
                 <Button testId="add-quiz-lookup-button" disabled={submitting || loading} onClick={() => addStep((steps) => createDefaultQuizStep(QUIZ_LOOKUP_TYPE, nextGeneratedStepId(steps)))}>Add quiz lookup step</Button>
                 <Button testId="add-quiz-learn-button" disabled={submitting || loading} onClick={() => addStep((steps) => createDefaultQuizStep(QUIZ_LEARN_TYPE, nextGeneratedStepId(steps)))}>Add quiz learn step</Button>
                 <Button testId="add-wait-for-still-button" disabled={submitting || loading} onClick={() => addStep((steps) => createDefaultWaitForStillStep(nextGeneratedStepId(steps)))}>Add wait for still step</Button>
+                <Button testId="add-goal-reached-button" disabled={submitting || loading} onClick={() => addStep((steps) => createDefaultGoalReachedStep(nextGeneratedStepId(steps)))}>Goal reached</Button>
               </div>
             </div>
           </div>

@@ -64,7 +64,7 @@ public sealed class LastRunConditionOpenApiTests {
     }
 
     properties.GetProperty("status").GetProperty("enum").EnumerateArray().Select(v => v.GetString())
-      .Should().Equal("success", "failure", "cancelled");
+      .Should().Equal("success", "failure", "cancelled", "goalReached");
   }
 
   [Fact]

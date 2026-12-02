@@ -403,6 +403,12 @@ public sealed class SequenceStepValidationService {
           errors.Add($"Step '{stepLabel}' WaitForStill {waitError}.");
         }
       }
+      else if (string.Equals(step.Action.Type, ActionTypes.GoalReached, StringComparison.OrdinalIgnoreCase)) {
+        // feature 214: a goal-reached action carries a required text.
+        foreach (var goalError in GameBot.Domain.Commands.GoalReached.GoalReachedPayload.Validate(step.Action)) {
+          errors.Add($"Step '{stepLabel}' goal-reached {goalError}.");
+        }
+      }
       else if (string.IsNullOrWhiteSpace(step.Action.Type) || !AllowedPrimitiveActionTypes.Contains(step.Action.Type)) {
         errors.Add($"Step '{stepLabel}' action type '{step.Action.Type}' is not a supported primitive action type (expected one of {SequenceActionTypes.SupportedValuesText}).");
       }

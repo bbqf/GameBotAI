@@ -1412,6 +1412,14 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       };
       startedAt = _timeProvider.GetLocalNow();
       var res = await _sequenceExecution.ExecuteAsync(sequenceId, sessionId, parentContext, scope, ct: watchdog.Token).ConfigureAwait(false);
+      // Feature 214: a goal-reached step ended the run. It is not a failure and not a success. The check
+      // comes first, so a time limit that fires after the goal step does not change the goal.
+      if (res.IsGoalReached) {
+        await RecordRunAsync(queueId, sequenceId, startedAt, SequenceRunStatus.GoalReached, message: res.GoalMessage).ConfigureAwait(false);
+        trackedHandle?.Cycles.NoteGoalReached(sequenceId);
+        return true;
+      }
+
       var succeeded = string.Equals(res.Status, "Succeeded", StringComparison.OrdinalIgnoreCase);
       // Feature 170: a stop at the time limit with onTimeLimit = end is a planned stop. The queue counts
       // it as a success: no failure message and no daily retry.
@@ -1472,12 +1480,12 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   /// the host is in shutdown: a run that the service stop interrupts has no end. Never throws: a
   /// statistics failure must not change the result of the run.
   /// </summary>
-  private async Task RecordRunAsync(string queueId, string sequenceId, DateTimeOffset? startedAt, SequenceRunStatus status, bool watchdogEnded = false) {
+  private async Task RecordRunAsync(string queueId, string sequenceId, DateTimeOffset? startedAt, SequenceRunStatus status, bool watchdogEnded = false, string? message = null) {
     if (startedAt is not { } started || _appStopping.IsCancellationRequested) return;
     var ended = _timeProvider.GetLocalNow();
     if (_runStatistics is not null) {
       try {
-        var record = new SequenceRunRecord { StartedAt = started, EndedAt = ended, Status = status };
+        var record = new SequenceRunRecord { StartedAt = started, EndedAt = ended, Status = status, Message = message };
         await _runStatistics.RecordAsync(queueId, sequenceId, record, CancellationToken.None).ConfigureAwait(false);
       }
       catch (Exception ex) {
@@ -1488,7 +1496,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     // Feature 120: one job for each finished queue entry. The host stop returned above, so a queue
     // stop while the host runs reaches here as a cancel. The hand-off never blocks and never throws.
     try {
-      _notifications?.Enqueue(new QueueNotificationJob(queueId, sequenceId, NotificationStatusFor(status, watchdogEnded), ended));
+      _notifications?.Enqueue(new QueueNotificationJob(queueId, sequenceId, NotificationStatusFor(status, watchdogEnded), ended, message));
     }
     catch (Exception ex) {
       QueueExecutionLog.NotificationHandOffFailed(_logger, queueId, sequenceId, ex);
@@ -1502,6 +1510,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   internal static NotificationRunStatus NotificationStatusFor(SequenceRunStatus status, bool watchdogEnded) => status switch {
     SequenceRunStatus.Success => NotificationRunStatus.Success,
     SequenceRunStatus.Failure => NotificationRunStatus.Failure,
+    SequenceRunStatus.GoalReached => NotificationRunStatus.GoalReached,
     _ => watchdogEnded ? NotificationRunStatus.Failure : NotificationRunStatus.Cancelled
   };
 

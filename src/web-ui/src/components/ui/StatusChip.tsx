@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type ChipState = 'running' | 'paused' | 'stopped' | 'failed' | 'done' | 'unknown';
+export type ChipState = 'running' | 'paused' | 'stopped' | 'failed' | 'done' | 'goal' | 'unknown';
 
 export type StatusChipProps = {
   state: ChipState;

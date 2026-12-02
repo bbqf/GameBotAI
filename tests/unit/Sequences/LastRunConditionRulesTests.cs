@@ -54,8 +54,8 @@ public sealed class LastRunConditionRulesTests {
   public static TheoryData<LastRunStepCondition, string> BadConditions => new() {
     { new LastRunStepCondition { Sequence = "", Status = "success", Since = "11:00" }, "lastRun condition requires sequence ('self' or a sequence id)." },
     { new LastRunStepCondition { Sequence = "  ", Status = "success", Since = "11:00" }, "lastRun condition requires sequence ('self' or a sequence id)." },
-    { new LastRunStepCondition { Sequence = "self", Status = "failed", Since = "11:00" }, "lastRun status must be one of success|failure|cancelled." },
-    { new LastRunStepCondition { Sequence = "self", Status = "", Since = "11:00" }, "lastRun status must be one of success|failure|cancelled." },
+    { new LastRunStepCondition { Sequence = "self", Status = "failed", Since = "11:00" }, "lastRun status must be one of success|failure|cancelled|goalReached." },
+    { new LastRunStepCondition { Sequence = "self", Status = "", Since = "11:00" }, "lastRun status must be one of success|failure|cancelled|goalReached." },
     { new LastRunStepCondition { Sequence = "self", Status = "success", Since = "11:00", Within = "01:00:00" }, "lastRun condition accepts only one of since or within, not both." },
     { new LastRunStepCondition { Sequence = "self", Status = "success" }, "lastRun condition requires one of since or within." },
     { new LastRunStepCondition { Sequence = "self", Status = "success", Since = "9:00" }, "lastRun since must be a time of day in HH:mm format (00:00 to 23:59)." },

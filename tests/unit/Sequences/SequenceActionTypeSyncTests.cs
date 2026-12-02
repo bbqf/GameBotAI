@@ -37,7 +37,9 @@ public sealed class SequenceActionTypeSyncTests {
     ActionTypes.EnsureGameRunning,
     ActionTypes.GoToHomeScreen,
     ActionTypes.EnsureEmulatorRunning,
-    ActionTypes.WaitForImage
+    ActionTypes.WaitForImage,
+    // Feature 214: the runner handles a goal-reached step before the dispatch. It has no device and no dispatcher call.
+    ActionTypes.GoalReached
   };
 
   private sealed class StubCoordinator : ISelfRescheduleCoordinator {

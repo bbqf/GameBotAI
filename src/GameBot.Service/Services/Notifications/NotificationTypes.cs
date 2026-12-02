@@ -8,7 +8,10 @@ namespace GameBot.Service.Services.Notifications;
 internal enum NotificationRunStatus {
   Success,
   Failure,
-  Cancelled
+  Cancelled,
+
+  /// <summary>A goal-reached step ended the run (feature 214).</summary>
+  GoalReached
 }
 
 /// <summary>The status word in a message. <c>Recovered</c> follows an open failure streak.</summary>
@@ -16,7 +19,10 @@ internal enum NotificationMessageStatus {
   Success,
   Failure,
   Cancelled,
-  Recovered
+  Recovered,
+
+  /// <summary>A goal-reached step ended the run (feature 214).</summary>
+  GoalReached
 }
 
 /// <summary>One field of a target type. The UI builds its form from the field list.</summary>
@@ -39,7 +45,8 @@ internal sealed record QueueNotificationJob(
   string QueueId,
   string SequenceId,
   NotificationRunStatus Status,
-  DateTimeOffset RaisedAt);
+  DateTimeOffset RaisedAt,
+  string? Message = null);
 
 /// <summary>The kind of a queue alert (feature 121).</summary>
 internal enum QueueAlertKind {

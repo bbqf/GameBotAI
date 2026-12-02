@@ -10,7 +10,7 @@ export type ExecutionLogObjectRefDto = {
   versionSnapshot?: string;
 };
 
-export type ExecutionStatus = 'running' | 'success' | 'failure';
+export type ExecutionStatus = 'running' | 'success' | 'failure' | 'goalReached';
 
 export type ExecutionLogEntryDto = {
   id: string;
@@ -40,7 +40,7 @@ export type ExecutionTreeNodeKind =
   | 'wait'
   | 'tap';
 
-export type ExecutionTreeNodeStatus = ExecutionStatus | 'skipped' | 'not_executed' | 'no_break';
+export type ExecutionTreeNodeStatus = ExecutionStatus | 'skipped' | 'not_executed' | 'no_break' | 'goal_reached';
 
 /** Feature 168: a parameter value that a step used. `label` is the readable label of a choice option. */
 export type ExecutionTreeParameterDto = {

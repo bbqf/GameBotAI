@@ -463,6 +463,16 @@ export const validatePerStepConditions = (
 
     const stepLabel = step.stepId;
 
+    // Feature 214: the text of a goal-reached step is required and has at most 1000 characters.
+    if (step.primitiveAction?.type?.toLowerCase() === 'goal-reached') {
+      const text = step.primitiveAction.payload?.message;
+      if (typeof text !== 'string' || !text.trim()) {
+        errors.push(`Step '${stepLabel}' goal-reached requires a non-empty 'message'.`);
+      } else if (text.length > 1000) {
+        errors.push(`Step '${stepLabel}' goal-reached 'message' must be at most 1000 characters.`);
+      }
+    }
+
     if (step.condition?.type === 'imageVisible') {
       if (!step.condition.imageId?.trim()) {
         errors.push(`Step '${stepLabel}' imageVisible condition requires imageId.`);

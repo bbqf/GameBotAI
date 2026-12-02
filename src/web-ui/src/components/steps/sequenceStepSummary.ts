@@ -4,6 +4,7 @@ import type { ActionStepEntry, StepEntry } from '../../types/stepEntry';
 import { summarizePrimitiveAction } from '../sequences/PrimitiveActionFields';
 import { QUIZ_LEARN_TYPE, QUIZ_LOOKUP_TYPE } from '../sequences/QuizActionFields';
 import { isWaitForStillActionType } from '../sequences/WaitForStillFields';
+import { isGoalReachedActionType } from '../sequences/GoalReachedFields';
 import { stateTextLower } from '../sequences/conditionText';
 import type { StepKind } from './StepRow';
 import { RESCHEDULE_OPTIONS, type SequenceStep } from './sequenceStepTypes';
@@ -116,6 +117,7 @@ const iconForPrimitive = (type: string): IconName => {
   if (lower === 'tap' || lower === 'primitivetap') return 'tap';
   if (lower === 'waitforimage') return 'image';
   if (isWaitForStillActionType(type)) return 'timer';
+  if (isGoalReachedActionType(type)) return 'flag';
   if (lower === 'reschedule-self') return 'reload';
   if (lower === QUIZ_LOOKUP_TYPE || lower === QUIZ_LEARN_TYPE) return 'search';
   return 'runNext';
@@ -126,6 +128,7 @@ const titleForPrimitive = (action: SequencePrimitiveActionPayload): string => {
   if (lower === QUIZ_LOOKUP_TYPE) return 'Quiz lookup';
   if (lower === QUIZ_LEARN_TYPE) return 'Quiz learn';
   if (isWaitForStillActionType(action.type)) return 'Wait for still';
+  if (isGoalReachedActionType(action.type)) return 'Goal reached';
   return summarizePrimitiveAction(action);
 };
 
@@ -138,6 +141,12 @@ const detailForPrimitive = (action: SequencePrimitiveActionPayload, condition: S
     if (parts.length > 0) {
       const text = parts.join(', ');
       return condition ? `${text} · ${summarizeCondition(condition)}` : text;
+    }
+  }
+  if (isGoalReachedActionType(action.type)) {
+    const message = action.payload?.message;
+    if (typeof message === 'string' && message.trim() !== '') {
+      return condition ? `${message} · ${summarizeCondition(condition)}` : message;
     }
   }
   return summarizeCondition(condition);

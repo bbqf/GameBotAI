@@ -382,6 +382,13 @@ public sealed class SequenceStepper {
       stopwatch.Elapsed,
       effects,
       notes));
+    if (result.IsGoalReached) {
+      // Feature 214: a goal-reached step ends the step-through. A later run-next runs no step.
+      state.Frames.Clear();
+      state.Cursor = null;
+      return;
+    }
+
     AdvanceFrom(sequence, state, resolved.Path);
   }
 

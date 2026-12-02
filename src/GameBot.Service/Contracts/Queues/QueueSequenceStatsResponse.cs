@@ -16,7 +16,7 @@ namespace GameBot.Service.Contracts.Queues {
     /// <summary>The end of the last completed run.</summary>
     public DateTimeOffset? LastRunEndedAt { get; set; }
 
-    /// <summary>The status of the last completed run: <c>success</c>, <c>failure</c> or <c>cancelled</c>.</summary>
+    /// <summary>The status of the last completed run: <c>success</c>, <c>failure</c>, <c>cancelled</c> or <c>goalReached</c>.</summary>
     public string? LastRunStatus { get; set; }
 
     /// <summary>The end of the last successful run. Null when no run succeeded.</summary>
@@ -30,5 +30,14 @@ namespace GameBot.Service.Contracts.Queues {
 
     /// <summary>The total number of cancelled runs.</summary>
     public long CancelledCount { get; set; }
+
+    /// <summary>The total number of runs that a goal-reached step ended (feature 214).</summary>
+    public long GoalReachedCount { get; set; }
+
+    /// <summary>The end of the last run that a goal-reached step ended. Null when there is none.</summary>
+    public DateTimeOffset? LastGoalReachedAt { get; set; }
+
+    /// <summary>The text of the last goal-reached step that ended a run. Null when there is none.</summary>
+    public string? LastGoalMessage { get; set; }
   }
 }

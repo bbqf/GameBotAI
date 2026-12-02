@@ -134,7 +134,8 @@ namespace GameBot.Domain.Commands {
                 ActionTypes.Notify,
                 ActionTypes.QuizLookup,
                 ActionTypes.QuizLearn,
-                ActionTypes.WaitForStill
+                ActionTypes.WaitForStill,
+                ActionTypes.GoalReached
             };
 
       foreach (var step in sequence.Steps) {

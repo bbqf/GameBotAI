@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Run outcome "goal reached" (214-goal-reached-outcome, closes #434)
+  - **Change**: a new sequence step `goal-reached` ends the run at once with the fourth run outcome `goalReached`. The step has a required text (at most 1000 characters) with the placeholders `{{name}}` and `{{step.<stepRef>.matchedImageId}}`. A goal is not a success and not a failure. The run statistics have `goalReachedCount`, `lastGoalReachedAt`, and `lastGoalMessage`. The cycle entries, the `lastRun` condition (`status: goalReached`), and the execution log (`finalStatus` `goalReached`, step outcome `goal_reached`) have the new value. At the levels `failure` and `successAndFailure`, a queue sends the blue message `<queue> : <sequence> : 🔵 goal reached : <text>`. A goal does not change the failure streaks, sends no "recovered" message, and does not count for the failure policy or the daily retry. A dry run and a step-through end at the step.
+  - **Web UI**: the sequence editor has the button "Goal reached". The execution log has the blue chip "Goal reached" and a status filter option.
+  - **Not changed**: the meaning of `success`, `failure`, and `cancelled`. Old statistics files and old execution logs load with no change.
+  - **Version**: the patch version is now 1.12.49.
+
 ### Fixed
 - Old execution logs did not go away (213-log-retention-cleanup-fix)
   - **Change**: the retention cleanup decides the age from the time of the entry and the current retention period. An entry with an old time is deleted in the next cycle, also when its stored end date is far away. An entry with the status "running" stays. The cleanup also deletes old broken `.json` files and old `.tmp` files in the log folder. When a file delete fails, the entry stays and the next cycle tries again. The service writes the log lines 7104 (removed files) and 7105 (failed deletes). At the start of a test run, the integration tests delete the data folders in `%TEMP%\GameBotTests` of test processes that stopped, and the folders that are older than one day. Nothing runs when the test process stops, so the coverage collector can write its data.

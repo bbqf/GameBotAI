@@ -113,7 +113,7 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
     var message = Decide(queue.NotificationLevel, job, excludeSuccess);
     if (message is null) return;
 
-    var text = NotificationMessageFormatter.Format(queue.Name, queue.Id, sequenceName, job.SequenceId, message.Value);
+    var text = NotificationMessageFormatter.Format(queue.Name, queue.Id, sequenceName, job.SequenceId, message.Value, job.Message);
     StartSend(text, job, message.Value);
   }
 
@@ -235,6 +235,11 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
         // A cancelled run sends a message and changes no streak.
         return NotificationMessageStatus.Cancelled;
 
+      case NotificationRunStatus.GoalReached:
+        // Feature 214: a goal sends a message at both levels. It changes no streak: a goal does not
+        // open a streak and does not close one, so there is no "recovered" message for it.
+        return NotificationMessageStatus.GoalReached;
+
       case NotificationRunStatus.Failure:
         // Feature 126: the streak decides only the "recovered" message. A repeated failure is dropped
         // later, for each target, when the last message sent to the target is the same (StartSend).
@@ -255,6 +260,7 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
     NotificationMessageStatus.Failure => "failure",
     NotificationMessageStatus.Success => "success",
     NotificationMessageStatus.Recovered => "recovered",
+    NotificationMessageStatus.GoalReached => "goalReached",
     _ => "cancelled"
   };
 

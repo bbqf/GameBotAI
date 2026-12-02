@@ -713,7 +713,10 @@ internal static class QueuesEndpoints {
         LastSuccessAt = entry.LastSuccessAt,
         SuccessCount = entry.SuccessCount,
         FailureCount = entry.FailureCount,
-        CancelledCount = entry.CancelledCount
+        CancelledCount = entry.CancelledCount,
+        GoalReachedCount = entry.GoalReachedCount,
+        LastGoalReachedAt = entry.LastGoalReachedAt,
+        LastGoalMessage = entry.LastGoalMessage
       };
     }
   }
@@ -722,6 +725,7 @@ internal static class QueuesEndpoints {
     SequenceRunStatus.Success => "success",
     SequenceRunStatus.Failure => "failure",
     SequenceRunStatus.Cancelled => "cancelled",
+    SequenceRunStatus.GoalReached => "goalReached",
     _ => status.ToString()
   };
 
@@ -851,7 +855,7 @@ internal static class QueuesEndpoints {
         cycle.Entries.Add(new QueueCycleEntryResponse {
           SequenceId = entry.SequenceId,
           SequenceName = sequenceNamesById.TryGetValue(entry.SequenceId, out var name) ? name : null,
-          Status = CycleStatus(entry.Succeeded)
+          Status = entry.GoalReached ? "goalReached" : CycleStatus(entry.Succeeded)
         });
       }
       resp.Cycles.Add(cycle);

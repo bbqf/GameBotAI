@@ -4,6 +4,7 @@ import type { ParameterScopeEntry } from '../parameters/types';
 import { ParameterizableField } from '../parameters/ParameterizableField';
 import { QuizActionFields, isQuizActionType } from './QuizActionFields';
 import { WaitForStillFields, isWaitForStillActionType } from './WaitForStillFields';
+import { GoalReachedFields, isGoalReachedActionType } from './GoalReachedFields';
 
 /**
  * How one payload slot is edited. Decided once from the value the sequence was loaded with, not
@@ -147,5 +148,6 @@ const GenericPrimitiveActionFields: React.FC<PrimitiveActionFieldsProps> = ({
 export const PrimitiveActionFields: React.FC<PrimitiveActionFieldsProps> = (props) => {
   if (isQuizActionType(props.action.type)) return <QuizActionFields {...props} />;
   if (isWaitForStillActionType(props.action.type)) return <WaitForStillFields {...props} />;
+  if (isGoalReachedActionType(props.action.type)) return <GoalReachedFields {...props} />;
   return <GenericPrimitiveActionFields {...props} />;
 };

@@ -26,7 +26,7 @@ internal sealed record QueueCycleRecord(
 /// stored — it is resolved when a response is built, so the ledger can never hold a stale name and
 /// never needs a repository.
 /// </summary>
-internal sealed record QueueCycleEntryOutcome(string SequenceId, bool Succeeded);
+internal sealed record QueueCycleEntryOutcome(string SequenceId, bool Succeeded, bool GoalReached = false);
 
 /// <summary>
 /// Value snapshot of a run's cycle health, safe to hold after the ledger's lock is released.
@@ -85,6 +85,7 @@ internal sealed class QueueCycleLedger {
   private int _cyclesCompleted;
   private int _consecutiveFailedCycles;
   private int? _currentEntryIndex;
+  private string? _pendingGoalId;
 
   /// <summary>A cycle in flight. Never published; dropped if the run ends before it completes.</summary>
   private sealed class OpenCycle {
@@ -111,8 +112,19 @@ internal sealed class QueueCycleLedger {
   public void RecordEntry(string sequenceId, bool succeeded) {
     if (string.IsNullOrEmpty(sequenceId)) return;
     lock (_lock) {
-      _open?.Entries.Add(new QueueCycleEntryOutcome(sequenceId, succeeded));
+      // Feature 214: a pending goal note for this sequence marks the entry. The note is used once.
+      var goal = succeeded && string.Equals(_pendingGoalId, sequenceId, StringComparison.Ordinal);
+      _pendingGoalId = null;
+      _open?.Entries.Add(new QueueCycleEntryOutcome(sequenceId, succeeded, goal));
     }
+  }
+
+  /// <summary>
+  /// Feature 214: notes that the run of <paramref name="sequenceId"/> ended with a goal. The next
+  /// <see cref="RecordEntry"/> call marks its entry as goal reached.
+  /// </summary>
+  public void NoteGoalReached(string sequenceId) {
+    lock (_lock) { _pendingGoalId = sequenceId; }
   }
 
   /// <summary>Marks which roster position the run is executing (set within the once-per-run pass only).</summary>
