@@ -1,12 +1,13 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AlertsPage } from '../AlertsPage';
-import { listAlertEvents, type AlertEvent, type AlertEventPage } from '../../services/alertEventsApi';
+import { clearAlertEvents, listAlertEvents, type AlertEvent, type AlertEventPage } from '../../services/alertEventsApi';
 import { mockViewport, type ViewportMock } from '../../testUtils/viewport';
 
 jest.mock('../../services/alertEventsApi');
 
 const mockList = listAlertEvents as jest.MockedFunction<typeof listAlertEvents>;
+const mockClear = clearAlertEvents as jest.MockedFunction<typeof clearAlertEvents>;
 
 const event = (over: Partial<AlertEvent> = {}): AlertEvent => ({
   id: 'e1',
@@ -128,6 +129,78 @@ describe('AlertsPage on the desktop', () => {
     expect(await screen.findByText('The alert events could not be loaded.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Farm A')).toBeInTheDocument();
+  });
+
+  describe('Clear list (feature 216)', () => {
+    const clearButton = () => screen.getByRole('button', { name: 'Clear list' });
+
+    it('is off when there are no events and no filter', async () => {
+      mockList.mockResolvedValue(page([]));
+
+      render(<AlertsPage />);
+
+      await screen.findByText('No items.');
+      expect(clearButton()).toBeDisabled();
+    });
+
+    it('asks with the count of all events, then removes them and shows the result', async () => {
+      mockList.mockResolvedValueOnce(page([event()], 1));
+      mockList.mockResolvedValueOnce(page([event()], 42));
+      mockList.mockResolvedValue(page([]));
+      mockClear.mockResolvedValue({ removed: 42 });
+
+      render(<AlertsPage />);
+      await screen.findByText('Farm A');
+      fireEvent.click(clearButton());
+
+      const dialog = await screen.findByRole('dialog', { name: 'Clear 42 alert events?' });
+      expect(within(dialog).getByText(/You cannot undo this\./)).toBeInTheDocument();
+      expect(mockList).toHaveBeenLastCalledWith({ page: 1, pageSize: 1 });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
+
+      expect(await screen.findByText('42 alert events were removed.')).toBeInTheDocument();
+      expect(mockClear).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(await screen.findByText('No items.')).toBeInTheDocument();
+    });
+
+    it('Cancel closes the dialog and removes nothing', async () => {
+      mockList.mockResolvedValue(page([event()], 1));
+
+      render(<AlertsPage />);
+      await screen.findByText('Farm A');
+      fireEvent.click(clearButton());
+      const dialog = await screen.findByRole('dialog', { name: 'Clear 1 alert event?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(mockClear).not.toHaveBeenCalled();
+    });
+
+    it('shows the error when the clear fails', async () => {
+      mockList.mockResolvedValue(page([event()], 1));
+      mockClear.mockRejectedValue(new Error('disk'));
+
+      render(<AlertsPage />);
+      await screen.findByText('Farm A');
+      fireEvent.click(clearButton());
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Clear' }));
+
+      expect(await screen.findByText('The alert events could not be removed.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('shows a message and no dialog when no event exists at the click', async () => {
+      mockList.mockResolvedValueOnce(page([event()], 1));
+      mockList.mockResolvedValue(page([]));
+
+      render(<AlertsPage />);
+      await screen.findByText('Farm A');
+      fireEvent.click(clearButton());
+
+      expect(await screen.findByText('There are no alert events to remove.')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
   });
 
   it('shows the load error, not a crash, when the response has no item list', async () => {

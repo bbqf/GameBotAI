@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GameBot.Service.Endpoints;
 
-/// <summary>The endpoint of the alert event table (feature 215).</summary>
-internal static class AlertEventsEndpoints {
+/// <summary>The endpoints of the alert event table (features 215 and 216).</summary>
+internal static partial class AlertEventsEndpoints {
   private const int MaxFilterLength = 200;
   private static readonly string[] SortColumns = ["time", "status", "queue", "sequence", "text"];
   private static readonly string[] SortDirections = ["asc", "desc"];
@@ -42,7 +42,32 @@ internal static class AlertEventsEndpoints {
       .Produces<AlertEventListResponseDto>(StatusCodes.Status200OK)
       .Produces(StatusCodes.Status400BadRequest);
 
+    group.MapDelete("", async (IAlertEventStore store, ILoggerFactory loggers, CancellationToken ct) => {
+      var logger = loggers.CreateLogger(typeof(AlertEventsEndpoints).FullName!);
+      try {
+        var removed = await store.ClearAsync(ct).ConfigureAwait(false);
+        Log.Cleared(logger, removed);
+        return Results.Ok(new AlertEventClearResponseDto { Removed = removed });
+      }
+      catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+        Log.ClearFailed(logger, ex.GetType().Name);
+        return Results.Json(
+          new { error = new { code = "clear_failed", message = "The alert events could not be removed.", hint = "Make sure that the service can write to its data folder, then try again." } },
+          statusCode: StatusCodes.Status500InternalServerError);
+      }
+    }).WithName("ClearAlertEvents")
+      .Produces<AlertEventClearResponseDto>(StatusCodes.Status200OK)
+      .Produces(StatusCodes.Status500InternalServerError);
+
     return app;
+  }
+
+  private static partial class Log {
+    [LoggerMessage(EventId = 12055, Level = LogLevel.Information, Message = "The operator cleared the alert events. {Count} events were removed.")]
+    public static partial void Cleared(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 12056, Level = LogLevel.Warning, Message = "The alert events could not be cleared. Error type: {ErrorType}.")]
+    public static partial void ClearFailed(ILogger logger, string errorType);
   }
 
   private static AlertEventQueryRequest? TryBuild(

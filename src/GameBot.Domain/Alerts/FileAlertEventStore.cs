@@ -30,6 +30,9 @@ public sealed class FileAlertEventStore : IAlertEventStore, IDisposable {
   private ImmutableArray<AlertEvent> _events = ImmutableArray<AlertEvent>.Empty;
   private bool _loaded;
 
+  // The time of the last clear. An event at or before this time is not kept and not written.
+  private DateTimeOffset _clearedAtUtc = DateTimeOffset.MinValue;
+
   /// <summary>Makes a store for the folder <c>&lt;storageRoot&gt;\alert-events</c>.</summary>
   /// <param name="storageRoot">The data folder.</param>
   public FileAlertEventStore(string storageRoot) {
@@ -53,6 +56,7 @@ public sealed class FileAlertEventStore : IAlertEventStore, IDisposable {
     try {
       ArgumentNullException.ThrowIfNull(e);
       lock (_memoryLock) {
+        if (e.OccurredAtUtc <= _clearedAtUtc) return;
         _events = Insert(_events, e);
       }
 
@@ -85,6 +89,8 @@ public sealed class FileAlertEventStore : IAlertEventStore, IDisposable {
     var line = JsonSerializer.Serialize(e, JsonOptions) + "\n";
     await _fileLock.WaitAsync(ct).ConfigureAwait(false);
     try {
+      // The clear also holds the file lock, so this value cannot change during the write.
+      if (e.OccurredAtUtc <= _clearedAtUtc) return;
       Directory.CreateDirectory(_directory);
       var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, useAsync: true);
       await using (stream.ConfigureAwait(false)) {
@@ -123,6 +129,43 @@ public sealed class FileAlertEventStore : IAlertEventStore, IDisposable {
         _events = kept;
         return removed;
       }
+    }
+    finally {
+      _fileLock.Release();
+    }
+  }
+
+  /// <inheritdoc />
+  public async Task<int> ClearAsync(CancellationToken ct) {
+    EnsureLoaded();
+    await _fileLock.WaitAsync(ct).ConfigureAwait(false);
+    try {
+      var cutoff = DateTimeOffset.UtcNow;
+
+      // The files go first. When a delete fails, the memory does not change and the call throws.
+      if (Directory.Exists(_directory)) {
+        foreach (var file in Directory.GetFiles(_directory, FilePrefix + "*" + FileExtension)) {
+          ct.ThrowIfCancellationRequested();
+          if (TryDayOfFile(file, out _)) File.Delete(file);
+        }
+      }
+
+      int removed;
+      ImmutableArray<AlertEvent> kept;
+      lock (_memoryLock) {
+        _clearedAtUtc = cutoff;
+        kept = _events.Where(x => x.OccurredAtUtc > cutoff).ToImmutableArray();
+        removed = _events.Length - kept.Length;
+        _events = kept;
+      }
+
+      // An event with a time after the clear stays. Write it again, because its file is deleted.
+      foreach (var e in kept) {
+        Directory.CreateDirectory(_directory);
+        await File.AppendAllTextAsync(FilePathOfDay(e.OccurredAtUtc), JsonSerializer.Serialize(e, JsonOptions) + "\n", new UTF8Encoding(false), ct).ConfigureAwait(false);
+      }
+
+      return removed;
     }
     finally {
       _fileLock.Release();

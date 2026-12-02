@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Clear the alert list (216-clear-alert-events)
+  - **Change**: the Alerts page has the button "Clear list". A confirm dialog shows the count of all alert events. "Clear" removes all events from the list and from the disk. The new API is `DELETE /api/alerts/events`. It gives the count of removed events.
+  - **Not changed**: the messages that Telegram gets, the targets, the levels, and the retention.
+  - **Version**: the patch version is now 1.12.51.
+
+### Added
 - Alerts event stream (215-alerts-event-stream)
   - **Change**: the Alerts top tab shows a table of each alert message that the notification worker decides to send: run results, device alerts, and notify texts. The table also has the messages when no Telegram target exists. A repeated failure is not recorded, the same as for a Telegram target. The table has the columns Time, Status, Queue, Sequence, and Text. It updates every 5 seconds, has 25 rows on each page, and has a filter for each column and a sort on each header. The phone shows two-line rows with one filter field. The events are in JSON Lines day files in `<data>\alert-events`. The execution log retention cleanup removes old events with the same policy. The new API is `GET /api/alerts/events`, with server-side sort, filter, and pages.
   - **Web UI**: the old Alerts page with the targets is now "Alert settings" under Settings (desktop) and More (phone). It keeps the address `/notifications`. `ListView` has optional sort headers.

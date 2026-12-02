@@ -40,6 +40,18 @@ public sealed class AlertEventsOpenApiTests {
   }
 
   [Fact]
+  public async Task TheDeleteOperationHasTheNameTheTagAndAnExample() {
+    using var document = await ReadDocumentAsync().ConfigureAwait(false);
+
+    var operation = document.RootElement.GetProperty("paths").GetProperty("/api/alerts/events").GetProperty("delete");
+    operation.GetProperty("operationId").GetString().Should().Be("ClearAlertEvents");
+    operation.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).Should().Contain("Alerts");
+    operation.GetProperty("summary").GetString().Should().NotBeNullOrEmpty();
+    operation.GetProperty("responses").GetProperty("200").GetProperty("content").GetProperty("application/json")
+      .GetProperty("example").GetProperty("removed").GetInt32().Should().Be(132);
+  }
+
+  [Fact]
   public async Task TheStatusFieldHasTheEnumOfTheNineKeys() {
     using var document = await ReadDocumentAsync().ConfigureAwait(false);
 

@@ -150,4 +150,57 @@ public sealed class FileAlertEventStoreTests : IDisposable {
 
     store.Snapshot().Should().ContainSingle().Which.Id.Should().Be(fresh.Id);
   }
+
+  [Fact]
+  public async Task ClearRemovesAllEventsFromMemoryAndDiskAsync() {
+    using var store = new FileAlertEventStore(_root);
+    foreach (var at in new[] { DateTimeOffset.UtcNow.AddDays(-3), DateTimeOffset.UtcNow.AddMinutes(-1) }) {
+      var e = Make(at);
+      store.Append(e);
+      await store.WriteAsync(e, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    var removed = await store.ClearAsync(CancellationToken.None).ConfigureAwait(false);
+
+    removed.Should().Be(2);
+    store.Snapshot().Should().BeEmpty();
+    Directory.GetFiles(EventsDir, "alert-events-*.jsonl").Should().BeEmpty();
+    using var reader = new FileAlertEventStore(_root);
+    reader.Snapshot().Should().BeEmpty();
+  }
+
+  [Fact]
+  public async Task ClearWithNoEventsReturnsZeroAsync() {
+    using var store = new FileAlertEventStore(_root);
+
+    (await store.ClearAsync(CancellationToken.None).ConfigureAwait(false)).Should().Be(0);
+  }
+
+  [Fact]
+  public async Task EventFromBeforeTheClearIsNotWrittenOrKeptAsync() {
+    using var store = new FileAlertEventStore(_root);
+    var pending = Make(DateTimeOffset.UtcNow.AddSeconds(-1));
+    store.Append(pending);
+
+    await store.ClearAsync(CancellationToken.None).ConfigureAwait(false);
+    // The writer gets the event from the channel after the clear.
+    await store.WriteAsync(pending, CancellationToken.None).ConfigureAwait(false);
+    store.Append(Make(DateTimeOffset.UtcNow.AddSeconds(-5)));
+
+    store.Snapshot().Should().BeEmpty();
+    (Directory.Exists(EventsDir) ? Directory.GetFiles(EventsDir) : []).Should().BeEmpty();
+  }
+
+  [Fact]
+  public async Task EventAfterTheClearIsKeptAndWrittenAsync() {
+    using var store = new FileAlertEventStore(_root);
+    await store.ClearAsync(CancellationToken.None).ConfigureAwait(false);
+    var fresh = Make(DateTimeOffset.UtcNow.AddSeconds(1));
+
+    store.Append(fresh);
+    await store.WriteAsync(fresh, CancellationToken.None).ConfigureAwait(false);
+
+    store.Snapshot().Should().ContainSingle().Which.Id.Should().Be(fresh.Id);
+    Directory.GetFiles(EventsDir, "alert-events-*.jsonl").Should().ContainSingle();
+  }
 }

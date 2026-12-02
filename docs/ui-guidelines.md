@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-12-02 (feature 215, the Alerts page, and features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages, with the Queues filter bar)
+Last reviewed: 2026-12-02 (feature 216, the Clear list button of the Alerts page; feature 215, the Alerts page, and features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages, with the Queues filter bar)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -252,7 +252,10 @@ page and the command form use the same rows. The block colors are the tokens `--
   Sequence, and Text. The filter bar has 5 text fields (placeholder and `aria-label` "Filter by time", and so on), 40 px
   high, with 14 px text. Each header is a sort button. The phone shows one field "Filter" and no sort. The page has
   these exceptions: S3 (the status texts have 2 words, for example "Goal reached"), L13 (the table has a paging row with
-  "Page N of M" and no row action), and ST1 (the filter bar has text fields, not a search box).
+  "Page N of M" and no row action), and ST1 (the filter bar has text fields, not a search box). The header has the
+  button "Clear list" (danger outline, `delete` icon, feature 216). It is off when the list has no events and no filter
+  is set. The confirm dialog (rule D1) has the title "Clear N alert events?" with the count of all events, not only
+  the filtered events, and the red button "Clear". The result shows in the message area.
 - **ST5. Execution.** The page has the cards "Session", "Run a command", and "Run a sequence" in 2 columns (1 column under
   1100 px). A click on a session row selects its game and device. There is no free session id field. An error shows in the
   card that caused it.

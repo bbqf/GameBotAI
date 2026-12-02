@@ -126,6 +126,8 @@ public sealed class AlertEventWriterTests {
 
     public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoffUtc, CancellationToken ct) => Task.FromResult(0);
 
+    public Task<int> ClearAsync(CancellationToken ct) => Task.FromResult(0);
+
     public async Task WaitForWritesAsync(int count) {
       var deadline = DateTime.UtcNow.AddSeconds(5);
       while (DateTime.UtcNow < deadline) {
