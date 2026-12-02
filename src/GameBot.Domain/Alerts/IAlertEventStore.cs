@@ -42,4 +42,12 @@ public interface IAlertEventStore {
   /// <param name="ct">The cancellation token.</param>
   /// <returns>The count of removed events. The method throws when a file cannot be changed.</returns>
   Task<int> DeleteOlderThanAsync(DateTimeOffset cutoffUtc, CancellationToken ct);
+
+  /// <summary>
+  /// Removes all events up to now, from memory and from the files (feature 216). An event with an earlier
+  /// time that comes after the clear is not kept.
+  /// </summary>
+  /// <param name="ct">The cancellation token.</param>
+  /// <returns>The count of removed events. The method throws when a file cannot be deleted.</returns>
+  Task<int> ClearAsync(CancellationToken ct);
 }

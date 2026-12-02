@@ -112,6 +112,7 @@ export const mockNotificationsApi = async (page: Page): Promise<NotificationsMoc
       return ok(queueDto(queue));
     }
     if (path === '/api/alerts/events' && method === 'GET') return ok({ items: [], total: 0, page: 1, pageSize: 25 });
+    if (path === '/api/alerts/events' && method === 'DELETE') return ok({ removed: 0 });
     if (path === '/api/games' || path === '/api/adb/devices') return ok([]);
     if (path === '/api/commands' || path === '/api/sequences' || path === '/api/queue-templates') return ok([]);
     return ok({});

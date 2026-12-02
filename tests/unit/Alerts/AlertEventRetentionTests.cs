@@ -108,6 +108,8 @@ public sealed class AlertEventRetentionTests {
       if (Throw) throw new IOException("disk");
       return Task.FromResult(Removed);
     }
+
+    public Task<int> ClearAsync(CancellationToken ct) => Task.FromResult(0);
   }
 
   private sealed class RecordingLogger : ILogger<ExecutionLogRetentionCleanupService> {

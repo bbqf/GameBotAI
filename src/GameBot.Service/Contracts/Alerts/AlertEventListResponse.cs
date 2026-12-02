@@ -55,3 +55,9 @@ internal sealed class AlertEventListResponseDto {
   /// <summary>The page size.</summary>
   public int PageSize { get; init; }
 }
+
+/// <summary>The answer of a clear of the alert events (feature 216).</summary>
+internal sealed class AlertEventClearResponseDto {
+  /// <summary>The count of removed events.</summary>
+  public int Removed { get; init; }
+}

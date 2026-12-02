@@ -146,6 +146,8 @@ internal sealed class FakeAlertEventStore : IAlertEventStore {
   public Task EnsureLoadedAsync(CancellationToken ct) => Task.CompletedTask;
 
   public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoffUtc, CancellationToken ct) => Task.FromResult(0);
+
+  public Task<int> ClearAsync(CancellationToken ct) => Task.FromResult(0);
 }
 
 /// <summary>A logger that keeps each formatted line.</summary>

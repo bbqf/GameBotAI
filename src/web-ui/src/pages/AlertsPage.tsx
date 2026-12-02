@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, ListView, PageHeader, StatusChip, type ListColumn, type ListState } from '../components/ui';
+import { Button, ConfirmDialog, ListView, PageHeader, StatusChip, type ListColumn, type ListState } from '../components/ui';
 import { InfoDialog } from '../components/ui/InfoDialog';
 import { useLayoutMode } from '../hooks/useLayoutMode';
 import { usePolling } from '../hooks/usePolling';
 import {
+  clearAlertEvents,
   listAlertEvents,
   type AlertEvent,
   type AlertEventPage,
@@ -19,6 +20,9 @@ const POLL_INTERVAL_MS = 5000;
 const PAGE_SIZE = 25;
 const FILTER_DEBOUNCE_MS = 300;
 const LOAD_ERROR = 'The alert events could not be loaded.';
+const CLEAR_ERROR = 'The alert events could not be removed.';
+
+const clearTitle = (count: number) => `Clear ${count} alert ${count === 1 ? 'event' : 'events'}?`;
 
 type Filters = { time: string; status: string; queue: string; sequence: string; text: string; q: string };
 const NO_FILTERS: Filters = { time: '', status: '', queue: '', sequence: '', text: '', q: '' };
@@ -54,6 +58,10 @@ export const AlertsPage: React.FC = () => {
   const [input, setInput] = useState<Filters>(NO_FILTERS);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [opened, setOpened] = useState<AlertEvent | null>(null);
+  // The count of all events, with no filter. The dialog is open while it is not null.
+  const [clearCount, setClearCount] = useState<number | null>(null);
+  const [clearBusy, setClearBusy] = useState(false);
+  const [clearMessage, setClearMessage] = useState<{ kind: 'done' | 'error'; text: string } | null>(null);
   const requestId = useRef(0);
 
   const load = useCallback(async () => {
@@ -105,6 +113,36 @@ export const AlertsPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [input, filters]);
 
+  // The clear removes all events, also the events that the filters hide. Thus the dialog gets the count with no filter.
+  const openClear = async () => {
+    setClearMessage(null);
+    try {
+      const all = await listAlertEvents({ page: 1, pageSize: 1 });
+      if (!Array.isArray(all?.items)) throw new Error('The response has no item list.');
+      if (all.total === 0) setClearMessage({ kind: 'done', text: 'There are no alert events to remove.' });
+      else setClearCount(all.total);
+    } catch {
+      setClearMessage({ kind: 'error', text: CLEAR_ERROR });
+    }
+  };
+
+  const confirmClear = async () => {
+    setClearBusy(true);
+    try {
+      const result = await clearAlertEvents();
+      const removed = result?.removed ?? 0;
+      setClearMessage({ kind: 'done', text: `${removed} alert ${removed === 1 ? 'event was' : 'events were'} removed.` });
+      setClearCount(null);
+      setPage(1);
+      await load();
+    } catch {
+      setClearMessage({ kind: 'error', text: CLEAR_ERROR });
+      setClearCount(null);
+    } finally {
+      setClearBusy(false);
+    }
+  };
+
   const changeSort = (key: string) => {
     const column = key as AlertEventSortBy;
     setPage(1);
@@ -119,12 +157,24 @@ export const AlertsPage: React.FC = () => {
 
   const total = data?.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const noFilter = Object.values(filters).every((v) => v.trim() === '');
 
   return (
     <section className="alerts-page" aria-label="Alerts">
-      <PageHeader title="Alerts" />
-      {error && data !== null && (
-        <div className="ui-message-area"><div className="form-error" role="alert">{LOAD_ERROR}</div></div>
+      <PageHeader
+        title="Alerts"
+        actions={(
+          <Button variant="danger-outline" icon="delete" disabled={clearBusy || (total === 0 && noFilter)} onClick={() => void openClear()}>
+            Clear list
+          </Button>
+        )}
+      />
+      {((error && data !== null) || clearMessage) && (
+        <div className="ui-message-area">
+          {clearMessage?.kind === 'done' && <div className="form-hint" role="status">{clearMessage.text}</div>}
+          {clearMessage?.kind === 'error' && <div className="form-error" role="alert">{clearMessage.text}</div>}
+          {error && data !== null && <div className="form-error" role="alert">{LOAD_ERROR}</div>}
+        </div>
       )}
       {phone ? (
         <div className="ui-filter-bar ui-filter-bar--phone">
@@ -172,6 +222,16 @@ export const AlertsPage: React.FC = () => {
         <span>Page {page} of {lastPage}</span>
         <Button variant="secondary" disabled={page >= lastPage} onClick={() => setPage(page + 1)}>Next</Button>
       </div>
+      <ConfirmDialog
+        open={clearCount !== null}
+        title={clearTitle(clearCount ?? 0)}
+        message="This removes all alert events from the list and from the disk. You cannot undo this."
+        confirmText="Clear"
+        danger
+        busy={clearBusy}
+        onConfirm={() => void confirmClear()}
+        onCancel={() => setClearCount(null)}
+      />
       <InfoDialog
         open={opened !== null}
         title={opened ? `${opened.statusText} · ${opened.timeText}` : ''}

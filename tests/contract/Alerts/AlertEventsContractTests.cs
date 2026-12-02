@@ -68,6 +68,35 @@ public sealed class AlertEventsContractTests : IDisposable {
   }
 
   [Fact]
+  public async Task DeleteWithNoSignInIs401() {
+    using var app = new WebApplicationFactory<Program>();
+
+    var response = await Client(app, signedIn: false).DeleteAsync(new Uri("/api/alerts/events", UriKind.Relative)).ConfigureAwait(false);
+
+    response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+  }
+
+  [Fact]
+  public async Task DeleteRemovesAllEventsAndGivesTheCount() {
+    using var app = new WebApplicationFactory<Program>();
+    var store = app.Services.GetRequiredService<IAlertEventStore>();
+    await store.ClearAsync(CancellationToken.None).ConfigureAwait(false);
+    var at = DateTimeOffset.UtcNow.AddSeconds(1);
+    store.Append(AlertEvent.Create(at, AlertEventKinds.Run, AlertEventStatuses.Success, "q1", "Farm A", "s1", "Daily", null));
+    store.Append(AlertEvent.Create(at.AddMilliseconds(1), AlertEventKinds.Run, AlertEventStatuses.Failure, "q1", "Farm A", "s1", "Daily", null));
+    await Task.Delay(TimeSpan.FromSeconds(1.1)).ConfigureAwait(false);
+    var client = Client(app);
+
+    var response = await client.DeleteAsync(new Uri("/api/alerts/events", UriKind.Relative)).ConfigureAwait(false);
+
+    response.StatusCode.Should().Be(HttpStatusCode.OK);
+    using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+    body.RootElement.GetProperty("removed").GetInt32().Should().Be(2);
+    using var list = await GetJsonAsync(client, "/api/alerts/events").ConfigureAwait(false);
+    list.RootElement.GetProperty("total").GetInt32().Should().Be(0);
+  }
+
+  [Fact]
   public async Task TheAnswerHasTheShapeOfTheContract() {
     using var app = new WebApplicationFactory<Program>();
     var store = app.Services.GetRequiredService<IAlertEventStore>();

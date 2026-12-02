@@ -52,6 +52,16 @@ internal sealed class AlertEventsSchemaFilter : ISchemaFilter, IOperationFilter 
   }
 
   public void Apply(OpenApiOperation operation, OperationFilterContext context) {
+    if (operation.OperationId == "ClearAlertEvents") {
+      operation.Summary = "Removes all alert events";
+      operation.Description = "Removes all alert events from the list and from the disk. You cannot undo this.";
+      if (operation.Responses.TryGetValue("200", out var cleared) && cleared.Content.TryGetValue("application/json", out var clearedJson)) {
+        clearedJson.Example = new OpenApiObject { ["removed"] = new OpenApiInteger(132) };
+      }
+
+      return;
+    }
+
     if (operation.OperationId != "ListAlertEvents") return;
 
     operation.Summary = "Lists the alert events";

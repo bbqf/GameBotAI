@@ -1,4 +1,4 @@
-import { getJson } from '../lib/api';
+import { deleteJson, getJson } from '../lib/api';
 
 /** The status keys of an alert event (feature 215). */
 export type AlertEventStatus =
@@ -53,6 +53,9 @@ export type AlertEventQuery = {
   page?: number;
   pageSize?: number;
 };
+
+/** Removes all alert events from the list and from the disk (feature 216). Gives the count of removed events. */
+export const clearAlertEvents = (): Promise<{ removed: number }> => deleteJson<{ removed: number }>('/api/alerts/events');
 
 /** Reads one page of alert events. A blank filter is not sent. The page sends the offset of the browser. */
 export const listAlertEvents = (query: AlertEventQuery = {}): Promise<AlertEventPage> => {
