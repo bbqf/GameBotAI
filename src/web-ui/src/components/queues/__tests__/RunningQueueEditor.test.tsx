@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { RunningQueueEditor } from '../RunningQueueEditor';
+import { RunningQueueEditor, RUNNING_EDIT_HINT } from '../RunningQueueEditor';
 import {
   addQueueEntry,
   getQueueMonitor,
@@ -79,27 +79,33 @@ describe('RunningQueueEditor with a linked template', () => {
     expect(getTemplateMock).toHaveBeenCalledWith('t1');
   });
 
-  it('keeps the template entry IDs and the enabled flag when it saves', async () => {
+  it('saves at once, with no click, and keeps the template entry IDs and the enabled flag', async () => {
     await openEditor();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
+    fireEvent.click(screen.getByRole('switch', { name: /Alpha/ }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(1));
     expect(saveTemplateMock).toHaveBeenCalledWith({
       name: 'Daily Farm',
       entries: [
-        { entryId: 'te1', sequenceId: 'seq-a', scheduleType: 'OncePerRun' },
+        { entryId: 'te1', sequenceId: 'seq-a', scheduleType: 'OncePerRun', enabled: false },
         { entryId: 'te2', sequenceId: 'seq-b', scheduleType: 'OncePerRun', enabled: false },
       ],
       overwrite: true,
     });
   });
 
-  it('removes an entry from the working list and saves without it', async () => {
+  it('has no Save to template button and shows the new hint (feature 217)', async () => {
+    await openEditor();
+
+    expect(screen.queryByRole('button', { name: 'Save to template' })).not.toBeInTheDocument();
+    expect(screen.getByText(RUNNING_EDIT_HINT)).toBeInTheDocument();
+  });
+
+  it('removes an entry and saves at once without it', async () => {
     await openEditor();
 
     removeEntry('Alpha');
-    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(1));
     expect(saveTemplateMock.mock.calls[0][0].entries).toEqual([
@@ -111,7 +117,6 @@ describe('RunningQueueEditor with a linked template', () => {
     await openEditor();
 
     removeEntry('Alpha');
-    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalled());
     expect(addQueueEntry).not.toHaveBeenCalled();
@@ -124,31 +129,25 @@ describe('RunningQueueEditor with a linked template', () => {
     const onTemplateSaved = jest.fn();
     await openEditor({}, { onTemplateSaved });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
+    removeEntry('Alpha');
 
-    expect(await screen.findByText('Template "Daily Farm" saved successfully.')).toBeInTheDocument();
+    expect(await screen.findByText('All changes saved.')).toBeInTheDocument();
     expect(onTemplateSaved).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the error and keeps the edits when the save fails', async () => {
-    saveTemplateMock.mockRejectedValue(new Error('Template is locked.'));
+  it('shows the error with Try again and keeps the edits when the save fails', async () => {
+    saveTemplateMock.mockRejectedValueOnce(new Error('Template is locked.'));
     await openEditor();
 
     removeEntry('Alpha');
-    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Template is locked.');
     expect(screen.queryByRole('button', { name: 'Remove Alpha' })).not.toBeInTheDocument();
-  });
 
-  it('links the saved template when the save gives a different template ID', async () => {
-    saveTemplateMock.mockResolvedValue({ id: 't2', name: 'Daily Farm' } as any);
-    linkMock.mockResolvedValue({} as any);
-    await openEditor();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
-
-    await waitFor(() => expect(linkMock).toHaveBeenCalledWith('q1', 't2'));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(2));
+    expect(saveTemplateMock.mock.calls[1][0]).toEqual(saveTemplateMock.mock.calls[0][0]);
+    expect(await screen.findByText('All changes saved.')).toBeInTheDocument();
   });
 
   it('has no load picker and no Reload button for a running queue', async () => {

@@ -28,6 +28,7 @@ import type { ParameterBinding } from '../components/parameters/types';
 import { SchedulingAreasState } from '../components/queues/schedulingAreas';
 import { QueueTemplateControls } from '../components/queues/QueueTemplateControls';
 import { RunningQueueEditor } from '../components/queues/RunningQueueEditor';
+import type { TemplateSaveState } from '../components/queues/useTemplateAutoSave';
 import { QueueDetail } from '../components/queues/QueueDetail';
 import { QueueSettingsPage } from '../components/queues/QueueSettingsPage';
 import { buildTemplateSaveEntries, scheduleFromTemplateEntry } from '../components/queues/templateEntryEditing';
@@ -120,6 +121,8 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   const [entrySchedule, setEntrySchedule] = useState<Record<string, EntrySchedule>>({});
 
   // True when the queue started while the operator edited it. The running editor then keeps the unsaved edits (feature 173).
+  const [saveState, setSaveState] = useState<TemplateSaveState>({ status: 'idle' });
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | undefined>(undefined);
   const [startedDuringEdit, setStartedDuringEdit] = useState(false);
   // Counts the template saves of the running editor, so the notice of waiting changes reads again.
   const [templateSavedTick, setTemplateSavedTick] = useState(0);
@@ -233,7 +236,17 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
     if (detail) setForm(formFromQueue(detail));
   };
 
+  /**
+   * Feature 217: the editor of a running queue saves by itself. When a save failed or still runs, a leave asks first.
+   * A waiting save goes out when the editor closes, so it needs no question.
+   */
+  const guardLeave = (action: () => void) => {
+    if (saveState.status === 'error' || saveState.status === 'saving') setPendingLeave(() => action);
+    else action();
+  };
+
   const closeForms = () => {
+    setSaveState({ status: 'idle' });
     setCreating(false);
     setSettingsOpen(false);
     setDetail(undefined);
@@ -540,7 +553,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
     enabled: !panelOpen && queues.some((q) => q.status === 'Running'),
   });
 
-  useResetSignal(navResetSignal, () => { if (panelOpen) closeForms(); });
+  useResetSignal(navResetSignal, () => { if (panelOpen) guardLeave(closeForms); });
 
   const messages = (
     <>
@@ -566,8 +579,8 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   /** The props that the detail page needs for the actions of the header and the menu. */
   const detailActions = detail
     ? {
-        onBack: closeForms,
-        onSettings: openSettings,
+        onBack: () => guardLeave(closeForms),
+        onSettings: () => guardLeave(openSettings),
         onStart: () => void runAction(detail.id, startQueue, startMessage),
         onStop: () => void runAction(detail.id, stopQueue, 'Queue stopped.'),
         onDuplicate: () => { setDuplicateError(undefined); setDuplicateSource(detail); },
@@ -686,6 +699,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
           sequences={sequences}
           carried={startedDuringEdit ? { entries: detail.entries, schedule: entrySchedule } : undefined}
           onTemplateSaved={() => setTemplateSavedTick((tick) => tick + 1)}
+          onSaveStateChange={setSaveState}
           onLinked={() => void reloadDetail(detail.id).then(refresh)}
           layout={(parts) => (
             <QueueDetail
@@ -748,6 +762,20 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
         error={duplicateError}
         onCancel={() => { setDuplicateSource(undefined); setDuplicateError(undefined); }}
         onConfirm={(name, emulator) => void handleDuplicate(name, emulator)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingLeave)}
+        title="Leave the page?"
+        message="Some edits are not saved. Leave the page?"
+        confirmText="Leave"
+        cancelText="Stay"
+        onCancel={() => setPendingLeave(undefined)}
+        onConfirm={() => {
+          const action = pendingLeave;
+          setPendingLeave(undefined);
+          action?.();
+        }}
       />
 
       <ConfirmDialog

@@ -15,7 +15,6 @@ import {
   listQueueTemplates,
   QueueTemplateDetail,
   QueueTemplateSummary,
-  saveQueueTemplate,
 } from '../../services/queueTemplates';
 import { EntrySchedule } from './QueueEntryList';
 import { QueueSchedulingAreas } from './QueueSchedulingAreas';
@@ -23,7 +22,8 @@ import { QueueTemplateControls } from './QueueTemplateControls';
 import { Button } from '../ui';
 import { SchedulingAreasState } from './schedulingAreas';
 import type { ParameterBinding } from '../parameters/types';
-import { buildTemplateSaveEntries, defaultEntrySchedule, scheduleFromTemplateEntry } from './templateEntryEditing';
+import { defaultEntrySchedule, scheduleFromTemplateEntry } from './templateEntryEditing';
+import { AutoSaveRow, TemplateSaveState, useTemplateAutoSave } from './useTemplateAutoSave';
 
 export const NO_TEMPLATE_MESSAGE = 'Link a template to edit this queue while it runs.';
 
@@ -37,6 +37,8 @@ export type RunningQueueEditorProps = {
   carried?: { entries: QueueEntryDto[]; schedule: Record<string, EntrySchedule> };
   /** Called after each successful template save, so the page can read the waiting changes again. */
   onTemplateSaved?: () => void;
+  /** Called each time the state of the save changes, so the page can ask before it leaves with edits that are not saved (feature 217). */
+  onSaveStateChange?: (state: TemplateSaveState) => void;
   /** Called after a template is linked to a queue that had none. */
   onLinked?: () => void;
   /** The connection state. When it is 'lost', the editor reads no state and sends no Run next call (feature 184). */
@@ -49,25 +51,27 @@ export type RunningQueueEditorProps = {
 };
 
 /** The hint under the Template card of a running queue (feature 210). */
-export const RUNNING_EDIT_HINT = 'Changes to the sequences apply to the next run.';
+export const RUNNING_EDIT_HINT = 'Changes save at once. They apply to the running queue after the current sequence.';
 
 /** How often the editor reads the entry states from the monitor (feature 184). */
 export const ENTRY_STATE_POLL_MS = 5000;
 
-type SaveResult = { kind: 'success' | 'error'; message: string };
+const toRows = (entries: QueueEntryDto[], schedule: Record<string, EntrySchedule>): AutoSaveRow[] =>
+  entries.map((e) => ({ rowId: e.entryId, sequenceId: e.sequenceId, schedule: schedule[e.entryId] }));
 
 const messageOf = (err: unknown, fallback: string): string => (err instanceof Error && err.message ? err.message : fallback);
 
 /**
  * The editor of a running queue (feature 173). It reads and changes the linked template only. It never calls the
- * add-entry, remove-entry, or replace-entries calls of the queue, so the run does not change until the operator pauses,
- * reviews, and applies the changes.
+ * add-entry, remove-entry, or replace-entries calls of the queue. Each edit saves to the template at once or after a
+ * short wait (feature 217). The server then applies the saved changes to the run at the next point between two sequences.
  */
 export const RunningQueueEditor: React.FC<RunningQueueEditorProps> = ({
   queue,
   sequences,
   carried,
   onTemplateSaved,
+  onSaveStateChange,
   onLinked,
   connectionState = 'online',
   layout,
@@ -114,62 +118,92 @@ export const RunningQueueEditor: React.FC<RunningQueueEditorProps> = ({
   const [schedule, setSchedule] = useState<Record<string, EntrySchedule>>(carried?.schedule ?? {});
   const [templateName, setTemplateName] = useState<string | undefined>(queue.linkedTemplateName ?? undefined);
   const [loadError, setLoadError] = useState<string | undefined>(undefined);
-  const [saveResult, setSaveResult] = useState<SaveResult | undefined>(undefined);
   const newRowCounter = useRef(0);
   const carriedRef = useRef(carried);
+  // The newest rows, for the save. A handler builds the next rows from them, so two quick edits lose nothing.
+  const entriesRef = useRef(entries);
+  const scheduleRef = useRef(schedule);
 
   const showTemplate = useCallback((template: QueueTemplateDetail) => {
     const rows = template.entries.map((entry, index) => ({ entry, id: entry.entryId ?? `row-${index}` }));
-    setEntries(rows.map(({ entry, id }) => ({ entryId: id, sequenceId: entry.sequenceId, sequenceName: entry.sequenceName, stale: entry.stale })));
-    setSchedule(Object.fromEntries(rows.map(({ entry, id }) => [id, scheduleFromTemplateEntry(entry)])));
+    const nextEntries = rows.map(({ entry, id }) => ({ entryId: id, sequenceId: entry.sequenceId, sequenceName: entry.sequenceName, stale: entry.stale }));
+    const nextSchedule = Object.fromEntries(rows.map(({ entry, id }) => [id, scheduleFromTemplateEntry(entry)]));
+    entriesRef.current = nextEntries;
+    scheduleRef.current = nextSchedule;
+    setEntries(nextEntries);
+    setSchedule(nextSchedule);
     setTemplateName(template.name);
   }, []);
 
+  const autoSave = useTemplateAutoSave({
+    templateName,
+    connectionState,
+    onSaved: (saved, final) => {
+      // Feature 217 (FR-004b): when no later edit waits, show the saved template, so the new entries keep their IDs.
+      if (final) {
+        showTemplate(saved);
+        autoSave.seed(toRows(entriesRef.current, scheduleRef.current));
+      }
+      onTemplateSaved?.();
+    },
+  });
+
+  useEffect(() => { onSaveStateChange?.(autoSave.state); }, [autoSave.state, onSaveStateChange]);
+
+  const { seed } = autoSave;
   useEffect(() => {
-    if (!templateId || carriedRef.current) return;
+    if (carriedRef.current) {
+      // The page holds the edits. They are the saved version.
+      seed(toRows(entriesRef.current, scheduleRef.current));
+      return undefined;
+    }
+    if (!templateId) return undefined;
     let cancelled = false;
     getQueueTemplate(templateId)
-      .then((template) => { if (!cancelled) { showTemplate(template); setLoadError(undefined); } })
+      .then((template) => {
+        if (cancelled) return;
+        showTemplate(template);
+        seed(toRows(entriesRef.current, scheduleRef.current));
+        setLoadError(undefined);
+      })
       .catch((err: unknown) => { if (!cancelled) setLoadError(messageOf(err, 'Failed to load the template')); });
     return () => { cancelled = true; };
-  }, [templateId, showTemplate]);
+  }, [templateId, showTemplate, seed]);
 
-  const patchSchedule = (entryId: string, patch: Partial<EntrySchedule>) =>
-    setSchedule((prev) => ({ ...prev, [entryId]: { ...(prev[entryId] ?? defaultEntrySchedule()), ...patch } }));
+  // Each edit builds the next rows, keeps them in the refs, and asks the hook to save (feature 217).
+  const commit = (nextEntries: QueueEntryDto[], nextSchedule: Record<string, EntrySchedule>, immediate: boolean) => {
+    entriesRef.current = nextEntries;
+    scheduleRef.current = nextSchedule;
+    setEntries(nextEntries);
+    setSchedule(nextSchedule);
+    autoSave.schedule(toRows(nextEntries, nextSchedule), { immediate });
+  };
+
+  const patchSchedule = (entryId: string, patch: Partial<EntrySchedule>, immediate: boolean) => {
+    const prev = scheduleRef.current;
+    commit(entriesRef.current, { ...prev, [entryId]: { ...(prev[entryId] ?? defaultEntrySchedule()), ...patch } }, immediate);
+  };
 
   const onAdd = (sequenceId: string) => {
     const id = `new-${newRowCounter.current++}`;
     const name = sequences.find((s) => s.id === sequenceId)?.name ?? null;
-    setEntries((prev) => [...prev, { entryId: id, sequenceId, sequenceName: name, stale: false }]);
-    setSchedule((prev) => ({ ...prev, [id]: defaultEntrySchedule() }));
+    commit(
+      [...entriesRef.current, { entryId: id, sequenceId, sequenceName: name, stale: false }],
+      { ...scheduleRef.current, [id]: defaultEntrySchedule() },
+      true,
+    );
   };
 
   const onRemove = (entryId: string) => {
-    setEntries((prev) => prev.filter((e) => e.entryId !== entryId));
-    setSchedule((prev) => {
-      const next = { ...prev };
-      delete next[entryId];
-      return next;
-    });
+    const nextSchedule = { ...scheduleRef.current };
+    delete nextSchedule[entryId];
+    commit(entriesRef.current.filter((e) => e.entryId !== entryId), nextSchedule, true);
   };
 
   const onReorderAndReassign = (next: SchedulingAreasState) => {
-    setSchedule(next.schedule);
-    setEntries((prev) => {
-      const byId = new Map(prev.map((e) => [e.entryId, e]));
-      return next.orderedEntryIds.map((id) => byId.get(id)).filter((e): e is QueueEntryDto => Boolean(e));
-    });
-  };
-
-  const handleSaveTemplate = async (name: string) => {
-    setSaveResult(undefined);
-    const rows = entries.map((e) => ({ sequenceId: e.sequenceId, schedule: schedule[e.entryId] }));
-    const saved = await saveQueueTemplate({ name, entries: buildTemplateSaveEntries(rows), overwrite: true });
-    if (saved?.id && saved.id !== templateId) await setQueueTemplateLink(queue.id, saved.id);
-    // The save gives the IDs of the new entries. Start from them, so the next save keeps their identity.
-    if (Array.isArray(saved?.entries) && saved.entries.length === entries.length) showTemplate(saved);
-    setSaveResult({ kind: 'success', message: `Template "${name}" saved successfully.` });
-    onTemplateSaved?.();
+    const byId = new Map(entriesRef.current.map((e) => [e.entryId, e]));
+    const ordered = next.orderedEntryIds.map((id) => byId.get(id)).filter((e): e is QueueEntryDto => Boolean(e));
+    commit(ordered, next.schedule, true);
   };
 
   if (!templateId) {
@@ -183,9 +217,10 @@ export const RunningQueueEditor: React.FC<RunningQueueEditorProps> = ({
         associatedTemplateName={templateName}
         associatedTemplateId={templateId}
         status="Running"
-        onSaveTemplate={handleSaveTemplate}
+        onSaveTemplate={() => Promise.resolve()}
         onLoadTemplate={() => undefined}
-        saveResult={saveResult}
+        saveState={autoSave.state}
+        onRetry={autoSave.retry}
       />
       <p className="form-hint queue-template-card__hint">{RUNNING_EDIT_HINT}</p>
     </>
@@ -202,11 +237,11 @@ export const RunningQueueEditor: React.FC<RunningQueueEditorProps> = ({
         onAdd={onAdd}
         onRemove={onRemove}
         onReorderAndReassign={onReorderAndReassign}
-        onTimerTimeChange={(id, t) => patchSchedule(id, { timerTimeOfDay: t })}
-        onTimerModeChange={(id, mode) => patchSchedule(id, { timerMode: mode })}
-        onTimerRelativeOffsetChange={(id, offset) => patchSchedule(id, { timerMode: 'relative', timerRelativeOffset: offset })}
-        onToggleEnabled={(id, enabled) => patchSchedule(id, { enabled })}
-        onParameterValuesChange={(id: string, values: ParameterBinding[]) => patchSchedule(id, { parameterValues: values })}
+        onTimerTimeChange={(id, t) => patchSchedule(id, { timerTimeOfDay: t }, false)}
+        onTimerModeChange={(id, mode) => patchSchedule(id, { timerMode: mode }, false)}
+        onTimerRelativeOffsetChange={(id, offset) => patchSchedule(id, { timerMode: 'relative', timerRelativeOffset: offset }, false)}
+        onToggleEnabled={(id, enabled) => patchSchedule(id, { enabled }, true)}
+        onParameterValuesChange={(id: string, values: ParameterBinding[]) => patchSchedule(id, { parameterValues: values }, false)}
       />
     </>
   );

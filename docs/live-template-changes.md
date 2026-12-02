@@ -1,9 +1,10 @@
 # Live template changes
 
-Last reviewed: 2026-10-31 (features 171 and 173)
+Last reviewed: 2026-12-02 (features 171, 173, and 217)
 
-Use this guide to change a queue that runs, with no stop of the run. You pause the queue between two sequences. You
-apply the changes of its template. Then you resume the same run. No schedule changes, unless you select a schedule change.
+Use this guide to change a queue that runs, with no stop of the run. Each edit of a running queue saves to its template
+at once. The service then applies the saved changes to the run by itself, at the next point between two sequences. You
+do not pause, review, or resume. The manual review is only for a change that the automatic apply cannot make.
 
 ## Terms
 
@@ -21,13 +22,34 @@ apply the changes of its template. Then you resume the same run. No schedule cha
   start and you end. While the queue is paused, the system does not change the game state. If you pause the queue during
   a "Pause when idle" hold, the hold ends early and the game stays backed out. The resume brings the game to the front.
 
-## Change a running queue
+## Change a running queue (automatic apply, feature 217)
+
+1. Open the Queues page. Find the queue that runs. Select its **Edit** icon, or its name.
+2. Edit the sequences in the editor. A switch, an order change, an add, or a remove saves at once. A text, number, or time
+   field saves 800 ms after your last input. The Template card shows "Saving…", then "All changes saved."
+3. The notice says "Changes apply after the current sequence." The sequence that runs always ends first. When the apply is
+   done, the notice says "N changes applied to the running queue." for 10 seconds.
+4. If a save fails, the card shows the error and **Try again**. Your edits stay in the editor. If you leave the page with a
+   failed save, the page asks first.
+
+The phone has the same flow for its switch. The service does the apply, so it works also when no page is open.
+
+Safe points. The service applies a change only when no sequence runs: at the start of the next sequence, during an idle
+hold (the hold ends and the queue gets the change within 5 seconds), when you asked for a pause (before the pause starts),
+and at once when the queue is paused or paused by the failure policy. The pause state does not change. Many saves before
+the next safe point give one apply with the newest template.
+
+Failures. If the template needs an upgrade, or a sequence of a new entry does not exist, the apply does not run, and the
+queue stays as it was. The notice says why and shows **Review changes**.
+
+## Change a running queue (manual review)
+
+Use this flow when the notice shows **Review changes**.
 
 1. Open the Queues page. Find the queue that runs. Select its **Edit** icon, or its name. The Edit page of a running queue opens.
-2. Edit the template in the editor of the page. Select **Save Template**. The queue does not change, and the run goes on.
-   The editor changes the template only. If the queue has no linked template, link one first. The page tells you.
-3. Read the notice on the page: "N changes wait in the template." The notice shows only when the template differs from the
-   running queue.
+2. Edit the template in the editor of the page. The editor saves it by itself. The editor changes the template only. If the
+   queue has no linked template, link one first. The page tells you.
+3. Read the notice on the page. It shows the reason why the changes did not apply by themselves.
 4. Select **Pause**. Wait for "Paused (between sequences)". A long sequence can take some time to end. You can pause before
    step 2 also.
 5. Select **Review changes**. The list shows each difference between the running queue and the template.

@@ -701,7 +701,10 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
       operation.Description ??=
         "Lists the changes that an apply can make: added, removed, enabled, disabled, parameters, schedule, and order. "
         + "A schedule change is not selected by default. Send the baseToken back with POST /api/queues/{id}/apply-template. "
-        + "A template with entries that have no entry ID answers needsUpgrade: true and an empty list.";
+        + "A template with entries that have no entry ID answers needsUpgrade: true and an empty list. "
+        + "The autoApply object shows the automatic apply of a run: pending (a request waits for the next safe point), "
+        + "requestedAt, sequenceRunning, and lastResult (state applied, nothing_to_apply, needs_upgrade, or failed, "
+        + "with at, appliedCount, and errors; null before the first automatic apply).";
     }
     else if (IsMethod(method, HttpMethods.Post) && path.EndsWith("/apply-template", StringComparison.OrdinalIgnoreCase)) {
       operation.Summary ??= "Apply selected template changes to a paused queue";

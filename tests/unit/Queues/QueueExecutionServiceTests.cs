@@ -235,6 +235,24 @@ public sealed partial class QueueExecutionServiceTests {
     }
   }
 
+  // Feature 217: empty stores for the checks of the automatic apply.
+  private sealed class FakeCommandRepo : GameBot.Domain.Commands.ICommandRepository {
+    public Task<GameBot.Domain.Commands.Command> AddAsync(GameBot.Domain.Commands.Command command, CancellationToken ct = default) => Task.FromResult(command);
+    public Task<GameBot.Domain.Commands.Command?> GetAsync(string id, CancellationToken ct = default) => Task.FromResult<GameBot.Domain.Commands.Command?>(null);
+    public Task<IReadOnlyList<GameBot.Domain.Commands.Command>> ListAsync(CancellationToken ct = default) => Task.FromResult((IReadOnlyList<GameBot.Domain.Commands.Command>)Array.Empty<GameBot.Domain.Commands.Command>());
+    public Task<GameBot.Domain.Commands.Command?> UpdateAsync(GameBot.Domain.Commands.Command command, CancellationToken ct = default) => Task.FromResult<GameBot.Domain.Commands.Command?>(command);
+    public Task<bool> DeleteAsync(string id, CancellationToken ct = default) => Task.FromResult(false);
+  }
+
+  private sealed class FakeImageRepo : GameBot.Domain.Images.IImageRepository {
+    public Task<IReadOnlyCollection<string>> ListIdsAsync(CancellationToken ct = default) => Task.FromResult((IReadOnlyCollection<string>)Array.Empty<string>());
+    public Task<GameBot.Domain.Images.ImageAsset?> GetAsync(string id, CancellationToken ct = default) => Task.FromResult<GameBot.Domain.Images.ImageAsset?>(null);
+    public Task<System.IO.Stream?> OpenReadAsync(string id, CancellationToken ct = default) => Task.FromResult<System.IO.Stream?>(null);
+    public Task<GameBot.Domain.Images.ImageAsset> SaveAsync(string id, System.IO.Stream content, string contentType, string? filename, bool overwrite, CancellationToken ct = default) => throw new NotSupportedException();
+    public Task<bool> DeleteAsync(string id, CancellationToken ct = default) => Task.FromResult(false);
+    public Task<bool> ExistsAsync(string id, CancellationToken ct = default) => Task.FromResult(false);
+  }
+
   // ── Harness ───────────────────────────────────────────────────────────
 
   private sealed class Harness {
@@ -259,7 +277,10 @@ public sealed partial class QueueExecutionServiceTests {
     public SelfRescheduleCoordinator Coordinator { get; }
     public QueueExecutionService Service { get; }
 
-    public Harness(FakeTimeProvider? clock = null, bool foregroundGuard = false, bool sequenceRepository = false, GameBot.Domain.Config.AppConfig? config = null) {
+    /// <summary>Non-null only when the harness was built with <c>autoApply: true</c> (feature 217).</summary>
+    public QueueAutoApplyService? AutoApply { get; }
+
+    public Harness(FakeTimeProvider? clock = null, bool foregroundGuard = false, bool sequenceRepository = false, GameBot.Domain.Config.AppConfig? config = null, bool autoApply = false) {
       Clock = clock;
       if (clock is not null) Log.Clock = clock;
       Coordinator = new SelfRescheduleCoordinator(Registry, clock);
@@ -267,10 +288,15 @@ public sealed partial class QueueExecutionServiceTests {
       if (foregroundGuard) {
         ForegroundGuard = new FakeForegroundGuard { ExecutedCountProvider = () => Sequences.Executed.Count };
       }
-      if (sequenceRepository) {
+      if (sequenceRepository || autoApply) {
         SequenceRepository = new FakeSequenceRepository();
       }
-      Service = new QueueExecutionService(Queues, Runtime, Templates, Sequences, Sessions, Log, NullLogger<QueueExecutionService>.Instance, Registry, timeProvider: clock, ensureGameRunning: EnsureGame, ensureEmulatorRunning: EnsureEmulator, foregroundGuard: ForegroundGuard, sequences: SequenceRepository, config: config);
+      if (autoApply) {
+        var live = new QueueLiveApplyService(Queues, Templates, SequenceRepository!, new FakeCommandRepo(), new FakeImageRepo(), Registry, Runtime,
+          NullLogger<QueueLiveApplyService>.Instance, clock);
+        AutoApply = new QueueAutoApplyService(Queues, Registry, Runtime, live, NullLogger<QueueAutoApplyService>.Instance, clock);
+      }
+      Service = new QueueExecutionService(Queues, Runtime, Templates, Sequences, Sessions, Log, NullLogger<QueueExecutionService>.Instance, Registry, timeProvider: clock, ensureGameRunning: EnsureGame, ensureEmulatorRunning: EnsureEmulator, foregroundGuard: ForegroundGuard, sequences: SequenceRepository, config: config, autoApply: AutoApply);
     }
 
     /// <param name="serial">

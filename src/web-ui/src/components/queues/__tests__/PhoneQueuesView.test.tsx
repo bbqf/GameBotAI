@@ -377,6 +377,18 @@ describe('PhoneQueuesView template changes (feature 173, US6 and US7)', () => {
     expect(screen.getByRole('button', { name: 'Review changes' })).toBeInTheDocument();
   });
 
+  it('shows the same automatic apply text as the big screen (feature 217, SC-005)', async () => {
+    queuesMock.getTemplateDiff.mockResolvedValue({
+      ...diff(1),
+      autoApply: { pending: true, requestedAt: '2026-12-02T10:00:00+01:00', sequenceRunning: true, lastResult: null },
+    });
+
+    render(<View initialQueueId="q1" />);
+
+    expect(await screen.findByText('Changes apply after the current sequence.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review changes' })).not.toBeInTheDocument();
+  });
+
   it('shows no notice and no Review button when the queue matches its template', async () => {
     queuesMock.getTemplateDiff.mockResolvedValue(diff(0));
 
@@ -415,7 +427,7 @@ describe('PhoneQueuesView template changes (feature 173, US6 and US7)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Review changes' }));
 
     expect(await screen.findByTestId('review-explanation')).toHaveTextContent(
-      'Compare the running queue with its template, then pause the queue and apply the changes that you select.'
+      'Changes apply automatically; use this review when they cannot, then pause the queue and apply the changes that you select.'
     );
   });
 
