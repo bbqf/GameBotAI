@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 
 namespace GameBot.Service.Contracts.Queues {
@@ -55,6 +56,39 @@ namespace GameBot.Service.Contracts.Queues {
 
     /// <summary>The differences, in template order, then the removals.</summary>
     public Collection<TemplateDifferenceResponse> Differences { get; } = new();
+
+    /// <summary>The state of the automatic apply of this run (feature 217). Always present.</summary>
+    public AutoApplyStatusResponse AutoApply { get; set; } = new();
+  }
+
+  /// <summary>The state of the automatic apply of template changes for a run (feature 217).</summary>
+  internal sealed class AutoApplyStatusResponse {
+    /// <summary>True while an automatic apply request waits for a safe point.</summary>
+    public bool Pending { get; set; }
+
+    /// <summary>Time of the waiting request. Null when <c>pending</c> is false.</summary>
+    public DateTimeOffset? RequestedAt { get; set; }
+
+    /// <summary>True while a firing group runs.</summary>
+    public bool SequenceRunning { get; set; }
+
+    /// <summary>The last automatic apply of this run. Null before the first one.</summary>
+    public AutoApplyResultResponse? LastResult { get; set; }
+  }
+
+  /// <summary>The result of one automatic apply (feature 217).</summary>
+  internal sealed class AutoApplyResultResponse {
+    /// <summary>Time of the end of the apply.</summary>
+    public DateTimeOffset At { get; set; }
+
+    /// <summary><c>applied</c>, <c>nothing_to_apply</c>, <c>needs_upgrade</c>, or <c>failed</c>.</summary>
+    public string State { get; set; } = string.Empty;
+
+    /// <summary>The number of applied differences.</summary>
+    public int AppliedCount { get; set; }
+
+    /// <summary>The error texts of a <c>failed</c> apply. Empty for the other states.</summary>
+    public Collection<string> Errors { get; } = new();
   }
 
   /// <summary>Body of <c>POST /api/queues/{id}/apply-template</c> (feature 171).</summary>

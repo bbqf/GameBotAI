@@ -422,6 +422,14 @@ internal static class QueuesEndpoints {
           AffectsSchedule = d.AffectsSchedule
         });
       }
+      if (outcome.Handle is { } liveHandle) {
+        response.AutoApply = new AutoApplyStatusResponse {
+          Pending = liveHandle.AutoApplyRequested,
+          RequestedAt = liveHandle.AutoApplyRequestedAt,
+          SequenceRunning = liveHandle.CurrentSequenceId is not null,
+          LastResult = liveHandle.LastAutoApply is { } last ? ToAutoApplyResult(last) : null
+        };
+      }
       return Results.Ok(response);
     }).WithName("GetQueueTemplateDiff");
 
@@ -889,6 +897,22 @@ internal static class QueuesEndpoints {
 
   private static IResult LevelError() =>
     Error(400, "invalid_request", "level must be one of: none, failure, successAndFailure");
+
+  // Feature 217: the wire form of the last automatic apply.
+  private static AutoApplyResultResponse ToAutoApplyResult(AutoApplyResult result) {
+    var response = new AutoApplyResultResponse {
+      At = result.At,
+      AppliedCount = result.AppliedCount,
+      State = result.State switch {
+        AutoApplyState.Applied => "applied",
+        AutoApplyState.NothingToApply => "nothing_to_apply",
+        AutoApplyState.NeedsUpgrade => "needs_upgrade",
+        _ => "failed"
+      }
+    };
+    foreach (var error in result.Errors) response.Errors.Add(error);
+    return response;
+  }
 
   private static IResult NotFound() => Error(404, "not_found", "Queue not found");
 

@@ -38,6 +38,7 @@ internal static class QueueTemplatesEndpoints {
         ISequenceRepository sequences,
         ICommandRepository commands,
         IImageRepository images,
+        QueueAutoApplyService autoApply,
         CancellationToken ct) => {
       var name = req?.Name?.Trim();
       var nameError = ValidateName(name);
@@ -156,12 +157,15 @@ internal static class QueueTemplatesEndpoints {
 
       if (existing is null) {
         var created = await repo.CreateAsync(target).ConfigureAwait(false);
+        await autoApply.RequestForTemplateAsync(created.Id, ct).ConfigureAwait(false);
         var detail = await BuildDetailAsync(created, sequences).ConfigureAwait(false);
         detail.Warnings = ParameterDtoMapper.ToResponseWarnings(valueWarnings);
         return Results.Created($"{ApiRoutes.QueueTemplates}/{created.Id}", detail);
       }
 
       var saved = await repo.UpdateAsync(target).ConfigureAwait(false);
+      // Feature 217: a running queue that links to this template gets the change at its next safe point.
+      await autoApply.RequestForTemplateAsync(saved.Id, ct).ConfigureAwait(false);
       var savedDetail = await BuildDetailAsync(saved, sequences).ConfigureAwait(false);
       savedDetail.Warnings = ParameterDtoMapper.ToResponseWarnings(valueWarnings);
       return Results.Ok(savedDetail);
@@ -184,7 +188,9 @@ internal static class QueueTemplatesEndpoints {
         ISequenceRepository sequences,
         IQueueRepository queues,
         IQueueRunRegistry runs,
-        IQueueRuntimeStore runtime) => {
+        IQueueRuntimeStore runtime,
+        QueueAutoApplyService autoApply,
+        CancellationToken ct) => {
       var template = await repo.GetAsync(id).ConfigureAwait(false);
       if (template is null) return NotFound();
 
@@ -231,6 +237,8 @@ internal static class QueueTemplatesEndpoints {
       foreach (var item in running) {
         QueueTemplateUpgradeRunner.Apply(item, template, runtime);
       }
+      // Feature 217: the upgrade can leave differences for a running queue. They apply at the next safe point.
+      await autoApply.RequestForTemplateAsync(template.Id, ct).ConfigureAwait(false);
       return Results.Ok(new QueueTemplateUpgradeResultResponse { EntriesChanged = changed });
     }).WithName("UpgradeQueueTemplate");
 

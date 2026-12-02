@@ -4,6 +4,7 @@ import { ApiError } from '../../lib/api';
 import { TemplatePickerDialog } from './TemplatePickerDialog';
 import { TemplateUpgradeNotice } from './TemplateUpgradeNotice';
 import { Button, ConfirmDialog } from '../ui';
+import type { TemplateSaveState } from './useTemplateAutoSave';
 
 /** A confirmation that the page asks before it replaces the entries of the queue. */
 export type TemplateConfirm = {
@@ -30,9 +31,14 @@ type QueueTemplateControlsProps = {
   saveResult?: { kind: 'success' | 'error'; message: string };
   /**
    * The editor of a running queue (feature 173). It changes the template only. The load list and the name form are off,
-   * because they replace the entries of the queue. "Save to template" saves under the linked name.
+   * because they replace the entries of the queue. The editor saves each edit by itself (feature 217), so the card shows
+   * no save button. It shows the state of the save instead (see <c>saveState</c>).
    */
   templateOnly?: boolean;
+  /** The state of the automatic save (feature 217). Shown with <c>templateOnly</c>. */
+  saveState?: TemplateSaveState;
+  /** Sends the rows of a failed automatic save again. */
+  onRetry?: () => void;
 };
 
 const NAME_PATTERN = /^[A-Za-z0-9 _-]+$/;
@@ -45,6 +51,21 @@ const validateName = (raw: string): string | undefined => {
   return undefined;
 };
 
+/** The line of the automatic save (feature 217, FR-003): waiting, saved, or the error with a "Try again" button. */
+const SaveStateLine: React.FC<{ state: TemplateSaveState; onRetry?: () => void }> = ({ state, onRetry }) => {
+  if (state.status === 'idle') return null;
+  if (state.status === 'error') {
+    return (
+      <div className="form-error queue-template-card__save-state" role="alert">
+        <span>{state.error ?? 'The save failed.'}</span>
+        {onRetry && <Button variant="secondary" onClick={onRetry}>Try again</Button>}
+      </div>
+    );
+  }
+  const text = state.status === 'saved' ? 'All changes saved.' : 'Saving…';
+  return <div className="form-hint queue-template-card__save-state" role="status">{text}</div>;
+};
+
 /** The card "Template" of the queue detail page (feature 210). */
 export const QueueTemplateControls: React.FC<QueueTemplateControlsProps> = ({
   associatedTemplateName,
@@ -55,6 +76,8 @@ export const QueueTemplateControls: React.FC<QueueTemplateControlsProps> = ({
   pendingConfirm,
   saveResult,
   templateOnly,
+  saveState,
+  onRetry,
 }) => {
   const [saveOpen, setSaveOpen] = useState(false);
   const [loadOpen, setLoadOpen] = useState(false);
@@ -103,10 +126,6 @@ export const QueueTemplateControls: React.FC<QueueTemplateControlsProps> = ({
   };
 
   const openSave = () => {
-    if (templateOnly) {
-      if (associatedTemplateName) void persist(associatedTemplateName, true);
-      return;
-    }
     setTemplateName(associatedTemplateName ?? '');
     setNameError(undefined);
     setConfirmingOverwrite(false);
@@ -127,13 +146,11 @@ export const QueueTemplateControls: React.FC<QueueTemplateControlsProps> = ({
       {associatedTemplateId && <TemplateUpgradeNotice templateId={associatedTemplateId} />}
 
       <div className="queue-template-card__actions">
-        <Button
-          icon="save"
-          onClick={openSave}
-          disabled={saving || (templateOnly && !associatedTemplateName)}
-        >
-          Save to template
-        </Button>
+        {!templateOnly && (
+          <Button icon="save" onClick={openSave} disabled={saving}>
+            Save to template
+          </Button>
+        )}
         {!templateOnly && (
           <Button
             icon="open"
@@ -147,6 +164,8 @@ export const QueueTemplateControls: React.FC<QueueTemplateControlsProps> = ({
           </Button>
         )}
       </div>
+
+      {templateOnly && saveState && <SaveStateLine state={saveState} onRetry={onRetry} />}
 
       {saveOpen && !templateOnly && (
         <form

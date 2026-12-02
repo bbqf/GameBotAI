@@ -34,7 +34,7 @@ const countText = (n: number): string => `${n} ${n === 1 ? 'change' : 'changes'}
 
 /** What the review compares, what Apply does, and that the queue must be paused first (feature 173, FR-014). */
 const REVIEW_EXPLANATION =
-  'Compare the running queue with its template, then pause the queue and apply the changes that you select.';
+  'Changes apply automatically; use this review when they cannot, then pause the queue and apply the changes that you select.';
 
 /**
  * Review of the differences between a running queue and its linked template (feature 171). The operator selects the

@@ -150,12 +150,31 @@ describe('QueueTemplateControls', () => {
     expect(onCancel).toHaveBeenCalled();
   });
 
-  it('in the template-only mode saves under the linked name at once, with no name form and no load button', async () => {
-    const { onSaveTemplate } = renderControls({ associatedTemplateName: 'Daily Farm', templateOnly: true, status: 'Running' });
+  it('in the template-only mode shows no save button, no name form, and no load button (feature 217)', () => {
+    renderControls({ associatedTemplateName: 'Daily Farm', templateOnly: true, status: 'Running' });
     expect(screen.queryByRole('button', { name: 'Load…' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
-    await waitFor(() => expect(onSaveTemplate).toHaveBeenCalledWith('Daily Farm', true));
+    expect(screen.queryByRole('button', { name: 'Save to template' })).not.toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Save to template' })).not.toBeInTheDocument();
+  });
+
+  it('in the template-only mode shows the state of the automatic save', () => {
+    const { rerender } = render(
+      <QueueTemplateControls templateOnly status="Running" associatedTemplateName="Daily Farm" onSaveTemplate={jest.fn()} onLoadTemplate={jest.fn()} saveState={{ status: 'saving' }} />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…');
+
+    rerender(<QueueTemplateControls templateOnly status="Running" associatedTemplateName="Daily Farm" onSaveTemplate={jest.fn()} onLoadTemplate={jest.fn()} saveState={{ status: 'saved' }} />);
+    expect(screen.getByRole('status')).toHaveTextContent('All changes saved.');
+  });
+
+  it('in the template-only mode shows the error and a Try again button', () => {
+    const onRetry = jest.fn();
+    render(
+      <QueueTemplateControls templateOnly status="Running" associatedTemplateName="Daily Farm" onSaveTemplate={jest.fn()} onLoadTemplate={jest.fn()} saveState={{ status: 'error', error: 'Template is locked.' }} onRetry={onRetry} />
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Template is locked.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('renders a success save-result message in the card', () => {

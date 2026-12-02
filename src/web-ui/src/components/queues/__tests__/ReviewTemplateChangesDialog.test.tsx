@@ -64,7 +64,7 @@ describe('ReviewTemplateChangesDialog', () => {
 
     const explanation = await screen.findByTestId('review-explanation');
     expect(explanation).toHaveTextContent(
-      'Compare the running queue with its template, then pause the queue and apply the changes that you select.'
+      'Changes apply automatically; use this review when they cannot, then pause the queue and apply the changes that you select.'
     );
     expect(explanation.textContent?.split(/[.!?]\s/).filter(Boolean)).toHaveLength(1);
     expect((explanation.textContent ?? '').split(/\s+/).length).toBeLessThanOrEqual(25);

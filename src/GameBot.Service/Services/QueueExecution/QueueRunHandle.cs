@@ -509,6 +509,58 @@ internal sealed class QueueRunHandle {
     return gate is null ? Task.CompletedTask : gate.Task.WaitAsync(ct);
   }
 
+  // ── Automatic apply of template changes (feature 217) ────────────────────────────────────────
+  // A template save sets one flag. The run loop (or the auto-apply service, when the run waits) takes the flag at a
+  // safe point and applies all differences. Many saves give one apply. In memory only; discarded with the handle.
+
+  private readonly object _autoApplyLock = new();
+  private bool _autoApplyRequested;
+  private DateTimeOffset? _autoApplyRequestedAt;
+  private AutoApplyResult? _lastAutoApply;
+
+  /// <summary>True from a template save until the apply takes the request.</summary>
+  public bool AutoApplyRequested {
+    get { lock (_autoApplyLock) { return _autoApplyRequested; } }
+  }
+
+  /// <summary>Time of the first request that is not taken yet; null when no request waits.</summary>
+  public DateTimeOffset? AutoApplyRequestedAt {
+    get { lock (_autoApplyLock) { return _autoApplyRequestedAt; } }
+  }
+
+  /// <summary>Sets the request flag. The first time stays when the flag is already set.</summary>
+  public void RequestAutoApply(DateTimeOffset at) {
+    lock (_autoApplyLock) {
+      if (_autoApplyRequested) return;
+      _autoApplyRequested = true;
+      _autoApplyRequestedAt = at;
+    }
+  }
+
+  /// <summary>Reads and clears the request flag in one step. Returns false when no request waited.</summary>
+  public bool TakeAutoApplyRequest() {
+    lock (_autoApplyLock) {
+      if (!_autoApplyRequested) return false;
+      _autoApplyRequested = false;
+      _autoApplyRequestedAt = null;
+      return true;
+    }
+  }
+
+  /// <summary>Sets the flag again after an apply that could not run (the apply lock was busy).</summary>
+  public void PutBackAutoApplyRequest(DateTimeOffset at) => RequestAutoApply(at);
+
+  /// <summary>The last automatic apply of this run; null before the first one.</summary>
+  public AutoApplyResult? LastAutoApply {
+    get { lock (_autoApplyLock) { return _lastAutoApply; } }
+  }
+
+  /// <summary>Keeps the result of an automatic apply.</summary>
+  public void RecordAutoApply(AutoApplyResult result) {
+    ArgumentNullException.ThrowIfNull(result);
+    lock (_autoApplyLock) { _lastAutoApply = result; }
+  }
+
   private int _applyActive;
 
   /// <summary>

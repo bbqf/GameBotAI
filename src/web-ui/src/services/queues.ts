@@ -215,6 +215,23 @@ export type QueueTemplateDiffDto = {
   /** Send it back with the apply call. A change of the template changes it. */
   baseToken: string;
   differences: TemplateDifferenceDto[];
+  /** The state of the automatic apply of this run (feature 217). Absent from an older service. */
+  autoApply?: AutoApplyStatusDto;
+};
+
+/** The state of the automatic apply of template changes (feature 217). */
+export type AutoApplyStatusDto = {
+  /** True while a request waits for the next point between two sequences. */
+  pending: boolean;
+  requestedAt: string | null;
+  /** True while a sequence runs. */
+  sequenceRunning: boolean;
+  lastResult: {
+    at: string;
+    state: 'applied' | 'nothing_to_apply' | 'needs_upgrade' | 'failed';
+    appliedCount: number;
+    errors: string[];
+  } | null;
 };
 
 export type ApplyTemplateResult = {

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `217-running-edit-auto-apply`
 **Created**: 2026-12-02
-**Status**: Draft
+**Status**: Implemented
 **Input**: User description: "Running queue edits on the desktop: save at once and apply automatically. The phone saves each edit of a running queue to the linked template at once and shows the review notice. The desktop keeps the edits in the page only, until the operator clicks 'Save to template'. It shows no unsaved mark, no review request, and the edits do not get to the running or paused queue. Make the two UIs work the same, and make the pause / apply / resume automatic."
 
 ## Background

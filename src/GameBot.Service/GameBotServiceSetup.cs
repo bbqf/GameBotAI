@@ -369,6 +369,8 @@ internal static class GameBotServiceSetup {
     builder.Services.AddSingleton<GameBot.Service.Services.QueueExecution.IQueueExecutionService, GameBot.Service.Services.QueueExecution.QueueExecutionService>();
     // Feature 171: reads the differences between a running queue and its template, and applies selected ones while paused.
     builder.Services.AddSingleton<GameBot.Service.Services.QueueExecution.QueueLiveApplyService>();
+    // Feature 217: applies template changes to running queues with no operator action.
+    builder.Services.AddSingleton<GameBot.Service.Services.QueueExecution.QueueAutoApplyService>();
     // Read-only live monitor projection (feature 072): pure fold of run handle + linked template + now.
     builder.Services.AddSingleton<GameBot.Service.Services.QueueExecution.IQueueMonitorService, GameBot.Service.Services.QueueExecution.QueueMonitorService>();
     builder.Services.AddSingleton<SemanticVersionComparer>();

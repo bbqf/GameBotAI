@@ -293,9 +293,13 @@ public sealed class QueueApplyTemplateEndpointTests {
     try {
       ReachThePause(live);
       var oldToken = (await DiffAsync(client, live.QueueId).ConfigureAwait(true)).GetProperty("baseToken").GetString();
+      // Feature 217: a save while the queue is paused applies at once. The apply lock is busy here, so the save changes
+      // the template only, and the token of the operator is old.
+      live.Handle.TryEnterApply().Should().BeTrue();
       await SaveTemplateAsync(client, "Live template", overwrite: true,
         new { entryId = live.EntryIds[0], sequenceId = "seq-a", enabled = false },
         new { entryId = live.EntryIds[1], sequenceId = "seq-b" }).ConfigureAwait(true);
+      live.Handle.ExitApply();
 
       var resp = await ApplyAsync(client, live.QueueId, oldToken, "disabled:" + live.EntryIds[0]).ConfigureAwait(true);
 

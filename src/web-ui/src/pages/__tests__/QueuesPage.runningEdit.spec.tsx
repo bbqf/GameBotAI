@@ -103,6 +103,36 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
     expect(screen.getByRole('button', { name: 'Daily' })).toBeEnabled();
   });
 
+  it('asks before it leaves with a failed save, and stays or leaves as the operator chooses (feature 217)', async () => {
+    saveTemplateMock.mockRejectedValue(new Error('Template is locked.'));
+    await openRunningQueue();
+    removeEntry('Alpha');
+    expect(await screen.findByText('Template is locked.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Some edits are not saved. Leave the page?');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Sequences' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sequences' })).not.toBeInTheDocument());
+  });
+
+  it('leaves with no question when all edits are saved', async () => {
+    await openRunningQueue();
+    removeEntry('Alpha');
+    expect(await screen.findByText('All changes saved.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Sequences' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('opens the detail page with the Now running card and the template editor', async () => {
     render(<QueuesPage />);
     await screen.findByText('Daily');
@@ -116,11 +146,10 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
     await waitFor(() => expect(getTemplateMock).toHaveBeenCalledWith('t1'));
   });
 
-  it('saves a template change without a queue entry call', async () => {
+  it('saves a template change at once, with no click and no queue entry call', async () => {
     await openRunningQueue();
 
     removeEntry('Alpha');
-    fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
 
     await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(1));
     expect(saveTemplateMock.mock.calls[0][0]).toEqual({
@@ -243,8 +272,7 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
       const calls = (getTemplateDiff as jest.Mock).mock.calls.length;
 
       removeEntry('Alpha');
-      fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
-
+  
       await waitFor(() => expect((getTemplateDiff as jest.Mock).mock.calls.length).toBeGreaterThan(calls));
     });
   });
@@ -265,8 +293,7 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
       await openRunningQueue();
 
       fireEvent.click(await screen.findByRole('switch', { name: 'Disable Bravo' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save to template' }));
-
+  
       await waitFor(() => expect(saveTemplateMock).toHaveBeenCalledTimes(1));
       expect(saveTemplateMock.mock.calls[0][0].entries).toEqual([
         { entryId: 'te1', sequenceId: 'seq-a', scheduleType: 'OncePerRun' },

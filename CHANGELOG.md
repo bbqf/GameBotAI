@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Running queue edits save at once and apply by themselves (217-running-edit-auto-apply)
+  - **Change**: the template editor of a running queue saves each edit to the linked template with no click. A switch, an order change, an add, or a remove saves at once. A text, number, or time field saves 800 ms after the last input. The button "Save to template" is gone. The card shows "Saving…", "All changes saved.", or the error with "Try again". The page asks before it leaves with a failed save. The service applies the saved changes to the running queue at the next point between two sequences, with no pause by the operator. Many saves give one apply. The notice says "Changes apply after the current sequence.", then "N changes applied to the running queue." for 10 seconds. The phone shows the same notice. The manual review stays for a template that needs an upgrade and for a failed apply.
+  - **API**: `GET /api/queues/{id}/template-diff` has the new object `autoApply`. `POST /api/queue-templates` and `POST /api/queue-templates/{id}/upgrade` ask for an automatic apply on each running queue that links to the template. The apply lock of a manual apply makes the automatic apply wait.
+  - **Not changed**: `POST /api/queues/{id}/apply-template`, `pause`, and `resume`.
+  - **Version**: the patch version is now 1.12.52.
+
 ### Added
 - Clear the alert list (216-clear-alert-events)
   - **Change**: the Alerts page has the button "Clear list". A confirm dialog shows the count of all alert events. "Clear" removes all events from the list and from the disk. The new API is `DELETE /api/alerts/events`. It gives the count of removed events.

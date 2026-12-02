@@ -2,7 +2,7 @@
 
 **Feature Branch**: `173-queues-ui-cleanup`  
 **Created**: 2026-10-30  
-**Status**: Implemented  
+**Status**: Implemented (iterated by 217)  
 **Input**: User description: "Clean up the big screen UI/Queues part. Remove the Schedule button. Use icons for the row buttons. Replace the Emulator column with what runs now and when the next run is, like the phone UI. Make the Review changes button clear. Enable Edit on running queues (feature 171), and maybe move Review changes under the Edit page."
 
 ## Clarifications

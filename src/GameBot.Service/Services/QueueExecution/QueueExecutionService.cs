@@ -108,6 +108,12 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   private readonly ISessionLivenessService? _liveness;
 
   /// <summary>
+  /// Applies the template changes that a save asked for (feature 217). Optional, so the test harnesses keep their
+  /// constructor calls. When it is null, the run applies no template change by itself.
+  /// </summary>
+  private readonly QueueAutoApplyService? _autoApply;
+
+  /// <summary>
   /// Receives one job for each finished queue entry run (feature 120). Optional, so the test
   /// harnesses keep their constructor calls. When it is null, the queue sends no notification.
   /// </summary>
@@ -164,7 +170,8 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     ISequenceRunStatisticsStore? runStatistics = null,
     ISessionLivenessService? liveness = null,
     INotificationDispatcher? notifications = null,
-    QueueDeviceRecoveryRunner? recoveryRunner = null) {
+    QueueDeviceRecoveryRunner? recoveryRunner = null,
+    QueueAutoApplyService? autoApply = null) {
     _queues = queues;
     _runtime = runtime;
     _templates = templates;
@@ -188,6 +195,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     _liveness = liveness;
     _notifications = notifications;
     _recoveryRunner = recoveryRunner;
+    _autoApply = autoApply;
   }
 
   public bool IsRunning(string queueId) => _registry.IsRunning(queueId);
@@ -549,6 +557,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             // waits here until a resume. A stop request ends the wait with a cancel. After a resume, a game that an
             // idle hold left backed out is brought to the front before the loop goes on (FR-036).
             async Task WaitAtOperatorGateAsync() {
+              // Feature 217: a waiting template change applies here, before the pause wait, so that a pause that the
+              // operator asked for finds the run already up to date. No firing group is in flight at this point.
+              if (_autoApply is not null) await _autoApply.TryApplyAtGateAsync(handle, ct).ConfigureAwait(false);
               var wait = handle.WaitAtOperatorGateAsync(_timeProvider.GetLocalNow(), ct);
               if (wait.IsCompleted) {
                 await wait.ConfigureAwait(false);
@@ -951,6 +962,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 // A pause request skips the idle hold (feature 171): the loop goes to the gate at once.
                 if (queue.PauseWhenIdle
                     && !handle.OperatorPauseRequested
+                    && !handle.AutoApplyRequested
                     && nextDue is { } dueAt
                     && dueAt - pollNow > TimeSpan.FromSeconds(thresholdSeconds)) {
                   // Feature 201: with no bound session there is no game to back out. Wait one check interval.
@@ -1598,6 +1610,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
           handle.MarkGameBackedOut();
           return;
         }
+        // Feature 217: a waiting template change also ends the hold. The run loop then applies it at the gate and
+        // computes the next due firing again. The game goes to the front first, as at the end of any hold.
+        if (handle.AutoApplyRequested) break;
         var now = _timeProvider.GetLocalNow();
         var nextDue = computeNextDue(now);
         if (nextDue is not { } due || due <= now) break;

@@ -198,9 +198,9 @@ Status vocabulary:
 | 168 | Friendly Sequence Parameters | Implemented |
 | 169 | Command Editor Parameter Fields | Implemented |
 | 170 | End a Run at Its Time Limit Without a Failure Status | Implemented |
-| 171 | Apply Template Changes to a Running Queue | Implemented (iterated by 173) |
+| 171 | Apply Template Changes to a Running Queue | Implemented (iterated by 173, 217) |
 | 172 | Split the Largest CI Test Shard | Implemented |
-| 173 | Clean Up the Queues Page on the Big Screen | Implemented (iterated by 185) |
+| 173 | Clean Up the Queues Page on the Big Screen | Implemented (iterated by 185, 217) |
 | 174 | Wait for Still Step | Implemented |
 | 175 | Wait Until an Image Is Gone | Implemented |
 | 176 | Use Default Label | Implemented |
@@ -235,6 +235,7 @@ Status vocabulary:
 | 214 | Run outcome "goal reached": a step ends the run, queue statistics, blue message, and UI | Implemented |
 | 215 | Alerts event stream: a table of each alert message that the worker decides to send, with filters, sort, and retention | Implemented |
 | 216 | Clear the alert list: a "Clear list" button on the Alerts page and `DELETE /api/alerts/events` | Implemented |
+| 217 | Running queue edits save at once on the desktop, and the service applies template changes to the running queue by itself | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |
