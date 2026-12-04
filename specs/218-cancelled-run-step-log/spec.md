@@ -2,7 +2,7 @@
 
 **Feature Branch**: `218-cancelled-run-step-log`
 **Created**: 2026-12-04
-**Status**: Draft
+**Status**: Implemented
 **Input**: User description: "Keep the step log of a sequence run that is cancelled at its time limit" (issue #440, B-048, bug, P3). Closes #440.
 
 ## Background
