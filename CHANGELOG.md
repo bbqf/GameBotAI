@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Flaky test of the cancelled sequence log entry
+  - **Change**: the integration test `CancelledRunClosesItsEntryInsteadOfLeavingItRunning` cancelled the run after a fixed 200 ms. On a slow CI machine, the cancel came before the run opened its log entry, and the test failed. Now the test cancels the run only after the entry is in the log.
+  - **Not changed**: the product code.
+  - **Version**: the patch version is now 1.12.53.
+
 ### Changed
 - Running queue edits save at once and apply by themselves (217-running-edit-auto-apply)
   - **Change**: the template editor of a running queue saves each edit to the linked template with no click. A switch, an order change, an add, or a remove saves at once. A text, number, or time field saves 800 ms after the last input. The button "Save to template" is gone. The card shows "Saving…", "All changes saved.", or the error with "Try again". The page asks before it leaves with a failed save. The service applies the saved changes to the running queue at the next point between two sequences, with no pause by the operator. Many saves give one apply. The notice says "Changes apply after the current sequence.", then "N changes applied to the running queue." for 10 seconds. The phone shows the same notice. The manual review stays for a template that needs an upgrade and for a failed apply.
