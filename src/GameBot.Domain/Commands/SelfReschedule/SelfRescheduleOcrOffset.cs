@@ -18,6 +18,9 @@ public sealed class SelfRescheduleOcrOffset {
 
   /// <summary>Upper plausibility bound; a parsed value above this falls back (default 24:00:00).</summary>
   public required System.TimeSpan Max { get; init; }
+
+  /// <summary>The canonical parser name. Null means hh:mm:ss.</summary>
+  public string? Parser { get; init; }
 }
 
 /// <summary>Captured-screen pixel rectangle for an <see cref="SelfRescheduleOcrOffset"/> read.</summary>

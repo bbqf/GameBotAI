@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- The `hh:mm:ss-lenient` OCR parser reads a countdown whose colons OCR reads as `7` (for example `00721720)` gives 00:21:20). Use it with the new `parser` field of `ocrOffset`, with the `ocrText` condition, and with `POST /api/ocr/read` (#442).
+  - **Not changed**: the parser `hh:mm:ss` and the default of each place.
+  - **Version**: the patch version is now 1.12.55.
+
 ### Fixed
 - Step log of a sequence run that ends early (218-cancelled-run-step-log)
   - **Change**: a run that ends at its time limit, by a stop, or by an exception keeps the step nodes, the step ids, and the condition traces of the steps that ended before the end. This is true in the own subtree of the run and in the queue segment. A loop that was in progress shows a failed record with the passes that started.

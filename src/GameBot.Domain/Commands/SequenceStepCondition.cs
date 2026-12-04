@@ -139,7 +139,7 @@ public sealed class OcrTextStepCondition : SequenceStepCondition {
   [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
   public string? Pattern { get; set; }
 
-  /// <summary>The optional parser name. Today only <c>hh:mm:ss</c>. The compare then uses the parsed text.</summary>
+  /// <summary>The optional parser name. Use <c>hh:mm:ss</c> or <c>hh:mm:ss-lenient</c>. The compare then uses the parsed text.</summary>
   [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
   public string? Parser { get; set; }
 }

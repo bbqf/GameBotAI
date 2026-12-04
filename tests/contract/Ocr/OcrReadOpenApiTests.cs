@@ -28,6 +28,16 @@ public sealed class OcrReadOpenApiTests {
   }
 
   [Fact]
+  public async Task ParserFieldNamesTheLenientParser() {
+    using var host = new OcrReadTestHost();
+    var doc = await LoadSwaggerAsync(host);
+
+    doc.GetProperty("components").GetProperty("schemas").GetProperty("OcrReadRequest")
+      .GetProperty("properties").GetProperty("parser").GetProperty("description").GetString()
+      .Should().Contain("hh:mm:ss-lenient");
+  }
+
+  [Fact]
   public async Task SchemasHaveDescriptions() {
     using var host = new OcrReadTestHost();
     var doc = await LoadSwaggerAsync(host);

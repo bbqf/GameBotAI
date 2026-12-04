@@ -56,6 +56,14 @@ public sealed class OcrTextConditionOpenApiTests {
   }
 
   [Fact]
+  public async Task ParserFieldNamesTheLenientParser() {
+    var schemas = await ReadSchemasAsync().ConfigureAwait(false);
+
+    schemas.GetProperty("OcrTextConditionContract").GetProperty("properties").GetProperty("parser")
+      .GetProperty("description").GetString().Should().Contain("hh:mm:ss-lenient");
+  }
+
+  [Fact]
   public async Task PatternAndExpectedDescribeTheParameterPlaceholders() {
     var schemas = await ReadSchemasAsync().ConfigureAwait(false);
     var properties = schemas.GetProperty("OcrTextCondition").GetProperty("properties");

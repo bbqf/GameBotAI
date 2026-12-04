@@ -165,6 +165,13 @@ public sealed class PrimitiveActionTypesOpenApiTests {
     }
   }
 
+  [Fact] // issue #442
+  public async Task RescheduleSelfPayloadDescribesTheOcrOffsetParser() {
+    var section = PayloadSection(await PayloadDescriptionAsync().ConfigureAwait(false), "reschedule-self");
+
+    section.Should().Contain("parser").And.Contain("hh:mm:ss-lenient");
+  }
+
   [Fact] // feature 123 (FR-013, SC-005)
   public async Task RescheduleSelfPayloadDescribesCancel() {
     var section = PayloadSection(await PayloadDescriptionAsync().ConfigureAwait(false), "reschedule-self");
