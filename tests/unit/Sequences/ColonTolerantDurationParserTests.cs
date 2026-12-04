@@ -5,7 +5,7 @@ using Xunit;
 
 namespace GameBot.UnitTests.Sequences;
 
-/// <summary>Issue #442: the colon rule of the hh:mm:ss-lenient parser.</summary>
+/// <summary>Issues #442 and #444: the positional rule of the hh:mm:ss-lenient parser.</summary>
 public sealed class ColonTolerantDurationParserTests {
   [Theory]
   [InlineData("00721720)", 0, 21, 20)]
@@ -16,24 +16,64 @@ public sealed class ColonTolerantDurationParserTests {
   [InlineData("  00721720)  ", 0, 21, 20)]
   [InlineData("O0721720)", 0, 21, 20)]
   [InlineData("00a21b20", 0, 21, 20)]
+  [InlineData("00705748)", 0, 5, 48)]
+  [InlineData("01705704)", 1, 5, 4)]
+  [InlineData("01705702)", 1, 5, 2)]
+  [InlineData("01704759)", 1, 4, 59)]
+  [InlineData("01704732)", 1, 4, 32)]
+  [InlineData("01704729)", 1, 4, 29)]
+  [InlineData("01704744)", 1, 4, 44)]
+  [InlineData("01704747", 1, 4, 47)]
   public void ReadsTheValue(string text, int hours, int minutes, int seconds) {
     ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
     value.Should().Be(new TimeSpan(hours, minutes, seconds));
   }
 
   [Theory]
-  [InlineData("00:21720")]
+  [InlineData("00708228)", 0, 8, 28)]
+  [InlineData("00705228)", 0, 5, 28)]
+  [InlineData("00706709!", 0, 6, 9)]
+  [InlineData("901:47:53", 1, 47, 53)]
+  [InlineData("01206722)", 1, 6, 22)]
+  [InlineData("01704735\"", 1, 4, 35)]
+  [InlineData("01704750!", 1, 4, 50)]
+  [InlineData("1901:47:53", 1, 47, 53)]
+  public void ReadsTheNewForms(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Fact]
+  public void ReadsTheHoursBeforeAFragment() {
+    ColonTolerantDurationParser.TryParse("01=06:22", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(1, 6, 22));
+    value.Should().NotBe(new TimeSpan(0, 6, 22));
+  }
+
+  [Theory]
+  [InlineData("00121720", 0, 21, 20)]
+  [InlineData("00:21720", 0, 21, 20)]
+  [InlineData("01%30:57", 1, 30, 57)]
+  [InlineData("01311:20", 1, 11, 20)]
+  public void ChangesTheFragmentValueOnPurpose(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Theory]
   [InlineData("0130:35")]
-  [InlineData("01%30:57")]
-  [InlineData("01311:20")]
   [InlineData("02:39:34")]
   [InlineData("1d 23:29:10")]
-  [InlineData("00121720")]
   [InlineData("00799700")]
   [InlineData("((00721720)")]
   [InlineData("0072172")]
   [InlineData("")]
   [InlineData("   ")]
+  [InlineData("05:30")]
+  [InlineData("1d 02:00:00")]
+  [InlineData("x01:47:53")]
+  [InlineData("00:75:00")]
+  [InlineData("901:47:75")]
   public void GivesTheValueOfTheDefaultParserWhenItHasOne(string text) {
     var expected = CooldownDurationParser.TryParse(text, out var expectedValue);
     var actual = ColonTolerantDurationParser.TryParse(text, out var actualValue);
@@ -42,10 +82,12 @@ public sealed class ColonTolerantDurationParserTests {
   }
 
   [Theory]
-  [InlineData("00121720")]
   [InlineData("00799700")]
   [InlineData("((00721720)")]
   [InlineData("0072172")]
+  [InlineData("01=06:75")]
+  [InlineData("01704735\")")]
+  [InlineData("01704735a")]
   [InlineData("")]
   [InlineData("   ")]
   [InlineData(null)]

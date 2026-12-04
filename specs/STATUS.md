@@ -237,7 +237,8 @@ Status vocabulary:
 | 216 | Clear the alert list: a "Clear list" button on the Alerts page and `DELETE /api/alerts/events` | Implemented |
 | 217 | Running queue edits save at once on the desktop, and the service applies template changes to the running queue by itself | Implemented |
 | 218 | Keep the step log of a sequence run that ends early (time limit, stop, or exception) | Implemented |
-| 219 | Read a countdown whose colons OCR reads as 7 (hh:mm:ss-lenient parser) | Implemented |
+| 219 | Read a countdown whose colons OCR reads as 7 (hh:mm:ss-lenient parser) | Implemented (iterated by 220) |
+| 220 | Read more damaged countdown forms by position (hh:mm:ss-lenient parser) | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

@@ -39,8 +39,16 @@ public static class CooldownDurationParser {
   /// <summary>
   /// Attempts to parse the first countdown duration found in <paramref name="ocrText"/>.
   /// </summary>
-  public static bool TryParse(string? ocrText, out TimeSpan value) {
+  public static bool TryParse(string? ocrText, out TimeSpan value) =>
+    TryParse(ocrText, out value, out _);
+
+  /// <summary>
+  /// Same as the public overload. <paramref name="isThreePart"/> is true only when the time token
+  /// has three parts (h:m:s).
+  /// </summary>
+  internal static bool TryParse(string? ocrText, out TimeSpan value, out bool isThreePart) {
     value = default;
+    isThreePart = false;
     if (string.IsNullOrWhiteSpace(ocrText)) {
       return false;
     }
@@ -85,7 +93,9 @@ public static class CooldownDurationParser {
       }
     }
 
-    return TryBuild(dayText, hours, minutes, seconds, out value);
+    var built = TryBuild(dayText, hours, minutes, seconds, out value);
+    isThreePart = built && hasHours;
+    return built;
   }
 
   private static bool TryBuild(string dayText, long hours, long minutes, long seconds, out TimeSpan value) {

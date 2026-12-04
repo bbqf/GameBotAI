@@ -2,7 +2,7 @@
 
 **Feature Branch**: `220-ocr-positional-countdown`
 **Created**: 2026-12-04
-**Status**: Draft
+**Status**: Implemented
 **Input**: GitHub issue #444, "Extend the OCR countdown parser `hh:mm:ss-lenient` so that it reads three more forms of a garbled countdown and does not return a wrong value from a fragment". Closes #444. Follow-up to #442 (feature 219-ocr-colon-tolerant-countdown, PR #443).
 
 ## Background

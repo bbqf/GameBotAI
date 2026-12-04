@@ -128,6 +128,20 @@ public sealed class CooldownDurationParserTests {
     ms.Should().Be(new TimeSpan(0, 5, 30));
   }
 
+  [Theory]
+  [InlineData("02:39:34", true, true)]
+  [InlineData("06:22", true, false)]
+  [InlineData("01=06:22", true, false)]
+  [InlineData("1d", true, false)]
+  [InlineData("abc", false, false)]
+  public void ReportsWhetherTheTimeTokenHasThreeParts(string text, bool parsed, bool threePart) {
+    var publicResult = CooldownDurationParser.TryParse(text, out var expected);
+    CooldownDurationParser.TryParse(text, out var value, out var isThreePart).Should().Be(parsed);
+    publicResult.Should().Be(parsed);
+    isThreePart.Should().Be(threePart);
+    value.Should().Be(expected);
+  }
+
   [Fact]
   public void TakesTheFirstDurationToken() {
     CooldownDurationParser.TryParse("first 00:01:00 then 00:09:00", out var value).Should().BeTrue();
