@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- Step log of a sequence run that ends early (218-cancelled-run-step-log)
+  - **Change**: a run that ends at its time limit, by a stop, or by an exception keeps the step nodes, the step ids, and the condition traces of the steps that ended before the end. This is true in the own subtree of the run and in the queue segment. A loop that was in progress shows a failed record with the passes that started.
+  - **Not changed**: the root message, the time limit, and the log of runs that end normally.
+  - **Version**: the patch version is now 1.12.54.
 - Flaky test of the cancelled sequence log entry
   - **Change**: the integration test `CancelledRunClosesItsEntryInsteadOfLeavingItRunning` cancelled the run after a fixed 200 ms. On a slow CI machine, the cancel came before the run opened its log entry, and the test failed. Now the test cancels the run only after the entry is in the log.
   - **Not changed**: the product code.

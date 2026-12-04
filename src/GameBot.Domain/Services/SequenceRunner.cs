@@ -105,6 +105,11 @@ namespace GameBot.Domain.Services {
     /// firing entry's values. Defaults to <see cref="ParameterScope.Empty"/>, which reproduces the
     /// pre-feature behaviour exactly for every existing call site.
     /// </param>
+    /// <param name="resultObserver">
+    /// Optional. The runner calls it once, at the start of the run, with the result object. The caller
+    /// keeps the object, so it has the records of the steps that ended before an exception ends the run.
+    /// The runner does not call it when the sequence does not exist.
+    /// </param>
     /// <param name="ct">Cancellation token.</param>
     public async Task<SequenceExecutionResult> ExecuteAsync(
         string sequenceId,
@@ -115,6 +120,7 @@ namespace GameBot.Domain.Services {
         Func<SequenceActionPayload, CancellationToken, Task<ActionDispatchResult>>? actionDispatcher = null,
         ParameterScope? scope = null,
         bool dryRun = false,
+        Action<SequenceExecutionResult>? resultObserver = null,
         CancellationToken ct = default) {
       ArgumentNullException.ThrowIfNull(executeCommandAsync);
       var sequence = await _repository.GetAsync(sequenceId).ConfigureAwait(false);
@@ -139,6 +145,7 @@ namespace GameBot.Domain.Services {
           .Child(ParameterScopeLayers.Sequence, null, sequence.Parameters);
 
       var result = SequenceExecutionResult.Start(sequenceId);
+      resultObserver?.Invoke(result);
       if (_logger != null) LogSequenceStart(_logger, sequenceId, null);
 
       if (!string.IsNullOrWhiteSpace(sequence.EntryStepId) && sequence.FlowSteps.Count > 0) {
@@ -1635,27 +1642,37 @@ namespace GameBot.Domain.Services {
       var stepKey = LoopStepKey(step);
       var maxIterations = step.Loop?.MaxIterations ?? globalMaxIterations;
 
-      switch (step.Loop) {
-        case CountLoopConfig countCfg:
-          return await ExecuteCountLoopAsync(step, stepKey, countCfg,
-              executeCommandAsync, commandDispatcher, gateEvaluator, conditionEvaluator, interStepDelayRange,
-              stepOutcomes, result, sequenceId, actionDispatcher, scope, dryRun, ct).ConfigureAwait(false);
+      // Feature 218: an exception that leaves the loop (cancel, time limit, error) adds a Failed record
+      // for the loop, so the step log of a run that ends early shows the loop.
+      result.OpenLoop(stepKey);
+      try {
+        switch (step.Loop) {
+          case CountLoopConfig countCfg:
+            return await ExecuteCountLoopAsync(step, stepKey, countCfg,
+                executeCommandAsync, commandDispatcher, gateEvaluator, conditionEvaluator, interStepDelayRange,
+                stepOutcomes, result, sequenceId, actionDispatcher, scope, dryRun, ct).ConfigureAwait(false);
 
-        case WhileLoopConfig whileCfg:
-          return await ExecuteWhileLoopAsync(step, stepKey, whileCfg, maxIterations,
-              executeCommandAsync, commandDispatcher, gateEvaluator, conditionEvaluator, interStepDelayRange,
-              stepOutcomes, result, sequenceId, actionDispatcher, scope, dryRun, ct).ConfigureAwait(false);
+          case WhileLoopConfig whileCfg:
+            return await ExecuteWhileLoopAsync(step, stepKey, whileCfg, maxIterations,
+                executeCommandAsync, commandDispatcher, gateEvaluator, conditionEvaluator, interStepDelayRange,
+                stepOutcomes, result, sequenceId, actionDispatcher, scope, dryRun, ct).ConfigureAwait(false);
 
-        case RepeatUntilLoopConfig ruCfg:
-          return await ExecuteRepeatUntilLoopAsync(step, stepKey, ruCfg, maxIterations,
-              executeCommandAsync, commandDispatcher, gateEvaluator, conditionEvaluator, interStepDelayRange,
-              stepOutcomes, result, sequenceId, actionDispatcher, scope, dryRun, ct).ConfigureAwait(false);
+          case RepeatUntilLoopConfig ruCfg:
+            return await ExecuteRepeatUntilLoopAsync(step, stepKey, ruCfg, maxIterations,
+                executeCommandAsync, commandDispatcher, gateEvaluator, conditionEvaluator, interStepDelayRange,
+                stepOutcomes, result, sequenceId, actionDispatcher, scope, dryRun, ct).ConfigureAwait(false);
 
-        default:
-          result.AddStep(stepKey, 0, "Failed", message: $"Loop step '{stepKey}' has missing or unknown loop configuration.");
-          result.Fail($"Loop step '{stepKey}' has missing or unknown loop configuration.");
-          stepOutcomes[stepKey] = "failed";
-          return true;
+          default:
+            result.DiscardOpenLoop(stepKey);
+            result.AddStep(stepKey, 0, "Failed", message: $"Loop step '{stepKey}' has missing or unknown loop configuration.");
+            result.Fail($"Loop step '{stepKey}' has missing or unknown loop configuration.");
+            stepOutcomes[stepKey] = "failed";
+            return true;
+        }
+      }
+      catch (Exception) when (result.IsLoopOpen(stepKey)) {
+        result.CloseLoopOnEarlyEnd(stepKey);
+        throw;
       }
     }
 
@@ -1683,6 +1700,7 @@ namespace GameBot.Domain.Services {
 
       for (var i = 0; i < cfg.Count; i++) {
         ct.ThrowIfCancellationRequested();
+        result.NoteLoopPassStarted(stepKey);
 
         if (i > 0 && priorIterationExecutedSteps) {
           var interStepDelay = SampleInterStepDelay(interStepDelayRange);
@@ -1773,6 +1791,7 @@ namespace GameBot.Domain.Services {
         }
 
         iterations++;
+        result.NoteLoopPassStarted(stepKey);
         if (iterations > maxIterations) {
           if (cfg.ExitOnMaxIterations) {
             var gaveUp = $"Loop '{stepKey}' gave up after {maxIterations} iterations with its condition still true.";
@@ -1846,6 +1865,7 @@ namespace GameBot.Domain.Services {
         }
 
         iterations++;
+        result.NoteLoopPassStarted(stepKey);
 
         var iterCtx = scope.WithIteration(iterations);
         var (earlyStop, breakTriggered, stepCount, iterBrokeVia) = await ExecuteLoopBodyAsync(
@@ -3013,6 +3033,67 @@ namespace GameBot.Domain.Services {
       });
     }
 
+    private readonly List<(string StepKey, int PassesStarted)> _openLoops = new();
+
+    /// <summary>Marks a loop as in progress. The loop has no record until it ends or the run ends early.</summary>
+    internal void OpenLoop(string stepKey) {
+      _openLoops.Add((stepKey, 0));
+    }
+
+    /// <summary>Counts a new pass for the last open loop with the given key.</summary>
+    internal void NoteLoopPassStarted(string stepKey) {
+      var index = FindOpenLoop(stepKey);
+      if (index < 0) {
+        return;
+      }
+
+      _openLoops[index] = (stepKey, _openLoops[index].PassesStarted + 1);
+    }
+
+    /// <summary>Returns <c>true</c> when a loop with the given key is in progress.</summary>
+    internal bool IsLoopOpen(string stepKey) => FindOpenLoop(stepKey) >= 0;
+
+    /// <summary>Removes the open mark of the last loop with the given key. Does nothing when no mark exists.</summary>
+    internal void DiscardOpenLoop(string stepKey) {
+      var index = FindOpenLoop(stepKey);
+      if (index >= 0) {
+        _openLoops.RemoveAt(index);
+      }
+    }
+
+    /// <summary>
+    /// Adds a Failed record for a loop that was in progress when the run ended early. The record
+    /// lists the passes that started.
+    /// </summary>
+    internal void CloseLoopOnEarlyEnd(string stepKey) {
+      var index = FindOpenLoop(stepKey);
+      if (index < 0) {
+        return;
+      }
+
+      var passes = _openLoops[index].PassesStarted;
+      _openLoops.RemoveAt(index);
+      var iterResults = new List<LoopIterResult>(passes);
+      for (var pass = 1; pass <= passes; pass++) {
+        iterResults.Add(new LoopIterResult { IterationIndex = pass, BreakTriggered = false, StepCount = 0 });
+      }
+
+      var message = passes == 0
+          ? $"Loop '{stepKey}' stopped before its first pass because the run ended early."
+          : $"Loop '{stepKey}' stopped during pass {passes} because the run ended early.";
+      AddLoopStep(stepKey, "Failed", iterResults, message);
+    }
+
+    private int FindOpenLoop(string stepKey) {
+      for (var index = _openLoops.Count - 1; index >= 0; index--) {
+        if (string.Equals(_openLoops[index].StepKey, stepKey, StringComparison.Ordinal)) {
+          return index;
+        }
+      }
+
+      return -1;
+    }
+
     public void SetInterStepDelayForLatestStep(int delayMs) {
       if (_steps.Count == 0) {
         return;
@@ -3029,6 +3110,7 @@ namespace GameBot.Domain.Services {
         LoopExitReason? exitReason = null,
         string? conditionType = null,
         string? conditionResult = null) {
+      DiscardOpenLoop(stepId);
       _steps.Add(new StepResult {
         CommandId = stepId,
         Status = status,

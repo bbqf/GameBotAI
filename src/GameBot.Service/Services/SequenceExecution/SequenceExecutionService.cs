@@ -204,6 +204,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     public string? ExecutionId { get; set; }
     public string? SequenceId { get; set; }
     public string? SequenceName { get; set; }
+
+    /// <summary>The result of the run. It has the records of the steps that ended before an early end (feature 218).</summary>
+    public SequenceExecutionResult? PartialResult { get; set; }
   }
 
   /// <summary>
@@ -229,6 +232,21 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
       : cancelled
         ? $"Sequence '{name}' was cancelled before it finished."
         : $"Sequence '{name}' ended early: {ex.GetType().Name}: {ex.Message}";
+    var details = new List<ExecutionDetailItem> {
+      new("sequence", summary, null, "normal")
+    };
+    // Feature 218: the steps that ended before the early end keep their records. A failure here must
+    // not hide the root entry, so the entry keeps its summary only.
+    if (opened.PartialResult is not null) {
+      try {
+        var built = await BuildStepDetailItemsAsync(
+          opened.SequenceId ?? string.Empty, opened.PartialResult, CancellationToken.None).ConfigureAwait(false);
+        details.AddRange(built.StepItems);
+      }
+      catch (Exception buildEx) {
+        if (_logger is not null) SequenceExecutionLog.PartialStepLogFailed(_logger, opened.ExecutionId!, buildEx);
+      }
+    }
     try {
       await _executionLogService.LogSequenceFinalizeAsync(
         opened.ExecutionId!,
@@ -243,9 +261,7 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
           CancellationReason = timeLimitMs is null ? null : ExecutionCancellationReasons.SequenceTimeLimit,
           TimeLimitMs = timeLimitMs
         },
-        details: new[] {
-          new ExecutionDetailItem("sequence", summary, null, "normal")
-        },
+        details: details,
         CancellationToken.None).ConfigureAwait(false);
     }
     catch (Exception logEx) {
@@ -354,104 +370,17 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     }
   }
 
-  private async Task<SequenceExecutionResult> ExecuteCoreAsync(
+  /// <summary>
+  /// Builds the step detail items of a run from its result: one item for each step record, then one for each
+  /// condition trace. The normal finalize and the finalize of a run that ends early both use it, so the step
+  /// records have the same form in both cases (feature 218).
+  /// </summary>
+  private async Task<(string SequenceName, List<ExecutionDetailItem> StepItems, int CommandStepCount)> BuildStepDetailItemsAsync(
       string sequenceId,
-      string? sessionId,
-      ExecutionLogContext? parentContext,
-      GameBot.Domain.Parameters.ParameterScope scope,
-      OpenSequenceEntry opened,
-      bool dryRun,
+      SequenceExecutionResult res,
       CancellationToken ct) {
-    // Feature 079: bind this whole execution flow to the caller's device, so every screen observation
-    // made anywhere beneath it resolves against that device. No session (an unbound, ad-hoc run) means
-    // no context, and consumers fall back to the single-running-session rule.
-    using var deviceScope = string.IsNullOrWhiteSpace(sessionId) || _deviceContext is null
-      ? null
-      : _deviceContext.Push(GameBot.Domain.Sessions.DeviceContext.For(
-          sessionId!, _sessionManager.GetSession(sessionId!)?.DeviceSerial));
-    using var runContext = PushRunContext(_lastRunEvaluator, sequenceId, parentContext?.OriginatingQueueId, dryRun);
-    // An ad-hoc run with no session id uses the only running session, the same rule as the action steps.
-    string? ocrSessionId = null;
-    if (!dryRun && _ocrTextReader is not null) {
-      _ = TryResolveSessionId(sessionId, "ocrText", out ocrSessionId, out _);
-    }
-    using var ocrScope = PushOcrScope(_ocrTextReader, ocrSessionId, dryRun);
-    // Feature 197: the steps of this run do not use a stale frame.
-    using var frameScope = OperatingSystem.IsWindows() ? PushFrameReadScope(sessionId, dryRun) : null;
-
-    // Create the in-progress root entry up front so invoked commands can be linked to it
-    // (and the sequence shows as a single top-level entry while it runs). When a parent
-    // context is supplied (e.g. a queue run), the sequence is nested under it instead.
-    var startSequence = await _sequenceRepository.GetAsync(sequenceId).ConfigureAwait(false);
-    var startSequenceName = startSequence?.Name ?? sequenceId;
-    var rootExecutionId = parentContext is null
-      ? await _executionLogService.LogSequenceStartAsync(sequenceId, startSequenceName, ct).ConfigureAwait(false)
-      : await _executionLogService.LogSequenceStartAsync(sequenceId, startSequenceName, parentContext, ct).ConfigureAwait(false);
-    // Publish the open entry so an abort further down can still close it.
-    opened.ExecutionId = rootExecutionId;
-    opened.SequenceId = sequenceId;
-    opened.SequenceName = startSequenceName;
-    // Feature 142: the lookup results of a quiz step live as long as this run. The slot is removed at the end.
-    using var quizSlot = _quizKeeper?.Open(rootExecutionId);
-    var childRootExecutionId = string.IsNullOrWhiteSpace(parentContext?.RootExecutionId) ? rootExecutionId : parentContext!.RootExecutionId!;
-    var childDepth = (parentContext?.Depth ?? 0) + 1;
-    var childInvocationIndex = 0;
-    // Origin of this firing: the queue run that launched it, propagated through nesting (FR-018).
-    // Non-empty ⇒ a self-reschedule action can schedule into that run; empty ⇒ no-op success (FR-011).
-    var originatingQueueId = parentContext?.OriginatingQueueId;
-    // When this firing was itself produced by a self-reschedule, carry the originating action id so
-    // the extra firing is attributable in the execution log (feature 065, FR-014).
-    var selfRescheduleOriginActionId = parentContext?.SelfRescheduleOriginActionId;
-
-    // Invokes one command step and reports whether its input actually reached the device, so the
-    // runner can record an honest outcome instead of assuming "executed" whenever nothing threw.
-    async Task<GameBot.Domain.Services.CommandDispatchOutcome> DispatchCommandAsync(string commandId, GameBot.Domain.Parameters.ParameterScope stepScope) {
-      // Feature 082 (FR-002/FR-006/FR-010): a dry-run still confirms the commandId resolves to a
-      // real command — the same "stale reference" cost the referenced command's existence check
-      // avoids in a real run — but never reaches ForceExecuteDetailedAsync/CommandExecutor, so no
-      // real dispatch is attempted either way.
-      if (dryRun) {
-        var command = await _commandRepository.GetAsync(commandId, ct).ConfigureAwait(false);
-        if (command is null) {
-          throw new InvalidOperationException($"Command '{commandId}' was not found; the sequence step references a missing command.");
-        }
-        return new GameBot.Domain.Services.CommandDispatchOutcome(false, null, SkippedDryRun: true);
-      }
-
-      {
-        var childContext = new ExecutionLogContext {
-          ParentExecutionId = rootExecutionId,
-          RootExecutionId = childRootExecutionId,
-          Depth = childDepth,
-          SequenceIndex = ++childInvocationIndex,
-          SequenceId = sequenceId,
-          SequenceLabel = startSequenceName,
-          OriginatingQueueId = originatingQueueId
-        };
-        return await DispatchCommandCoreAsync(sessionId, commandId, stepScope, childContext, null, ct).ConfigureAwait(false);
-      }
-    }
-
-    var res = await _runner.ExecuteAsync(
-      sequenceId,
-      // Never reached in production — the runner prefers the dispatcher below — but kept a real
-      // call rather than a throwing stub so the legacy contract stays honest.
-      async (commandId, stepScope) => await DispatchCommandAsync(commandId, stepScope).ConfigureAwait(false),
-      commandDispatcher: DispatchCommandAsync,
-      gateEvaluator: EvaluateGate,
-      conditionEvaluator: (cond, token) => EvaluateConditionAsync(cond, dryRun, token),
-      ct: ct,
-      scope: scope,
-      dryRun: dryRun,
-      // Feature 116: send the scope that the caller gave this run (before the runner adds the
-      // sequence layer), so that a run that reschedule-self books uses the same scope.
-      // Feature 125: the id of this execution is the run key of the Timer bookings that it makes.
-      actionDispatcher: (action, token) => DispatchActionAsync(action, sequenceId, originatingQueueId, sessionId, scope, rootExecutionId, token)
-    ).ConfigureAwait(false);
-
     var sequence = await _sequenceRepository.GetAsync(sequenceId).ConfigureAwait(false);
     var sequenceName = sequence?.Name ?? sequenceId;
-    var status = RunStatusText(res);
     var flattenedSequenceSteps = FlattenSequenceSteps(sequence?.Steps ?? Array.Empty<SequenceStep>()).ToArray();
     var sequenceStepsByCommandId = flattenedSequenceSteps
       .Where(step => !string.IsNullOrWhiteSpace(step.CommandId))
@@ -475,32 +404,8 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
         commandNamesById[commandId] = command.Name;
       }
     }
-
-    var commandSteps = res.Steps.Where(s => s.LoopIterations is null).ToList();
-    var detailItems = new List<ExecutionDetailItem> {
-      new(
-        "sequence",
-        $"Executed commands: {string.Join(",", commandSteps.Select(s => s.CommandId).Take(10))}",
-        new Dictionary<string, object?> {
-          ["executedCount"] = commandSteps.Count,
-          // feature 065: mark firings produced by a self-reschedule so they are attributable (FR-014).
-          ["selfRescheduleOrigin"] = string.IsNullOrWhiteSpace(selfRescheduleOriginActionId) ? null : true,
-          ["selfRescheduleOriginActionId"] = selfRescheduleOriginActionId,
-          // Feature 214: the resolved text of the goal-reached step.
-          ["goalMessage"] = res.IsGoalReached ? res.GoalMessage : null
-        },
-        "normal")
-    };
-    if (!string.IsNullOrWhiteSpace(selfRescheduleOriginActionId)) {
-      detailItems.Add(new ExecutionDetailItem(
-        "note",
-        $"Scheduled by self-reschedule (origin action {selfRescheduleOriginActionId}).",
-        new Dictionary<string, object?> {
-          ["selfRescheduleOrigin"] = true,
-          ["selfRescheduleOriginActionId"] = selfRescheduleOriginActionId
-        },
-        "normal"));
-    }
+    var detailItems = new List<ExecutionDetailItem>();
+    var commandStepCount = res.Steps.Count(s => s.LoopIterations is null);
 
     var stepOrder = 1;
     foreach (var step in res.Steps) {
@@ -771,6 +676,137 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
         },
         "normal"));
     }
+
+    return (sequenceName, detailItems, commandStepCount);
+  }
+
+  private async Task<SequenceExecutionResult> ExecuteCoreAsync(
+      string sequenceId,
+      string? sessionId,
+      ExecutionLogContext? parentContext,
+      GameBot.Domain.Parameters.ParameterScope scope,
+      OpenSequenceEntry opened,
+      bool dryRun,
+      CancellationToken ct) {
+    // Feature 079: bind this whole execution flow to the caller's device, so every screen observation
+    // made anywhere beneath it resolves against that device. No session (an unbound, ad-hoc run) means
+    // no context, and consumers fall back to the single-running-session rule.
+    using var deviceScope = string.IsNullOrWhiteSpace(sessionId) || _deviceContext is null
+      ? null
+      : _deviceContext.Push(GameBot.Domain.Sessions.DeviceContext.For(
+          sessionId!, _sessionManager.GetSession(sessionId!)?.DeviceSerial));
+    using var runContext = PushRunContext(_lastRunEvaluator, sequenceId, parentContext?.OriginatingQueueId, dryRun);
+    // An ad-hoc run with no session id uses the only running session, the same rule as the action steps.
+    string? ocrSessionId = null;
+    if (!dryRun && _ocrTextReader is not null) {
+      _ = TryResolveSessionId(sessionId, "ocrText", out ocrSessionId, out _);
+    }
+    using var ocrScope = PushOcrScope(_ocrTextReader, ocrSessionId, dryRun);
+    // Feature 197: the steps of this run do not use a stale frame.
+    using var frameScope = OperatingSystem.IsWindows() ? PushFrameReadScope(sessionId, dryRun) : null;
+
+    // Create the in-progress root entry up front so invoked commands can be linked to it
+    // (and the sequence shows as a single top-level entry while it runs). When a parent
+    // context is supplied (e.g. a queue run), the sequence is nested under it instead.
+    var startSequence = await _sequenceRepository.GetAsync(sequenceId).ConfigureAwait(false);
+    var startSequenceName = startSequence?.Name ?? sequenceId;
+    var rootExecutionId = parentContext is null
+      ? await _executionLogService.LogSequenceStartAsync(sequenceId, startSequenceName, ct).ConfigureAwait(false)
+      : await _executionLogService.LogSequenceStartAsync(sequenceId, startSequenceName, parentContext, ct).ConfigureAwait(false);
+    // Publish the open entry so an abort further down can still close it.
+    opened.ExecutionId = rootExecutionId;
+    opened.SequenceId = sequenceId;
+    opened.SequenceName = startSequenceName;
+    // Feature 142: the lookup results of a quiz step live as long as this run. The slot is removed at the end.
+    using var quizSlot = _quizKeeper?.Open(rootExecutionId);
+    var childRootExecutionId = string.IsNullOrWhiteSpace(parentContext?.RootExecutionId) ? rootExecutionId : parentContext!.RootExecutionId!;
+    var childDepth = (parentContext?.Depth ?? 0) + 1;
+    var childInvocationIndex = 0;
+    // Origin of this firing: the queue run that launched it, propagated through nesting (FR-018).
+    // Non-empty ⇒ a self-reschedule action can schedule into that run; empty ⇒ no-op success (FR-011).
+    var originatingQueueId = parentContext?.OriginatingQueueId;
+    // When this firing was itself produced by a self-reschedule, carry the originating action id so
+    // the extra firing is attributable in the execution log (feature 065, FR-014).
+    var selfRescheduleOriginActionId = parentContext?.SelfRescheduleOriginActionId;
+
+    // Invokes one command step and reports whether its input actually reached the device, so the
+    // runner can record an honest outcome instead of assuming "executed" whenever nothing threw.
+    async Task<GameBot.Domain.Services.CommandDispatchOutcome> DispatchCommandAsync(string commandId, GameBot.Domain.Parameters.ParameterScope stepScope) {
+      // Feature 082 (FR-002/FR-006/FR-010): a dry-run still confirms the commandId resolves to a
+      // real command — the same "stale reference" cost the referenced command's existence check
+      // avoids in a real run — but never reaches ForceExecuteDetailedAsync/CommandExecutor, so no
+      // real dispatch is attempted either way.
+      if (dryRun) {
+        var command = await _commandRepository.GetAsync(commandId, ct).ConfigureAwait(false);
+        if (command is null) {
+          throw new InvalidOperationException($"Command '{commandId}' was not found; the sequence step references a missing command.");
+        }
+        return new GameBot.Domain.Services.CommandDispatchOutcome(false, null, SkippedDryRun: true);
+      }
+
+      {
+        var childContext = new ExecutionLogContext {
+          ParentExecutionId = rootExecutionId,
+          RootExecutionId = childRootExecutionId,
+          Depth = childDepth,
+          SequenceIndex = ++childInvocationIndex,
+          SequenceId = sequenceId,
+          SequenceLabel = startSequenceName,
+          OriginatingQueueId = originatingQueueId
+        };
+        return await DispatchCommandCoreAsync(sessionId, commandId, stepScope, childContext, null, ct).ConfigureAwait(false);
+      }
+    }
+
+    var res = await _runner.ExecuteAsync(
+      sequenceId,
+      // Never reached in production — the runner prefers the dispatcher below — but kept a real
+      // call rather than a throwing stub so the legacy contract stays honest.
+      async (commandId, stepScope) => await DispatchCommandAsync(commandId, stepScope).ConfigureAwait(false),
+      commandDispatcher: DispatchCommandAsync,
+      gateEvaluator: EvaluateGate,
+      conditionEvaluator: (cond, token) => EvaluateConditionAsync(cond, dryRun, token),
+      ct: ct,
+      scope: scope,
+      dryRun: dryRun,
+      // Feature 218: keep the result, so a run that ends early still has its step records.
+      resultObserver: r => opened.PartialResult = r,
+      // Feature 116: send the scope that the caller gave this run (before the runner adds the
+      // sequence layer), so that a run that reschedule-self books uses the same scope.
+      // Feature 125: the id of this execution is the run key of the Timer bookings that it makes.
+      actionDispatcher: (action, token) => DispatchActionAsync(action, sequenceId, originatingQueueId, sessionId, scope, rootExecutionId, token)
+    ).ConfigureAwait(false);
+
+    var (sequenceName, stepItems, _) = await BuildStepDetailItemsAsync(sequenceId, res, ct).ConfigureAwait(false);
+    var status = RunStatusText(res);
+
+    var commandSteps = res.Steps.Where(s => s.LoopIterations is null).ToList();
+    var detailItems = new List<ExecutionDetailItem> {
+      new(
+        "sequence",
+        $"Executed commands: {string.Join(",", commandSteps.Select(s => s.CommandId).Take(10))}",
+        new Dictionary<string, object?> {
+          ["executedCount"] = commandSteps.Count,
+          // feature 065: mark firings produced by a self-reschedule so they are attributable (FR-014).
+          ["selfRescheduleOrigin"] = string.IsNullOrWhiteSpace(selfRescheduleOriginActionId) ? null : true,
+          ["selfRescheduleOriginActionId"] = selfRescheduleOriginActionId,
+          // Feature 214: the resolved text of the goal-reached step.
+          ["goalMessage"] = res.IsGoalReached ? res.GoalMessage : null
+        },
+        "normal")
+    };
+    if (!string.IsNullOrWhiteSpace(selfRescheduleOriginActionId)) {
+      detailItems.Add(new ExecutionDetailItem(
+        "note",
+        $"Scheduled by self-reschedule (origin action {selfRescheduleOriginActionId}).",
+        new Dictionary<string, object?> {
+          ["selfRescheduleOrigin"] = true,
+          ["selfRescheduleOriginActionId"] = selfRescheduleOriginActionId
+        },
+        "normal"));
+    }
+
+    detailItems.AddRange(stepItems);
 
     var elapsedTimeLimitMs = ElapsedTimeLimitMs(status);
     var summaryPrefix = res.IsGoalReached
@@ -1585,6 +1621,9 @@ internal static partial class SequenceExecutionLog {
   [LoggerMessage(EventId = 1130, Level = LogLevel.Warning, Message = "Could not close abandoned sequence execution-log entry {ExecutionId}; it will keep reading as running")]
   public static partial void AbandonedFinalizeFailed(ILogger logger, string ExecutionId, Exception ex);
 
-  [LoggerMessage(EventId = 1137, Level = LogLevel.Warning, Message = "Sequence {SequenceId} could not cancel its pending bookings in queue {QueueId}. The step has the outcome failed and the run continues.")]
+  [LoggerMessage(EventId = 1177, Level = LogLevel.Warning, Message = "Could not write the step log of the sequence entry {ExecutionId} that ended early; the entry keeps its summary only.")]
+  public static partial void PartialStepLogFailed(ILogger logger, string ExecutionId, Exception ex);
+
+  [LoggerMessage(EventId = 1137,Level = LogLevel.Warning, Message = "Sequence {SequenceId} could not cancel its pending bookings in queue {QueueId}. The step has the outcome failed and the run continues.")]
   public static partial void CancelSelfFailed(ILogger logger, string SequenceId, string QueueId, Exception ex);
 }

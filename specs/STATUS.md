@@ -236,6 +236,7 @@ Status vocabulary:
 | 215 | Alerts event stream: a table of each alert message that the worker decides to send, with filters, sort, and retention | Implemented |
 | 216 | Clear the alert list: a "Clear list" button on the Alerts page and `DELETE /api/alerts/events` | Implemented |
 | 217 | Running queue edits save at once on the desktop, and the service applies template changes to the running queue by itself | Implemented |
+| 218 | Keep the step log of a sequence run that ends early (time limit, stop, or exception) | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |
