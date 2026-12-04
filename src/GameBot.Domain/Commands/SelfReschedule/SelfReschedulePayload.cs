@@ -192,11 +192,22 @@ public sealed class SelfReschedulePayload {
       }
     }
 
+    string? parser = null;
+    if (reader.TryGetString("parser", out var parserRaw) && !string.IsNullOrWhiteSpace(parserRaw)) {
+      if (!OcrDurationParsers.TryGetName(parserRaw, out var canonical)) {
+        error = $"ocrOffset.parser '{parserRaw}' is not known. Supported parsers: "
+          + $"{string.Join(", ", OcrDurationParsers.Names)}.";
+        return false;
+      }
+      parser = canonical;
+    }
+
     result = new SelfRescheduleOcrOffset {
       Region = new OcrOffsetRegion(x, y, width, height),
       Fallback = fallback,
       Min = min,
-      Max = max
+      Max = max,
+      Parser = parser
     };
     return true;
   }

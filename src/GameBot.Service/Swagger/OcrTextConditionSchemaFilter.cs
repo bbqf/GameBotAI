@@ -31,7 +31,7 @@ internal sealed class OcrTextConditionSchemaFilter : ISchemaFilter {
       + "1 second. Set exactly one of expected and pattern. It can hold {{name}} placeholders of sequence "
       + "parameters. The run puts each value in the pattern with no escape. Write {{{name}}} to get the value "
       + "between literal braces, for example (Gathering.*){{{count}}}.",
-    ["parser"] = "Optional. A parser name: hh:mm:ss. The name is not case-sensitive, and the service stores the "
+    ["parser"] = "Optional. " + OcrParserDescriptions.ParserField + " The service stores the "
       + "lower-case name. The compare then uses the parsed text. Only the sequence endpoint checks the name.",
     ["negate"] = "When true, the result is inverted."
   };

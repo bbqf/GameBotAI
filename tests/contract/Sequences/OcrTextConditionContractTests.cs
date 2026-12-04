@@ -99,7 +99,23 @@ public sealed class OcrTextConditionContractTests {
 
     var response = await Client(app).PostAsJsonAsync("/api/sequences", Payload(new { type = "ocrText", region = Region, expected = "0", parser = "mm:ss" }));
 
-    (await ErrorsAsync(response)).Should().Contain("parser").And.Contain("hh:mm:ss");
+    (await ErrorsAsync(response)).Should().Contain("parser").And.Contain("hh:mm:ss, hh:mm:ss-lenient");
+  }
+
+  [Fact] // issue #442
+  public async Task AnUpperCaseLenientParserIsStoredWithTheCanonicalName() {
+    using var app = CreateFactory();
+    var client = Client(app);
+
+    var create = await client.PostAsJsonAsync("/api/sequences", Payload(new { type = "ocrText", region = Region, expected = "00:21:20", parser = "HH:MM:SS-LENIENT" }));
+    var body = await create.Content.ReadAsStringAsync();
+    create.StatusCode.Should().Be(HttpStatusCode.Created, body);
+    var id = JsonDocument.Parse(body).RootElement.GetProperty("id").GetString();
+
+    var read = JsonDocument.Parse(await client.GetStringAsync(new Uri($"/api/sequences/{id}", UriKind.Relative)))
+      .RootElement.GetProperty("steps")[0].GetProperty("condition");
+
+    read.GetProperty("parser").GetString().Should().Be("hh:mm:ss-lenient");
   }
 
   [Fact]

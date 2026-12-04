@@ -147,6 +147,55 @@ public sealed class SelfRescheduleActionContractTests {
     ocr.GetProperty("fallback").GetString().Should().Be("00:06:00");
   }
 
+  private static object OcrParserBody(string name, string parser) => new {
+    name,
+    version = 1,
+    steps = new object[] {
+      new {
+        stepId = "reschedule",
+        stepType = "Action",
+        primitiveAction = new {
+          type = "reschedule-self",
+          schemaVersion = "1",
+          payload = new {
+            option = "Timer",
+            ocrOffset = new {
+              region = new { x = 10, y = 20, width = 120, height = 40 },
+              fallback = "00:06:00",
+              parser
+            }
+          }
+        }
+      }
+    }
+  };
+
+  [Fact] // issue #442
+  public async Task OcrOffsetLenientParserRoundTrips() {
+    using var app = CreateFactory();
+    var client = AuthedClient(app);
+
+    var createResponse = await client.PostAsJsonAsync("/api/sequences", OcrParserBody("self-reschedule-ocr-lenient", "hh:mm:ss-lenient")).ConfigureAwait(false);
+    createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+    var created = await createResponse.Content.ReadFromJsonAsync<JsonElement>().ConfigureAwait(false);
+
+    var getResponse = await client.GetAsync(new Uri($"/api/sequences/{created.GetProperty("id").GetString()}", UriKind.Relative)).ConfigureAwait(false);
+    var fetched = await getResponse.Content.ReadFromJsonAsync<JsonElement>().ConfigureAwait(false);
+    fetched.GetProperty("steps")[0].GetProperty("primitiveAction").GetProperty("payload")
+      .GetProperty("ocrOffset").GetProperty("parser").GetString().Should().Be("hh:mm:ss-lenient");
+  }
+
+  [Fact] // issue #442
+  public async Task OcrOffsetUnknownParserIsRejected() {
+    using var app = CreateFactory();
+    var client = AuthedClient(app);
+
+    var response = await client.PostAsJsonAsync("/api/sequences", OcrParserBody("self-reschedule-ocr-bogus", "bogus")).ConfigureAwait(false);
+
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    (await response.Content.ReadAsStringAsync().ConfigureAwait(false)).Should().Contain("ocrOffset.parser 'bogus' is not known");
+  }
+
   [Fact]
   public async Task OcrOffsetOnNonTimerOptionIsRejected() {
     using var app = CreateFactory();

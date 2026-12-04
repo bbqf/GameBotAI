@@ -109,6 +109,19 @@ public sealed class OcrReadContractTests {
     json.GetProperty("parseFailureReason").GetString().Should().Be("text did not parse as hh:mm:ss");
   }
 
+  [Fact]
+  public async Task LenientParserReadsMisreadColons() {
+    using var host = HostWithSession();
+    host.Ocr.Text = "00745719)";
+
+    var resp = await host.PostAsync(new { serial = "emu-ocr-1", region = OcrReadTestHost.Region(), parser = "hh:mm:ss-lenient" });
+
+    resp.StatusCode.Should().Be(HttpStatusCode.OK);
+    var json = await OcrReadTestHost.ReadJsonAsync(resp);
+    json.GetProperty("parser").GetString().Should().Be("hh:mm:ss-lenient");
+    json.GetProperty("parsed").GetProperty("value").GetString().Should().Be("00:45:19");
+  }
+
   // ---- US4: errors ----
 
   private static async Task AssertError(System.Net.Http.HttpResponseMessage resp, HttpStatusCode status, string code) {
@@ -135,7 +148,7 @@ public sealed class OcrReadContractTests {
     using var host = HostWithSession();
     var resp = await host.PostAsync(new { serial = "emu-ocr-1", region = OcrReadTestHost.Region(), parser = "nope" });
     await AssertError(resp, HttpStatusCode.BadRequest, "unknown_parser");
-    (await OcrReadTestHost.ReadJsonAsync(resp)).GetProperty("message").GetString().Should().Contain("hh:mm:ss");
+    (await OcrReadTestHost.ReadJsonAsync(resp)).GetProperty("message").GetString().Should().Contain("hh:mm:ss, hh:mm:ss-lenient");
   }
 
   [Theory]

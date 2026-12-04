@@ -9,7 +9,8 @@ namespace GameBot.Service.Services.SequenceExecution;
 
 /// <summary>
 /// Real <see cref="IOcrOffsetResolver"/> (feature 068): captures the session frame, crops the
-/// configured region, OCR-reads it, parses a duration, and bounds-checks it. Any failure — no
+/// configured region, OCR-reads it, parses a duration with the parser of the spec (hh:mm:ss by
+/// default), and bounds-checks it. Any failure — no
 /// session, no capture, region off-frame, OCR error/empty, unparseable, or out of bounds — yields
 /// the spec's static fallback with a reason (FR-005/FR-006); it never throws.
 /// </summary>
@@ -47,7 +48,7 @@ internal sealed class OcrOffsetResolver : IOcrOffsetResolver {
         return Fallback(spec, "ocr-empty", text ?? string.Empty);
       }
 
-      if (!CooldownDurationParser.TryParse(text, out var parsed)) {
+      if (!OcrDurationParsers.TryParse(spec.Parser ?? OcrDurationParsers.HhMmSs, text, out var parsed)) {
         return Fallback(spec, "parse-failed", text);
       }
 

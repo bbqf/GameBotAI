@@ -111,7 +111,7 @@ public static class CooldownDurationParser {
 
   // Replaces the common OCR letter/digit confusions that appear inside timer glyphs. Only affects
   // the extracted numeric token because the regex still requires digits + colons around them.
-  private static string NormalizeDigits(string text) {
+  internal static string NormalizeDigits(string text) {
     Span<char> buffer = text.Length <= 256 ? stackalloc char[text.Length] : new char[text.Length];
     for (var i = 0; i < text.Length; i++) {
       buffer[i] = text[i] switch {

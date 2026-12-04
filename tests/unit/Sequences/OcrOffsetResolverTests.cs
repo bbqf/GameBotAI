@@ -36,12 +36,13 @@ public sealed class OcrOffsetResolverTests {
 
   private static SelfRescheduleOcrOffset Spec(
       TimeSpan? min = null, TimeSpan? max = null, TimeSpan? fallback = null,
-      int x = 0, int y = 0, int w = 120, int h = 40) =>
+      int x = 0, int y = 0, int w = 120, int h = 40, string? parser = null) =>
     new() {
       Region = new OcrOffsetRegion(x, y, w, h),
       Fallback = fallback ?? TimeSpan.FromMinutes(6),
       Min = min ?? TimeSpan.FromSeconds(1),
-      Max = max ?? TimeSpan.FromHours(24)
+      Max = max ?? TimeSpan.FromHours(24),
+      Parser = parser
     };
 
   private static OcrOffsetResolver Resolver(ISessionFrameSource frames, ITextOcr ocr) =>
@@ -160,6 +161,42 @@ public sealed class OcrOffsetResolverTests {
     var res = Resolver(new FakeFrameSource(), new FakeOcr("1d 23:29:10")).Resolve("sess", Spec());
     res.Source.Should().Be(OcrOffsetSource.Fallback);
     res.Reason.Should().Be("out-of-bounds");
+  }
+
+  [Theory]
+  [InlineData("00721720)", 0, 21, 20)]
+  [InlineData("(00722700)", 0, 22, 0)]
+  [InlineData("01705705)", 1, 5, 5)]
+  [InlineData("00745719)", 0, 45, 19)]
+  [InlineData("02:39:34", 2, 39, 34)]
+  public void LenientParserReadsMisreadColons(string text, int hours, int minutes, int seconds) {
+    var res = Resolver(new FakeFrameSource(), new FakeOcr(text))
+      .Resolve("sess", Spec(parser: "hh:mm:ss-lenient"));
+    res.Source.Should().Be(OcrOffsetSource.Ocr);
+    res.EffectiveOffset.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Fact]
+  public void LenientParserRefusesADigitInTheColonPlace() {
+    var res = Resolver(new FakeFrameSource(), new FakeOcr("00121720"))
+      .Resolve("sess", Spec(parser: "hh:mm:ss-lenient"));
+    res.Source.Should().Be(OcrOffsetSource.Fallback);
+    res.Reason.Should().Be("parse-failed");
+  }
+
+  [Fact]
+  public void LenientValueAboveMaxFallsBack() {
+    var res = Resolver(new FakeFrameSource(), new FakeOcr("01705705)"))
+      .Resolve("sess", Spec(max: TimeSpan.FromHours(1), parser: "hh:mm:ss-lenient"));
+    res.Source.Should().Be(OcrOffsetSource.Fallback);
+    res.Reason.Should().Be("out-of-bounds");
+  }
+
+  [Fact]
+  public void DefaultParserDoesNotReadMisreadColons() {
+    var res = Resolver(new FakeFrameSource(), new FakeOcr("00721720)")).Resolve("sess", Spec());
+    res.Source.Should().Be(OcrOffsetSource.Fallback);
+    res.Reason.Should().Be("parse-failed");
   }
 
   [Fact]

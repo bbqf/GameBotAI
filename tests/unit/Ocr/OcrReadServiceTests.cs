@@ -248,6 +248,32 @@ public sealed class OcrReadServiceTests {
     outcome.Response.ParseFailureReason.Should().Be("text did not parse as hh:mm:ss");
   }
 
+  [Fact]
+  public void LenientParseGivesParsedValue() {
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("01705705)")).Read(Req(parser: "hh:mm:ss-lenient"));
+
+    outcome.Status.Should().Be(200);
+    outcome.Response!.Parser.Should().Be("hh:mm:ss-lenient");
+    outcome.Response.Parsed!.Value.Should().Be("01:05:05");
+    outcome.Response.Parsed.TotalSeconds.Should().Be(3905);
+  }
+
+  [Fact]
+  public void LenientParseGivesTheSameAnswerAsTheDefaultForARealColon() {
+    var lenient = Service(OneSession(), new FakeFrames(), new FakeOcr("01311:20")).Read(Req(parser: "hh:mm:ss-lenient"));
+    var plain = Service(OneSession(), new FakeFrames(), new FakeOcr("01311:20")).Read(Req(parser: "hh:mm:ss"));
+
+    lenient.Response!.Parsed.Should().BeEquivalentTo(plain.Response!.Parsed);
+  }
+
+  [Fact]
+  public void LenientParseFailureGivesReason() {
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("00121720")).Read(Req(parser: "hh:mm:ss-lenient"));
+
+    outcome.Response!.Parsed.Should().BeNull();
+    outcome.Response.ParseFailureReason.Should().Be("text did not parse as hh:mm:ss-lenient");
+  }
+
   // ---- validation (step 1) ----
 
   [Fact]

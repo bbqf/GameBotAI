@@ -15,7 +15,7 @@ internal sealed class OcrReadSchemaFilter : ISchemaFilter {
       ["serial"] = "Serial of a running device session. Reads the live screen. Set exactly one of serial and captureId.",
       ["captureId"] = "Id of a stored capture. Reads the stored picture and takes no new capture. Set exactly one of serial and captureId.",
       ["region"] = "The region to read, in pixels of the frame. Required. It must be fully inside the frame.",
-      ["parser"] = "Optional parser name. Supported name: hh:mm:ss (case does not matter)."
+      ["parser"] = "Optional. " + OcrParserDescriptions.ParserField
     },
     [typeof(OcrRegionDto)] = new() {
       ["x"] = "Left edge of the region, in pixels from the left edge of the frame. Zero or more.",
