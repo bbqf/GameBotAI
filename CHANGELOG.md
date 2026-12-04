@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- The `hh:mm:ss-lenient` OCR parser reads a countdown where OCR reads a colon as a digit, where one character that is not a letter or a digit is at an end, and where one more digit is before the hours. For example, `01206722)` gives 01:06:22 and `901:47:53` gives 01:47:53. The read `01=06:22` now gives 01:06:22, not 00:06:22 (#444).
+  - **Version**: the patch version is now 1.12.56.
+
 ### Added
 - The `hh:mm:ss-lenient` OCR parser reads a countdown whose colons OCR reads as `7` (for example `00721720)` gives 00:21:20). Use it with the new `parser` field of `ocrOffset`, with the `ocrText` condition, and with `POST /api/ocr/read` (#442).
   - **Not changed**: the parser `hh:mm:ss` and the default of each place.

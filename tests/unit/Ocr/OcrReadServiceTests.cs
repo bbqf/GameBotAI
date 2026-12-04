@@ -260,15 +260,23 @@ public sealed class OcrReadServiceTests {
 
   [Fact]
   public void LenientParseGivesTheSameAnswerAsTheDefaultForARealColon() {
-    var lenient = Service(OneSession(), new FakeFrames(), new FakeOcr("01311:20")).Read(Req(parser: "hh:mm:ss-lenient"));
-    var plain = Service(OneSession(), new FakeFrames(), new FakeOcr("01311:20")).Read(Req(parser: "hh:mm:ss"));
+    var lenient = Service(OneSession(), new FakeFrames(), new FakeOcr("02:39:34")).Read(Req(parser: "hh:mm:ss-lenient"));
+    var plain = Service(OneSession(), new FakeFrames(), new FakeOcr("02:39:34")).Read(Req(parser: "hh:mm:ss"));
 
     lenient.Response!.Parsed.Should().BeEquivalentTo(plain.Response!.Parsed);
   }
 
   [Fact]
+  public void LenientParseReadsAColonThatOcrReadsAsADigit() {
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("01206722)")).Read(Req(parser: "hh:mm:ss-lenient"));
+
+    outcome.Response!.Parsed!.Value.Should().Be("01:06:22");
+    outcome.Response.Parsed.TotalSeconds.Should().Be(3982);
+  }
+
+  [Fact]
   public void LenientParseFailureGivesReason() {
-    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("00121720")).Read(Req(parser: "hh:mm:ss-lenient"));
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("00799700")).Read(Req(parser: "hh:mm:ss-lenient"));
 
     outcome.Response!.Parsed.Should().BeNull();
     outcome.Response.ParseFailureReason.Should().Be("text did not parse as hh:mm:ss-lenient");

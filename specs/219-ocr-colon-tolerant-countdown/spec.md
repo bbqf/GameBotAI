@@ -2,7 +2,7 @@
 
 **Feature Branch**: `219-ocr-colon-tolerant-countdown`
 **Created**: 2026-12-04
-**Status**: Implemented
+**Status**: Implemented (iterated by 220)
 **Input**: GitHub issue #442, "FR-048: Read a countdown whose colons OCR reads as 7 (text on a progress-bar fill)". Closes #442.
 
 ## Background

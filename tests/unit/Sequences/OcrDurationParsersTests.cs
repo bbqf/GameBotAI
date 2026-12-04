@@ -38,6 +38,14 @@ public sealed class OcrDurationParsersTests {
   }
 
   [Fact]
+  public void LenientParserReadsTheHoursBeforeAFragment() {
+    OcrDurationParsers.TryParse("hh:mm:ss-lenient", "01=06:22", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(1, 6, 22));
+    OcrDurationParsers.TryParse("hh:mm:ss", "01=06:22", out var plain).Should().BeTrue();
+    plain.Should().Be(new TimeSpan(0, 6, 22));
+  }
+
+  [Fact]
   public void NameThatIsNotCanonicalGivesNoValue() {
     OcrDurationParsers.TryParse("HH:MM:SS-LENIENT", "00721720)", out _).Should().BeFalse();
   }

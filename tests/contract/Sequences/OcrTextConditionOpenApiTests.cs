@@ -60,7 +60,8 @@ public sealed class OcrTextConditionOpenApiTests {
     var schemas = await ReadSchemasAsync().ConfigureAwait(false);
 
     schemas.GetProperty("OcrTextConditionContract").GetProperty("properties").GetProperty("parser")
-      .GetProperty("description").GetString().Should().Contain("hh:mm:ss-lenient");
+      .GetProperty("description").GetString().Should().Contain("hh:mm:ss-lenient")
+      .And.Contain("any character").And.Contain("901:47:53");
   }
 
   [Fact]
