@@ -17,7 +17,8 @@ namespace GameBot.UnitTests.Sequences;
 /// <summary>
 /// Feature 117 (issue #250): a <c>commandOutcome</c> condition that names a Break that did not run
 /// evaluates as <c>no_break</c>. A Break that ran keeps the outcome that it recorded last. A reference
-/// to a step that is not a Break, or to an unknown step, still fails.
+/// to a step that is not a Break and that did not run reads as not_executed (feature 222). A reference
+/// to an unknown step still fails.
 /// </summary>
 public sealed class SequenceRunnerUntakenBreakTests {
   private sealed class StubRepo : ISequenceRepository {
@@ -267,7 +268,7 @@ public sealed class SequenceRunnerUntakenBreakTests {
   }
 
   [Fact]
-  public async Task ReferenceToAnActionInAnIfBranchThatDidNotRunStillFails() {
+  public async Task ReferenceToAnActionInAnIfBranchThatDidNotRunReadsNotSuccess() {
     var steps = Ordered(
       Tap("probe"),
       CountLoop("loop1", 1, If("if1", NotTaken, Tap("then-tap"), Brk("brk"))),
@@ -275,8 +276,9 @@ public sealed class SequenceRunnerUntakenBreakTests {
 
     var result = await RunAsync(steps);
 
-    result.Status.Should().Be("Failed");
-    Step(result, "after").Message.Should().Be("Step 'after' commandOutcome reference 'then-tap' is unavailable");
+    result.Status.Should().Be("Succeeded");
+    ShouldHaveNoUnavailableMessage(result);
+    Step(result, "after").Status.Should().Be("Skipped");
   }
 
   [Fact]

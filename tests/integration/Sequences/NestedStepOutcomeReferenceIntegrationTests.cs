@@ -211,11 +211,10 @@ public sealed class NestedStepOutcomeReferenceIntegrationTests : IDisposable {
     sameBodyGates.Should().OnlyContain(s => s.GetProperty("status").GetString() == "Succeeded");
   }
 
-  [Fact] // T016 (US2) — FR-011 regression: a stepRef that is validation-legal (reachable + prior)
-         // but names a step that did NOT execute this run (an If branch not taken) still fails the
-         // referencing step and the sequence with the existing "unavailable" error — widening
-         // reference scope must not introduce a new silent-success/silent-skip path.
-  public async Task ReferencingAStepFromTheNotTakenIfBranchStillFailsHard() {
+  [Fact] // T016 (US2) — feature 222 (issue #450): a stepRef that is validation-legal (reachable + prior)
+         // but names a step that did NOT execute this run (an If branch not taken) reads not_executed.
+         // It matches no state, so the referencing step is skipped and the run does not fail.
+  public async Task ReferencingAStepFromTheNotTakenIfBranchReadsNotExecuted() {
     using var app = new WebApplicationFactory<Program>();
     var client = app.CreateClient();
     client.DefaultRequestHeaders.Add("Authorization", "Bearer test-token");
@@ -238,11 +237,11 @@ public sealed class NestedStepOutcomeReferenceIntegrationTests : IDisposable {
         client, "not-taken-branch-ref", steps).ConfigureAwait(false);
 
     // Structurally reachable and prior, so creation succeeds (this is what feature 081 changes) —
-    // but the reference is unresolvable at runtime because "sometimes-step" never ran this time.
+    // and "sometimes-step" never ran this time, so it reads not_executed and the guard is false.
     createStatus.Should().Be(HttpStatusCode.Created);
-    execution!.Value.GetProperty("status").GetString().Should().Be("Failed");
+    execution!.Value.GetProperty("status").GetString().Should().Be("Succeeded");
     var gate = FindStep(execution.Value.GetProperty("steps"), "gate");
-    gate.GetProperty("message").GetString().Should().Contain("unavailable");
+    gate.GetProperty("status").GetString().Should().Be("Skipped");
   }
 
   [Fact] // T022 (US3) — the whole-tree resolution mechanism built for US2 generalizes to an

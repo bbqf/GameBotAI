@@ -151,7 +151,7 @@ Status vocabulary:
 | 114 | Let a parameter choose the reference image | Implemented |
 | 115 | Resolve a placeholder in a step parameterBindings value | Implemented |
 | 116 | Keep the parameter scope on a run that reschedule-self books | Implemented (iterated by 196) |
-| 117 | A Break outcome when its If branch did not run | Implemented |
+| 117 | A Break outcome when its If branch did not run | Implemented (iterated by 222) |
 | 118 | One format for timerTimeOfDay | Implemented |
 | 119 | Reject an unknown field in a reschedule-self payload | Implemented |
 | 120 | Queue Sequence Notifications | Implemented (iterated by 126) |
@@ -240,6 +240,7 @@ Status vocabulary:
 | 219 | Read a countdown whose colons OCR reads as 7 (hh:mm:ss-lenient parser) | Implemented (iterated by 220) |
 | 220 | Read more damaged countdown forms by position (hh:mm:ss-lenient parser) | Implemented (iterated by 221) |
 | 221 | Read 3 or 4 digits before the last colon as hours and minutes (hh:mm:ss-lenient parser) | Implemented |
+| 222 | A commandOutcome reference to a step that did not run reads as not_executed | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

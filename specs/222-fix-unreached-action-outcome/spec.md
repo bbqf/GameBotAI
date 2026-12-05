@@ -2,7 +2,7 @@
 
 **Feature Branch**: `222-fix-unreached-action-outcome`  
 **Created**: 2026-12-05  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: GitHub issue #450 (bug, P2), B-049: "commandOutcome on an Action that a loop iteration did not reach fails the step ('reference is unavailable')". Closes #450.
 
 ## Background

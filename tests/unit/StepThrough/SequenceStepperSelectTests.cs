@@ -138,7 +138,7 @@ public sealed class SequenceStepperSelectTests {
   }
 
   [Fact]
-  public async Task StartingAtAMiddleStepLeavesTheOutcomesOfSkippedStepsUnset() {
+  public async Task StartingAtAMiddleStepGivesTheSkippedStepsTheNotExecutedDefault() {
     var sequence = Sequence(
       Cmd(0, "a"),
       Cmd(1, "b", new GameBot.Domain.Commands.CommandOutcomeStepCondition { StepRef = "a", ExpectedState = "success" }));
@@ -148,7 +148,7 @@ public sealed class SequenceStepperSelectTests {
     SequenceStepper.Select(sequence, state, "1");
     var produced = await stepper.RunNextAsync(sequence, state, Deps(new List<string>()));
 
-    produced.Single().Status.Should().Be("Failed");
+    produced.Single().Status.Should().Be("Skipped");
   }
 
   [Fact]
@@ -165,7 +165,8 @@ public sealed class SequenceStepperSelectTests {
 
     state.History.Should().BeEmpty();
     state.Frames.Should().BeEmpty();
-    state.Outcomes.Should().BeEmpty();
+    state.Outcomes.Keys.Should().BeEquivalentTo(new[] { "loop", "in" });
+    state.Outcomes.Values.Should().OnlyContain(v => v == "not_executed");
     state.ParameterValues.Should().ContainKey("n");
     state.Cursor.Should().Be("0");
   }

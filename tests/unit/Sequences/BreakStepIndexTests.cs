@@ -12,8 +12,8 @@ using Xunit;
 namespace GameBot.UnitTests.Sequences;
 
 /// <summary>
-/// Feature 117: <see cref="BreakStepIndex"/> finds each Break step of a sequence and gives it the
-/// default outcome <c>no_break</c>.
+/// Features 117 and 222: <see cref="BreakStepIndex"/> finds each Break step of a sequence and gives it the
+/// default outcome <c>no_break</c>. It gives each other step the default <c>not_executed</c>.
 /// </summary>
 public sealed class BreakStepIndexTests {
   private static SequenceStep Tap(string stepId) => new() {
@@ -107,6 +107,57 @@ public sealed class BreakStepIndexTests {
   }
 
   [Fact]
+  public void DefaultsSeedGivesNoBreakToBreaksAndNotExecutedToOtherStepsAtEachDepth() {
+    var steps = new[] {
+      Tap("root-tap"),
+      Loop("loop1", Tap("loop-tap"), Brk("brk"), If("if1", new[] { Tap("then-tap") }, new[] { Tap("else-tap") }))
+    };
+    var outcomes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    BreakStepIndex.SeedStepOutcomeDefaults(outcomes, steps);
+
+    outcomes["brk"].Should().Be(BreakOutcomes.NoBreak);
+    foreach (var id in new[] { "root-tap", "loop1", "loop-tap", "if1", "then-tap", "else-tap" }) {
+      outcomes[id].Should().Be(StepOutcomeStates.NotExecuted, id);
+    }
+    outcomes.Should().HaveCount(7);
+  }
+
+  [Fact]
+  public void DefaultsSeedKeepsAValueThatIsAlreadyInTheMap() {
+    var steps = new[] { Tap("a"), Brk("brk") };
+    var outcomes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+      ["a"] = "success",
+      ["brk"] = BreakOutcomes.Break
+    };
+
+    BreakStepIndex.SeedStepOutcomeDefaults(outcomes, steps);
+
+    outcomes["a"].Should().Be("success");
+    outcomes["brk"].Should().Be(BreakOutcomes.Break);
+  }
+
+  [Fact]
+  public void DefaultsSeedSkipsAStepWithAnEmptyStepId() {
+    var steps = new[] { new SequenceStep { StepId = "", StepType = SequenceStepType.Action } };
+    var outcomes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    BreakStepIndex.SeedStepOutcomeDefaults(outcomes, steps);
+
+    outcomes.Should().BeEmpty();
+  }
+
+  [Fact]
+  public void DefaultsSeedGivesNotExecutedToAnIdThatNamesABreakAndAnAction() {
+    var steps = new[] { Tap("dup"), Loop("loop1", Brk("dup")) };
+    var outcomes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    BreakStepIndex.SeedStepOutcomeDefaults(outcomes, steps);
+
+    outcomes["dup"].Should().Be(StepOutcomeStates.NotExecuted);
+  }
+
+  [Fact]
   public void NullArgumentsThrow() {
     var outcomes = new Dictionary<string, string>();
     var steps = Array.Empty<SequenceStep>();
@@ -114,5 +165,7 @@ public sealed class BreakStepIndexTests {
     FluentActions.Invoking(() => BreakStepIndex.CollectBreakStepIds(null!)).Should().Throw<ArgumentNullException>();
     FluentActions.Invoking(() => BreakStepIndex.SeedNoBreakOutcomes(null!, steps)).Should().Throw<ArgumentNullException>();
     FluentActions.Invoking(() => BreakStepIndex.SeedNoBreakOutcomes(outcomes, null!)).Should().Throw<ArgumentNullException>();
+    FluentActions.Invoking(() => BreakStepIndex.SeedStepOutcomeDefaults(null!, steps)).Should().Throw<ArgumentNullException>();
+    FluentActions.Invoking(() => BreakStepIndex.SeedStepOutcomeDefaults(outcomes, null!)).Should().Throw<ArgumentNullException>();
   }
 }
