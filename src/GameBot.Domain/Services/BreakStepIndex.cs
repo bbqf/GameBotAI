@@ -4,10 +4,11 @@ using GameBot.Domain.Commands;
 
 namespace GameBot.Domain.Services {
   /// <summary>
-  /// Feature 117: finds the Break steps of a sequence. At the start of a run, the runner gives each
-  /// Break the default outcome <see cref="BreakOutcomes.NoBreak"/>. Thus a <c>commandOutcome</c>
-  /// condition that names a Break that did not run (If branch not taken, or a loop body with zero
-  /// iterations) evaluates as <c>no_break</c>. A Break that runs writes its own outcome over the default.
+  /// Features 117 and 222: finds the steps of a sequence. At the start of a run, the runner gives each
+  /// Break the default outcome <see cref="BreakOutcomes.NoBreak"/>, and each other step the default
+  /// <see cref="StepOutcomeStates.NotExecuted"/>. Thus a <c>commandOutcome</c> condition that names a
+  /// step that did not run (If branch not taken, loop body with zero iterations, or a Break ended the
+  /// iteration first) reads a default and does not fail. A step that runs writes its own outcome over the default.
   /// </summary>
   public static class BreakStepIndex {
     /// <summary>
@@ -38,6 +39,33 @@ namespace GameBot.Domain.Services {
       ArgumentNullException.ThrowIfNull(steps);
       foreach (var id in CollectBreakStepIds(steps)) {
         outcomes.TryAdd(id, BreakOutcomes.NoBreak);
+      }
+    }
+
+    /// <summary>
+    /// Feature 222 (issue #450): gives each step of <paramref name="steps"/> a default outcome. A Break gets
+    /// <see cref="BreakOutcomes.NoBreak"/>. Each other step with a step id gets
+    /// <see cref="StepOutcomeStates.NotExecuted"/>, which matches no expected state. A value that is already
+    /// in the map does not change. A step that runs writes its own outcome over the default.
+    /// </summary>
+    /// <param name="outcomes">The outcome map of the run.</param>
+    /// <param name="steps">The root steps of the sequence.</param>
+    public static void SeedStepOutcomeDefaults(IDictionary<string, string> outcomes, IReadOnlyList<SequenceStep> steps) {
+      ArgumentNullException.ThrowIfNull(outcomes);
+      ArgumentNullException.ThrowIfNull(steps);
+      SeedNoBreakOutcomes(outcomes, steps);
+      SeedNotExecuted(outcomes, steps);
+    }
+
+    private static void SeedNotExecuted(IDictionary<string, string> outcomes, IReadOnlyList<SequenceStep>? steps) {
+      if (steps is null) return;
+      foreach (var step in steps) {
+        if (step is null) continue;
+        if (!string.IsNullOrWhiteSpace(step.StepId)) {
+          outcomes.TryAdd(step.StepId, StepOutcomeStates.NotExecuted);
+        }
+        SeedNotExecuted(outcomes, step.Body);
+        SeedNotExecuted(outcomes, step.ElseBody);
       }
     }
 

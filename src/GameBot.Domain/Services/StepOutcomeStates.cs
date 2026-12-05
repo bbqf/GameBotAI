@@ -23,6 +23,11 @@ public static class StepOutcomeStates {
   /// <summary>An ensure-game-running step stopped and started the game (feature 129).</summary>
   public const string Restarted = "restarted";
 
+  /// <summary>
+  /// The step did not run in this run. This is not an allowed expectedState, so it matches no condition (feature 222).
+  /// </summary>
+  public const string NotExecuted = "not_executed";
+
   /// <summary>The allowed states, in the order that the error text shows them.</summary>
   public static IReadOnlyList<string> All { get; } =
     new[] { Success, Failed, Skipped, Break, NoBreak, Restarted };

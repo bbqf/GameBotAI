@@ -163,8 +163,8 @@ namespace GameBot.Domain.Services {
       }
 
       var linearStepOutcomes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-      // Feature 117: a Break that does not run reads as no_break. A Break that runs writes its own outcome over this default.
-      BreakStepIndex.SeedNoBreakOutcomes(linearStepOutcomes, sequence.Steps);
+      // Features 117 and 222: a step that does not run reads as no_break (a Break) or not_executed (each other step). A step that runs writes its own outcome over this default.
+      BreakStepIndex.SeedStepOutcomeDefaults(linearStepOutcomes, sequence.Steps);
       var delayRange = ResolveInterStepDelayRange(sequence);
       var orderedSteps = sequence.Steps.OrderBy(s => s.Order).ToList();
 

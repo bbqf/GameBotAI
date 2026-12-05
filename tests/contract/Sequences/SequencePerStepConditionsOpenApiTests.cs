@@ -179,6 +179,11 @@ public sealed class SequencePerStepConditionsOpenApiTests {
     conditionDescription.Should().Contain("did not execute");
     conditionDescription.Should().Contain("no_break");
     conditionDescription.Should().Contain("evaluates as no_break", "the schema description must tell the Break rule");
+
+    // Feature 222 (issue #450): a step that did not run and is not a Break reads as not_executed.
+    stepRefDescription.Should().Contain("not_executed", "the stepRef description must tell the default of other steps");
+    conditionDescription.Should().Contain("not_executed");
+    conditionDescription.Should().NotContain("The service does not change this error into a skip");
   }
 
   [Fact]

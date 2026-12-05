@@ -349,10 +349,10 @@ public sealed class SequenceStepperTests {
   }
 
   [Fact]
-  public async Task ConditionOnAnOutcomeThatWasNeverSetFailsLikeARealRun() {
+  public async Task ConditionOnAnUnknownStepFailsLikeARealRun() {
     var sequence = Sequence(
       Cmd(0, "a"),
-      Cmd(1, "b", new CommandOutcomeStepCondition { StepRef = "a", ExpectedState = "success" }));
+      Cmd(1, "b", new CommandOutcomeStepCondition { StepRef = "ghost", ExpectedState = "success" }));
     var state = Start(sequence);
     state.Cursor = "1";
     var executed = new List<string>();
@@ -399,5 +399,41 @@ public sealed class SequenceStepperTests {
     state.History.Count.Should().Be(StepperState.HistoryCap);
     state.History[0].Seq.Should().BeGreaterThan(1);
     state.History.Select(h => h.Seq).Should().BeInAscendingOrder();
+  }
+
+  private static CommandOutcomeStepCondition NotSuccess(string stepRef) =>
+    new() { StepRef = stepRef, ExpectedState = "success", Negate = true };
+
+  [Fact]
+  public async Task StepperReadsACommandThatABreakSkippedAsNotExecuted() {
+    var sequence = Sequence(
+      CountLoop(0, "loop", 2, Break(0, "brk"), Cmd(1, "ret-ok")),
+      Cmd(1, "after", NotSuccess("ret-ok")));
+
+    var (executed, _, _) = await RunAsync(sequence);
+
+    executed.Should().Equal("after");
+  }
+
+  [Fact]
+  public async Task StepperReadsACommandInAnIfBranchThatDidNotRunAsNotExecuted() {
+    var sequence = Sequence(
+      If(0, "if", new[] { Cmd(0, "then-cmd") }),
+      Cmd(1, "after", NotSuccess("then-cmd")));
+
+    var (executed, _, _) = await RunAsync(sequence, Answers(("i-if", new[] { false })));
+
+    executed.Should().Equal("after");
+  }
+
+  [Fact]
+  public async Task StepperReadsACommandInALoopWithZeroIterationsAsNotExecuted() {
+    var sequence = Sequence(
+      CountLoop(0, "loop", 0, Cmd(0, "in")),
+      Cmd(1, "after", NotSuccess("in")));
+
+    var (executed, _, _) = await RunAsync(sequence);
+
+    executed.Should().Equal("after");
   }
 }

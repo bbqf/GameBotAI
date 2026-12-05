@@ -59,7 +59,7 @@ public sealed class StepThroughValuesTests {
 
     var state = await rig.RunAsync(id);
 
-    state.History.Single().Status.Should().Be("Failed");
+    state.History.Single().Status.Should().Be("Skipped");
     rig.Wiring.Executed.Should().BeEmpty();
   }
 
@@ -106,12 +106,12 @@ public sealed class StepThroughValuesTests {
   }
 
   [Fact]
-  public async Task AStartAtAMiddleStepLeavesTheOutcomesOfSkippedStepsNotSet() {
+  public async Task AStartAtAMiddleStepGivesTheSkippedStepsTheNotExecutedDefault() {
     var rig = new StepThroughServiceRig();
     var sequenceId = await rig.SeedAsync("two", Cmd(0, "a"), Cmd(1, "b"));
 
     var id = await rig.StartAsync(sequenceId, startPath: "1");
 
-    rig.Service.Get(id).Value!.Outcomes.Should().NotContainKey("a");
+    rig.Service.Get(id).Value!.Outcomes["a"].Should().Be("not_executed");
   }
 }

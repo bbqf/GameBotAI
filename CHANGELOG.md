@@ -5,6 +5,9 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- A `commandOutcome` condition on a step that did not run reads as `not_executed` and matches no state. A step does not run when a Break ended the loop iteration first, when its If branch did not run, or when its loop has zero iterations. Before this change, the guarded step failed with "reference is unavailable" (#450).
+  - **Not changed**: save and `dryRun` validation. An unknown `stepRef` still fails the run.
+  - **Version**: the patch version is now 1.12.59.
 - The `hh:mm:ss-lenient` OCR parser reads 3 or 4 digits before the last colon as hours and minutes. For example, `0156:11` gives 01:56:11 and `mmO300:26` gives 03:00:26. The parser never gives a value with a minute field above 59. For example, `03200: 27` and `2158: 20` stay unread, so the booking uses its fallback (#447).
   - **Not changed**: the parser `hh:mm:ss`.
   - **Version**: the patch version is now 1.12.58.

@@ -60,15 +60,15 @@ public sealed class StepperState {
 
   /// <summary>
   /// Restarts the step-through (FR-009): clears the history, the frames, and the outcomes, and puts the
-  /// cursor on the first step. It keeps the parameter values. A break step that does not run reads as
-  /// no_break, as in a real run (feature 117).
+  /// cursor on the first step. It keeps the parameter values. A step that does not run reads as
+  /// no_break (a Break) or not_executed (each other step), as in a real run (features 117 and 222).
   /// </summary>
   public void Restart(CommandSequence sequence) {
     ArgumentNullException.ThrowIfNull(sequence);
     _history.Clear();
     Frames.Clear();
     Outcomes.Clear();
-    BreakStepIndex.SeedNoBreakOutcomes(Outcomes, sequence.Steps);
+    BreakStepIndex.SeedStepOutcomeDefaults(Outcomes, sequence.Steps);
     Cursor = sequence.Steps.Count > 0 ? StepPath.Root(0) : null;
   }
 

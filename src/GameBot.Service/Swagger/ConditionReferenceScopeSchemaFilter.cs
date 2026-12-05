@@ -50,11 +50,10 @@ internal sealed class ConditionReferenceScopeSchemaFilter : ISchemaFilter {
     + "Break step. Any other value is rejected with 400.";
 
   internal const string RuntimeUnavailableRule =
-    "A reference that is valid at save time can name a step that is not a Break and that did not execute "
-    + "in a run: an If branch that did not run, or a loop body that ran zero iterations. Then the "
-    + "referencing step and the run fail with a 'reference is not available' error. The service does not "
-    + "change this error into a skip, because a guard that the service cannot evaluate is not the same as "
-    + "a guard that is false.";
+    "A stepRef can name a step that did not execute in a run: a Break ended the loop iteration first, its "
+    + "If branch did not run, or its loop body ran zero iterations. A step that is not a Break then reads as "
+    + "not_executed, which matches no expectedState. Thus the leaf is false, and true with negate. Only a "
+    + "stepRef that names no step of the sequence fails the run with a 'reference is not available' error.";
 
   // Feature 117 (issue #250): a Break that did not execute reads as no_break.
   internal const string BreakNotRunRule =
@@ -63,7 +62,8 @@ internal sealed class ConditionReferenceScopeSchemaFilter : ISchemaFilter {
     + "outcome that it recorded last.";
 
   internal const string StepRefDescription =
-    ResolutionRule + " " + OrderingRule + " " + CompositeRule + " " + LoopConditionException + " " + BreakNotRunRule;
+    ResolutionRule + " " + OrderingRule + " " + CompositeRule + " " + LoopConditionException + " " + BreakNotRunRule
+    + " " + RuntimeUnavailableRule;
 
   internal const string ConditionDescription =
     "Asks about a prior step's outcome. " + ResolutionRule + " " + OrderingRule + " " + ExpectedStateRule

@@ -97,7 +97,7 @@ public sealed class StepThroughHistoryTests {
     var restarted = (await rig.Service.RestartAsync(id)).Value!;
 
     restarted.History.Should().BeEmpty();
-    restarted.Outcomes.Should().NotContainKey("a");
+    restarted.Outcomes["a"].Should().Be("not_executed");
     restarted.Cursor.Should().Be("0");
     restarted.Parameters.Single().Value.Should().Be("3");
     restarted.Queue!.PausedByStepThrough.Should().BeTrue();
