@@ -7,9 +7,11 @@ namespace GameBot.Domain.Commands.SelfReschedule;
 /// letter-to-digit corrections, and removes one character that is not a letter or a digit at each end.
 /// Then 8 characters in the form HH?MM?SS, where ? is any character, give HH:MM:SS. Minutes and
 /// seconds must be 59 or less. A digit before a form HH:MM:SS with real colons is ignored.
-/// Other text uses the <c>hh:mm:ss</c> rules of <see cref="CooldownDurationParser"/>.
+/// Then 3 or 4 digits, one separator, and 2 digits (after the first digit) give H?HMM:SS.
+/// Other text uses the <c>hh:mm:ss</c> rules of <see cref="CooldownDurationParser"/>, but a value
+/// with a minute field above 59 gives no value.
 /// For example, <c>01206722)</c> gives 01:06:22, <c>01=06:22</c> gives 01:06:22,
-/// and <c>901:47:53</c> gives 01:47:53.
+/// <c>901:47:53</c> gives 01:47:53, and <c>0156:11</c> gives 01:56:11.
 /// </summary>
 public static class ColonTolerantDurationParser {
   private const int ExpectedLength = 8;
@@ -35,11 +37,7 @@ public static class ColonTolerantDurationParser {
         return true;
       }
       value = default;
-      if (CooldownDurationParser.TryParse(ocrText, out var threePart, out var isThreePart) && isThreePart) {
-        value = threePart;
-        return true;
-      }
-      return false;
+      return TryParsePlain(ocrText, needThreePart: true, out value);
     }
 
     // Stray-digit rule: a digit before a form DD:DD:DD with real colons.
@@ -52,7 +50,59 @@ public static class ColonTolerantDurationParser {
       value = default;
     }
 
-    return CooldownDurationParser.TryParse(ocrText, out value);
+    // Hours and minutes rule: 3 or 4 digits, one separator, 2 digits, after the first digit.
+    if (TryReadHoursAndMinutes(text, out value)) {
+      return true;
+    }
+    value = default;
+
+    return TryParsePlain(ocrText, needThreePart: false, out value);
+  }
+
+  // Uses the hh:mm:ss rules. Gives no value when the minute field is above 59.
+  private static bool TryParsePlain(string ocrText, bool needThreePart, out TimeSpan value) {
+    if (CooldownDurationParser.TryParse(ocrText, out var plain, out var isThreePart, out var minuteField)
+        && minuteField <= 59 && (!needThreePart || isThreePart)) {
+      value = plain;
+      return true;
+    }
+    value = default;
+    return false;
+  }
+
+  private static bool TryReadHoursAndMinutes(string text, out TimeSpan value) {
+    value = default;
+    var first = 0;
+    while (first < text.Length && !IsDigit(text[first])) {
+      first++;
+    }
+    if (first == text.Length) {
+      return false;
+    }
+
+    var rest = text.AsSpan(first);
+    if (rest.Length is not (6 or 7)) {
+      return false;
+    }
+    var separator = rest[^3];
+    if (char.IsLetterOrDigit(separator) || char.IsWhiteSpace(separator)) {
+      return false;
+    }
+    for (var i = 0; i < rest.Length; i++) {
+      if (i != rest.Length - 3 && !IsDigit(rest[i])) {
+        return false;
+      }
+    }
+
+    var minutes = Pair(rest[^5], rest[^4]);
+    var seconds = Pair(rest[^2], rest[^1]);
+    var hours = rest.Length == 6 ? rest[0] - '0' : Pair(rest[0], rest[1]);
+    if (minutes > 59 || seconds > 59) {
+      return false;
+    }
+
+    value = new TimeSpan(hours, minutes, seconds);
+    return true;
   }
 
   private static bool HasDigitPlaces(string text, int start) =>

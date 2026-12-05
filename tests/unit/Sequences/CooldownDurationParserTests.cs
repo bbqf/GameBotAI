@@ -142,6 +142,37 @@ public sealed class CooldownDurationParserTests {
     value.Should().Be(expected);
   }
 
+  [Theory]
+  [InlineData("02:39:34", true, true, 39)]
+  [InlineData("0156:11", true, false, 156)]
+  [InlineData("00:75:00", true, true, 75)]
+  [InlineData("1d 130:35", true, false, 130)]
+  [InlineData("1d", true, false, 0)]
+  [InlineData("abc", false, false, 0)]
+  public void ReportsTheMinuteField(string text, bool parsed, bool threePart, long minuteField) {
+    var publicResult = CooldownDurationParser.TryParse(text, out var expected);
+    CooldownDurationParser.TryParse(text, out var value, out var isThreePart, out var minutes).Should().Be(parsed);
+    publicResult.Should().Be(parsed);
+    isThreePart.Should().Be(threePart);
+    minutes.Should().Be(minuteField);
+    value.Should().Be(expected);
+  }
+
+  [Theory]
+  [InlineData("0156:11", 2, 36, 11)]
+  [InlineData("75:00", 1, 15, 0)]
+  [InlineData("00:75:00", 1, 15, 0)]
+  public void KeepsThePlainMinutesReading(string text, int hours, int minutes, int seconds) {
+    CooldownDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Fact]
+  public void KeepsThePlainReadingOfFiveMinuteDigits() {
+    CooldownDurationParser.TryParse("03200: 27", out var value).Should().BeTrue();
+    value.Should().Be(TimeSpan.FromSeconds((3200 * 60) + 27));
+  }
+
   [Fact]
   public void TakesTheFirstDurationToken() {
     CooldownDurationParser.TryParse("first 00:01:00 then 00:09:00", out var value).Should().BeTrue();

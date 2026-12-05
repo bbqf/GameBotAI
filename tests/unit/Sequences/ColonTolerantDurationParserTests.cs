@@ -5,7 +5,7 @@ using Xunit;
 
 namespace GameBot.UnitTests.Sequences;
 
-/// <summary>Issues #442 and #444: the positional rule of the hh:mm:ss-lenient parser.</summary>
+/// <summary>Issues #442, #444, and #447: the rules of the hh:mm:ss-lenient parser.</summary>
 public sealed class ColonTolerantDurationParserTests {
   [Theory]
   [InlineData("00721720)", 0, 21, 20)]
@@ -61,7 +61,6 @@ public sealed class ColonTolerantDurationParserTests {
   }
 
   [Theory]
-  [InlineData("0130:35")]
   [InlineData("02:39:34")]
   [InlineData("1d 23:29:10")]
   [InlineData("00799700")]
@@ -72,7 +71,6 @@ public sealed class ColonTolerantDurationParserTests {
   [InlineData("05:30")]
   [InlineData("1d 02:00:00")]
   [InlineData("x01:47:53")]
-  [InlineData("00:75:00")]
   [InlineData("901:47:75")]
   public void GivesTheValueOfTheDefaultParserWhenItHasOne(string text) {
     var expected = CooldownDurationParser.TryParse(text, out var expectedValue);
@@ -91,8 +89,46 @@ public sealed class ColonTolerantDurationParserTests {
   [InlineData("")]
   [InlineData("   ")]
   [InlineData(null)]
+  [InlineData("03200: 27")]
+  [InlineData("2158: 20")]
+  [InlineData("0175:11")]
+  [InlineData("0156:75")]
+  [InlineData("0156711")]
+  [InlineData("0156a11")]
+  [InlineData("75:00")]
+  [InlineData("00:75:00")]
+  [InlineData("0156:11 x")]
+  [InlineData("1d 130:35")]
   public void GivesNoValueForOtherText(string? text) {
     ColonTolerantDurationParser.TryParse(text, out _).Should().BeFalse();
+  }
+
+  [Theory]
+  [InlineData("mmO300:26", 3, 0, 26)]
+  [InlineData("0156:11", 1, 56, 11)]
+  [InlineData("300:26", 3, 0, 26)]
+  [InlineData("0300:26", 3, 0, 26)]
+  [InlineData("(0156:11", 1, 56, 11)]
+  [InlineData("ml56:11", 1, 56, 11)]
+  [InlineData("0156.11", 1, 56, 11)]
+  [InlineData("d 130:35", 1, 30, 35)]
+  [InlineData("2158:20", 21, 58, 20)]
+  public void ReadsTheHoursAndMinutesForm(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Fact]
+  public void ReadsEightCharactersByPositionBeforeTheNewRule() {
+    // 8 characters: the positional rule of feature 220 runs first (03?00?27), as before.
+    ColonTolerantDurationParser.TryParse("03200:27", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(3, 0, 27));
+  }
+
+  [Fact]
+  public void ReadsTheHoursAndMinutesOnPurpose() {
+    ColonTolerantDurationParser.TryParse("0130:35", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(1, 30, 35));
   }
 
   [Fact]
