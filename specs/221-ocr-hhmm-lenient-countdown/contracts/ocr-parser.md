@@ -69,7 +69,6 @@ It is 0 for a day token alone (`1d`).
 |---|---|---|
 | `03200: 27` | 53:20:27 | 5 digits: no rule fits; minute field 3200 |
 | `2158: 20` | 35:58:20 | White space after the separator; minute field 2158 |
-| `03200:27` | 53:20:27 | 5 digits: no rule fits; minute field 3200 |
 | `0175:11` | 02:55:11 | Minutes 75 in step 5; minute field 175 |
 | `0156:75` | 02:37:15 | Seconds 75 in step 5; minute field 156 |
 | `0156711` | no value | Separator is a digit; no colon |
@@ -90,6 +89,7 @@ It is 0 for a day token alone (`1d`).
 | `01206722)` | 01:06:22 |
 | `901:47:53` | 01:47:53 |
 | `01=06:22` | 01:06:22 |
+| `03200:27` | 03:00:27 (8 characters: the positional rule runs first) |
 | `00121720` | 00:21:20 |
 | `01311:20` | 01:11:20 |
 | `0072172` | no value |

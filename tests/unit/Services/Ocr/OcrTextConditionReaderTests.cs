@@ -145,6 +145,14 @@ public sealed class OcrTextConditionReaderTests {
   }
 
   [Fact]
+  public async Task TheLenientParserReadsTheHoursAndMinutesForm() {
+    var result = await ReadAsync(Condition(parser: "hh:mm:ss-lenient"), new FakeFrames(), new FakeOcr("mmO300:26"));
+
+    result.FailureReason.Should().BeNull();
+    result.Parsed.Should().Be("03:00:26");
+  }
+
+  [Fact]
   public async Task TheDefaultParserDoesNotReadMisreadColons() {
     var result = await ReadAsync(Condition(parser: "hh:mm:ss"), new FakeFrames(), new FakeOcr("00721720)"));
 

@@ -46,9 +46,17 @@ public static class CooldownDurationParser {
   /// Same as the public overload. <paramref name="isThreePart"/> is true only when the time token
   /// has three parts (h:m:s).
   /// </summary>
-  internal static bool TryParse(string? ocrText, out TimeSpan value, out bool isThreePart) {
+  internal static bool TryParse(string? ocrText, out TimeSpan value, out bool isThreePart) =>
+    TryParse(ocrText, out value, out isThreePart, out _);
+
+  /// <summary>
+  /// Same as the 3-out overload. <paramref name="minuteField"/> is the minutes number of the time
+  /// token as written in the text (before any conversion to hours). It is 0 when there is no time token.
+  /// </summary>
+  internal static bool TryParse(string? ocrText, out TimeSpan value, out bool isThreePart, out long minuteField) {
     value = default;
     isThreePart = false;
+    minuteField = 0;
     if (string.IsNullOrWhiteSpace(ocrText)) {
       return false;
     }
@@ -95,6 +103,7 @@ public static class CooldownDurationParser {
 
     var built = TryBuild(dayText, hours, minutes, seconds, out value);
     isThreePart = built && hasHours;
+    minuteField = minutes;
     return built;
   }
 

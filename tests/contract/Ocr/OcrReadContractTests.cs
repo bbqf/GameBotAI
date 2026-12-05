@@ -135,6 +135,19 @@ public sealed class OcrReadContractTests {
     json.GetProperty("parsed").GetProperty("totalSeconds").GetInt32().Should().Be(3982);
   }
 
+  [Fact]
+  public async Task LenientParserReadsTheHoursAndMinutesForm() {
+    using var host = HostWithSession();
+    host.Ocr.Text = "0156:11";
+
+    var resp = await host.PostAsync(new { serial = "emu-ocr-1", region = OcrReadTestHost.Region(), parser = "hh:mm:ss-lenient" });
+
+    resp.StatusCode.Should().Be(HttpStatusCode.OK);
+    var json = await OcrReadTestHost.ReadJsonAsync(resp);
+    json.GetProperty("parsed").GetProperty("value").GetString().Should().Be("01:56:11");
+    json.GetProperty("parsed").GetProperty("totalSeconds").GetInt32().Should().Be(6971);
+  }
+
   // ---- US4: errors ----
 
   private static async Task AssertError(System.Net.Http.HttpResponseMessage resp, HttpStatusCode status, string code) {

@@ -275,6 +275,14 @@ public sealed class OcrReadServiceTests {
   }
 
   [Fact]
+  public void LenientParseReadsTheHoursAndMinutesForm() {
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("0156:11")).Read(Req(parser: "hh:mm:ss-lenient"));
+
+    outcome.Response!.Parsed!.Value.Should().Be("01:56:11");
+    outcome.Response.Parsed.TotalSeconds.Should().Be(6971);
+  }
+
+  [Fact]
   public void LenientParseFailureGivesReason() {
     var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("00799700")).Read(Req(parser: "hh:mm:ss-lenient"));
 

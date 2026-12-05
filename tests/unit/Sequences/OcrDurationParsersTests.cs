@@ -46,6 +46,15 @@ public sealed class OcrDurationParsersTests {
   }
 
   [Fact]
+  public void LenientParserReadsTheHoursAndMinutesForm() {
+    OcrDurationParsers.TryParse("hh:mm:ss-lenient", "0156:11", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(1, 56, 11));
+    OcrDurationParsers.TryParse("hh:mm:ss", "0156:11", out var plain).Should().BeTrue();
+    plain.Should().Be(new TimeSpan(2, 36, 11));
+    OcrDurationParsers.TryParse("hh:mm:ss-lenient", "03200: 27", out _).Should().BeFalse();
+  }
+
+  [Fact]
   public void NameThatIsNotCanonicalGivesNoValue() {
     OcrDurationParsers.TryParse("HH:MM:SS-LENIENT", "00721720)", out _).Should().BeFalse();
   }
