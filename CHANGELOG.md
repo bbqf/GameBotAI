@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- The contract test shards are balanced again. The `Alerts`, `Quiz`, `GamepackSeed` and `GamepackTakeOver` tests move to `contract-1`, and the `OcrText` tests move to `contract-3`. Before this change, `contract-5` and `contract-6` were above the time limit of the shard check. This change was on the branch of #444 but came after the merge of PR #445.
+  - **Version**: the patch version is now 1.12.57.
 - The `hh:mm:ss-lenient` OCR parser reads a countdown where OCR reads a colon as a digit, where one character that is not a letter or a digit is at an end, and where one more digit is before the hours. For example, `01206722)` gives 01:06:22 and `901:47:53` gives 01:47:53. The read `01=06:22` now gives 01:06:22, not 00:06:22 (#444).
   - **Version**: the patch version is now 1.12.56.
 
