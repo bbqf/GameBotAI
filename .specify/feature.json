@@ -1,1 +1,3 @@
-{ "feature_directory": "specs/221-ocr-hhmm-lenient-countdown" }
+{
+  "feature_directory": "specs/222-fix-unreached-action-outcome"
+}
