@@ -55,8 +55,10 @@ public sealed class ImageVisibleStaleFrameTests : IDisposable {
         var frame = Current;
         if (frame is null) return Task.FromResult(true);
         var info = FrameFreshness.Describe(frame, _clock.GetUtcNow(), scope!.MaxAgeMs);
-        if (info.Stale) scope.LastRead = info;
-        return Task.FromResult(!info.Stale);
+        // Feature 223: a frame from before the end of the previous step is also not ready.
+        var notReady = info.Stale || scope.IsBeforeNotBefore(info);
+        if (notReady) scope.LastRead = info;
+        return Task.FromResult(!notReady);
       }
       : null);
     return scope;
@@ -117,11 +119,78 @@ public sealed class ImageVisibleStaleFrameTests : IDisposable {
   }
 
   [Fact]
-  public async Task NoFrameAtAllKeepsTheCurrentResult() {
+  public async Task NoFrameAtAllInARunWithAFrameGateFailsWithStaleFrame() {
+    // Feature 223 (FR-003a): a check with no frame must not read as "absent".
     Current = null;
     using var push = FrameReadScope.Push(Scope());
 
+    var act = () => EvaluateAsync(Visible(negate: true), Evaluator(showsImage: true));
+
+    var ex = (await act.Should().ThrowAsync<ConditionEvaluationException>()).Which;
+    ex.Kind.Should().Be(ConditionEvaluationFailureKind.StaleFrame);
+    ex.Message.Should().Contain("the frame none");
+  }
+
+  [Fact]
+  public async Task NoFrameAtAllWithNoFrameGateKeepsTheCurrentResult() {
+    Current = null;
+
     (await EvaluateAsync(Visible(), Evaluator(showsImage: true))).Value.Should().BeFalse();
+  }
+
+  private FrameReadScope ScopeAfterStep(Action? onWait = null, bool withWait = true) {
+    // The previous step ended at T0. Fresh("x") was captured 300 ms before T0, thus before that end.
+    var scope = Scope(onWait, withWait);
+    scope.MarkStepEnded();
+    return scope;
+  }
+
+  [Fact]
+  public async Task AFrameFromBeforeTheEndOfThePreviousStepMakesTheGuardWaitForANewerFrame() {
+    Current = Fresh("old");
+    using var push = FrameReadScope.Push(ScopeAfterStep(onWait: () => Current = new CachedFrame(
+      new byte[] { 1 }, _bitmap, T0.AddMilliseconds(50), 1, 1) { FrameId = "new" }));
+
+    (await EvaluateAsync(Visible(negate: true), Evaluator(showsImage: true))).Value.Should().BeFalse();
+  }
+
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public async Task AFrameFromBeforeTheEndOfThePreviousStepWithNoNewerFrameFailsWithStaleFrame(bool negate) {
+    Current = Fresh("old");
+    using var push = FrameReadScope.Push(ScopeAfterStep(withWait: false));
+
+    var act = () => EvaluateAsync(Visible(negate), Evaluator(showsImage: true));
+
+    var ex = (await act.Should().ThrowAsync<ConditionEvaluationException>()).Which;
+    ex.Kind.Should().Be(ConditionEvaluationFailureKind.StaleFrame);
+    ex.Message.Should().Contain("captured before the end of the previous step");
+  }
+
+  [Fact]
+  public async Task AFrameAtExactlyTheNotBeforeTimeIsAccepted() {
+    Current = new CachedFrame(new byte[] { 1 }, _bitmap, T0, 1, 1) { FrameId = "same" };
+    using var push = FrameReadScope.Push(ScopeAfterStep());
+
+    (await EvaluateAsync(Visible(), Evaluator(showsImage: true))).Value.Should().BeTrue();
+  }
+
+  [Fact]
+  public async Task AnOcrLeafOnAFrameFromBeforeTheEndOfThePreviousStepFailsWithStaleFrame() {
+    var scope = ScopeAfterStep(withWait: false);
+    using var push = FrameReadScope.Push(scope);
+    var ocr = new OcrTextEvaluationScope((_, _) => {
+      scope.LastRead = new FrameReadInfo("old", 300, false, T0.AddMilliseconds(-300));
+      return Task.FromResult(new OcrTextReadResult("12:00:00", null, null, "old", 300));
+    });
+    using var ocrPush = OcrTextEvaluationScope.Push(ocr);
+    var condition = new OcrTextStepCondition { Expected = "12:00:00", Region = new PixelRegion(0, 0, 1, 1) };
+
+    var act = () => EvaluateAsync(condition, Evaluator(showsImage: true));
+
+    (await act.Should().ThrowAsync<ConditionEvaluationException>()).Which.Kind.Should().Be(ConditionEvaluationFailureKind.StaleFrame);
+    ocr.Drain().Should().ContainSingle(r => r.Reason == OcrTextFailureReasons.StaleFrame);
   }
 
   [Fact]

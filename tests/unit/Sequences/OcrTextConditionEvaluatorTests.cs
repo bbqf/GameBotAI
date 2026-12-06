@@ -153,6 +153,14 @@ public sealed class OcrTextConditionEvaluatorTests {
   }
 
   [Fact]
+  public void TheLogLineEndsWithTheConfidenceOnlyWhenTheEngineGaveOne() {
+    new OcrTextEvaluationRecord("3", "3", "0", null, null, false, null, null, "f1", 420, 0.42).ToLogLine()
+      .Should().Be("ocrText: read='3' expected='0' result=false capture=f1 ageMs=420 confidence=0.42");
+    new OcrTextEvaluationRecord("3", "3", "0", null, null, false, null, null, "f1", 420).ToLogLine()
+      .Should().NotContain("confidence=");
+  }
+
+  [Fact]
   public void TheDescriptionShowsTheRegionAndTheMatch() {
     SequenceStepConditionEvaluator.Describe(Expect("0", negate: true)).Should().StartWith("NOT ocrText(").And.Contain("expected=0");
     SequenceStepConditionEvaluator.Describe(Match("a+", parser: "hh:mm:ss")).Should().Contain("pattern=a+").And.Contain("parser=hh:mm:ss");

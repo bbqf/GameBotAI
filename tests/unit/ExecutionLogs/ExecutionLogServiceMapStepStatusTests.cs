@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FluentAssertions;
 using GameBot.Service.Services.ExecutionLog;
 using Xunit;
@@ -10,6 +11,40 @@ namespace GameBot.UnitTests.ExecutionLogs;
 /// (never the red "failure", never "skipped"), and it must keep no_break out of failure counts.
 /// </summary>
 public sealed class ExecutionLogServiceMapStepStatusTests {
+  [Fact] // Feature 223: a stored condition trace keeps its operand results and operator steps.
+  public void AStoredConditionTraceKeepsTheOperandResults() {
+    var json = """
+      {"finalResult":false,"selectedBranch":"false","failureReason":null,
+       "operandResults":[{"operandType":"imageVisible","targetRef":"boss","score":0.97,"captureId":null,"result":false}],
+       "operatorSteps":[{"step":"all"}]}
+      """;
+    using var document = System.Text.Json.JsonDocument.Parse(json);
+    var attributes = new Dictionary<string, object?> { ["conditionTrace"] = document.RootElement.Clone() };
+
+    var trace = ExecutionLogService.TryGetConditionTrace(attributes, "conditionTrace");
+
+    trace.Should().NotBeNull();
+    trace!.FinalResult.Should().BeFalse();
+    trace.SelectedBranch.Should().Be("false");
+    var entry = trace.OperandResults.Should().ContainSingle().Which;
+    entry["operandType"].Should().BeOfType<System.Text.Json.JsonElement>().Which.GetString().Should().Be("imageVisible");
+    entry["score"].Should().BeOfType<System.Text.Json.JsonElement>().Which.GetDouble().Should().Be(0.97);
+    entry["captureId"].Should().BeNull();
+    trace.OperatorSteps.Should().ContainSingle();
+  }
+
+  [Fact] // Feature 223: a stored trace with no lists still loads, with empty lists.
+  public void AStoredConditionTraceWithNoListsHasEmptyLists() {
+    using var document = System.Text.Json.JsonDocument.Parse("""{"finalResult":true,"selectedBranch":"true"}""");
+    var attributes = new Dictionary<string, object?> { ["conditionTrace"] = document.RootElement.Clone() };
+
+    var trace = ExecutionLogService.TryGetConditionTrace(attributes, "conditionTrace");
+
+    trace!.FinalResult.Should().BeTrue();
+    trace.OperandResults.Should().BeEmpty();
+    trace.OperatorSteps.Should().BeEmpty();
+  }
+
   [Fact] // T006 (US1)
   public void MapsBreakOutcomeToSuccess() {
     ExecutionLogService.MapStepStatus("break").Should().Be("success");

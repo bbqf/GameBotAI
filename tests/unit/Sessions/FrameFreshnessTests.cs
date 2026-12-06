@@ -60,7 +60,7 @@ public sealed class FrameFreshnessTests {
     using var bmp = new Bitmap(1, 1);
     var frame = new CachedFrame(new byte[] { 1 }, bmp, T0, 1, 1) { FrameId = "f1" };
 
-    FrameFreshness.Describe(frame, T0.AddMilliseconds(6000), 5000).Should().Be(new FrameReadInfo("f1", 6000, true));
+    FrameFreshness.Describe(frame, T0.AddMilliseconds(6000), 5000).Should().Be(new FrameReadInfo("f1", 6000, true, T0));
   }
 
   [Fact]

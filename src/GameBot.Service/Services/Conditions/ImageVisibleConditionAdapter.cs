@@ -40,7 +40,7 @@ internal sealed class ImageVisibleConditionAdapter : IImageVisibleConditionAdapt
         ReferenceImageId = condition.TargetId,
         Region = region,
         PixelRegion = condition.PixelRegion,
-        SimilarityThreshold = condition.ConfidenceThreshold ?? 0.85
+        SimilarityThreshold = condition.ConfidenceThreshold ?? GameBot.Domain.Services.SequenceStepConditionEvaluator.DefaultImageThreshold
       }
     };
 

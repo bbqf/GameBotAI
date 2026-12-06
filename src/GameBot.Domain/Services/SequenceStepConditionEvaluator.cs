@@ -102,6 +102,12 @@ public readonly record struct ConditionEvaluation(bool Value, string? DecidingPa
 /// </summary>
 public static class SequenceStepConditionEvaluator {
   /// <summary>
+  /// The image threshold that an <c>imageVisible</c> leaf uses when it has no <c>minSimilarity</c>
+  /// (feature 223). The image adapter of the service and the operand results use this one value.
+  /// </summary>
+  public const double DefaultImageThreshold = 0.85;
+
+  /// <summary>
   /// Evaluates <paramref name="condition"/>, recursing through composites.
   /// </summary>
   /// <param name="condition">The condition to evaluate.</param>
@@ -216,6 +222,11 @@ public static class SequenceStepConditionEvaluator {
     }
 
     var leafResult = await EvaluateLeafAsync(condition, evaluators, stepOutcomes, ct).ConfigureAwait(false);
+    // Feature 223: the screen leaves add their own operand results. Each other leaf adds one here.
+    if (condition is not (ImageVisibleStepCondition or OcrTextStepCondition)) {
+      ConditionOperandEntries.AddPlainLeaf(condition, leafResult);
+    }
+
     return new ConditionEvaluation(condition.Negate ? !leafResult : leafResult, null, null);
   }
 
@@ -295,7 +306,11 @@ public static class SequenceStepConditionEvaluator {
       ImageVisibleStepCondition image,
       CancellationToken ct) {
     var frameScope = GameBot.Domain.Sessions.FrameReadScope.Current;
-    await EnsureFreshFrameAsync(frameScope, ct).ConfigureAwait(false);
+    if (frameScope is not null && !await frameScope.EnsureFreshAsync(ct).ConfigureAwait(false)) {
+      ConditionOperandEntries.AddImage(imageId, image, false, null, frameScope.LastRead, frameScope.StaleMessage(), thrown: true);
+      throw StaleFrameFailure(frameScope);
+    }
+
     if (frameScope is not null) frameScope.LastRead = null;
 
     // The inner scope keeps the pass of this check only, for the log line and the matched image score.
@@ -304,13 +319,26 @@ public static class SequenceStepConditionEvaluator {
     var lastPass = GameBot.Domain.Vision.ImageDetectionPassScope.Current?.LastPass;
     var frame = frameScope?.LastRead ?? lastPass?.Frame;
     CommandStepStateScope.Current?.AddLog(ImageVisibleLogLine(imageId, frame, lastPass?.BestScore));
-    if (frame is { Stale: true } && frameScope is not null) {
+    if (frameScope is not null && IsFrameUnusable(frameScope, frame, lastPass)) {
+      ConditionOperandEntries.AddImage(imageId, image, false, lastPass?.BestScore, frame, frameScope.StaleMessage(), thrown: true);
       throw StaleFrameFailure(frameScope);
     }
 
+    ConditionOperandEntries.AddImage(imageId, image, seen, lastPass?.BestScore, frame, null, thrown: false);
     if (seen) NoteImageMatch(imageId);
     return seen;
   }
+
+  /// <summary>
+  /// Feature 223: true when a screen read of a run with a frame gate must not be used. The frame is stale
+  /// by age, or it is from before the end of the previous step, or the pass got no frame at all (a missing
+  /// frame must never read as "absent").
+  /// </summary>
+  private static bool IsFrameUnusable(
+      GameBot.Domain.Sessions.FrameReadScope frameScope,
+      GameBot.Domain.Sessions.FrameReadInfo? frame,
+      GameBot.Domain.Vision.ImageDetectionPass? pass) =>
+    frame is { Stale: true } || frameScope.IsBeforeNotBefore(frame) || pass is { FrameAvailable: false };
 
   /// <summary>
   /// The log line of one image check (feature 197, contract section 4):
@@ -323,17 +351,6 @@ public static class SequenceStepConditionEvaluator {
       ? string.Format(CultureInfo.InvariantCulture, "imageVisible({0}) capture=none score={1}", imageId, scoreText)
       : string.Format(CultureInfo.InvariantCulture, "imageVisible({0}) capture={1} ageMs={2} score={3}",
           imageId, frame.FrameId, frame.AgeMs, scoreText);
-  }
-
-  /// <summary>
-  /// Feature 197 (FR-006): waits for a fresh frame before a screen read. Throws a <c>StaleFrame</c> failure
-  /// when the frame stays stale. No scope: no wait.
-  /// </summary>
-  private static async Task EnsureFreshFrameAsync(GameBot.Domain.Sessions.FrameReadScope? frameScope, CancellationToken ct) {
-    if (frameScope is null) return;
-    if (!await frameScope.EnsureFreshAsync(ct).ConfigureAwait(false)) {
-      throw StaleFrameFailure(frameScope);
-    }
   }
 
   private static ConditionEvaluationException StaleFrameFailure(GameBot.Domain.Sessions.FrameReadScope frameScope) =>
@@ -424,7 +441,8 @@ public static class SequenceStepConditionEvaluator {
 
     read = await scope.Reader(condition, ct).ConfigureAwait(false);
     // The frame can become stale between the wait and the read. The reader then got no frame.
-    if (frameScope?.LastRead is { Stale: true }) {
+    // Feature 223: a frame from before the end of the previous step is also not used.
+    if (frameScope is not null && (frameScope.LastRead is { Stale: true } || frameScope.IsBeforeNotBefore(frameScope.LastRead))) {
       throw StaleOcrFailure(frameScope);
     }
 
@@ -441,13 +459,17 @@ public static class SequenceStepConditionEvaluator {
     var result = OcrTextConditionRules.Matches(condition, compared, out var timedOut);
     scope.Add(new OcrTextEvaluationRecord(
       read.Text, compared, condition.Expected, condition.Pattern, condition.Parser, result, null,
-      timedOut ? OcrTextEvaluationRecord.PatternTimedOutNote : null, read.CaptureId, read.FrameAgeMs));
+      timedOut ? OcrTextEvaluationRecord.PatternTimedOutNote : null, read.CaptureId, read.FrameAgeMs, read.Confidence));
+    ConditionOperandEntries.AddOcr(
+      condition, result, read.Text, read.CaptureId, read.FrameAgeMs, read.Confidence, null, thrown: false);
     return result;
 
     bool Fail(string? text, string? compared, string reason) {
       scope?.Add(new OcrTextEvaluationRecord(
         text, compared, condition.Expected, condition.Pattern, condition.Parser, false, reason, null,
-        read?.CaptureId, read?.FrameAgeMs));
+        read?.CaptureId, read?.FrameAgeMs, read?.Confidence));
+      ConditionOperandEntries.AddOcr(
+        condition, false, text, read?.CaptureId, read?.FrameAgeMs, read?.Confidence, reason, thrown: false);
       return false;
     }
 
@@ -456,6 +478,8 @@ public static class SequenceStepConditionEvaluator {
       scope?.Add(new OcrTextEvaluationRecord(
         null, null, condition.Expected, condition.Pattern, condition.Parser, false, OcrTextFailureReasons.StaleFrame, null,
         frame?.FrameId, frame?.AgeMs));
+      ConditionOperandEntries.AddOcr(
+        condition, false, null, frame?.FrameId, frame?.AgeMs, null, OcrTextFailureReasons.StaleFrame, thrown: true);
       return StaleFrameFailure(gate);
     }
   }
