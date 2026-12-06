@@ -341,7 +341,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     GameBot.Domain.Sessions.FrameReadScope? scope = null;
     // The capture loop stamps each frame with the system clock, so the gate uses the system clock too.
     scope = new GameBot.Domain.Sessions.FrameReadScope(maxAgeMs, TimeProvider.System,
-      token => WaitForFreshFrameAsync(captureService, resolved, scope!, intervalMs, token));
+      token => WaitForFreshFrameAsync(() => captureService.GetCachedFrame(resolved), scope!, intervalMs, token));
+    // Feature 223: the start of the run is the first not-before time.
+    scope.MarkStepEnded();
     return GameBot.Domain.Sessions.FrameReadScope.Push(scope);
   }
 
@@ -349,24 +351,29 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
   /// Feature 197 (research R-006): reads the frame in memory at each capture interval until it is fresh,
   /// no frame exists, or <see cref="GameBot.Domain.Sessions.FrameReadScope.MaxAgeMs"/> passed. Returns
   /// false only when the frame is still stale at the end. A stale frame is recorded in the scope.
+  /// Feature 223: a frame that was captured before <see cref="GameBot.Domain.Sessions.FrameReadScope.NotBefore"/>
+  /// is also not ready. The wait delay and the limit use the clock of the scope.
   /// </summary>
+  /// <param name="frameSource">Gives the frame in memory, or null when none exists. It is a test seam.</param>
+  /// <param name="scope">The frame gate of the run.</param>
+  /// <param name="intervalMs">The capture interval, in milliseconds.</param>
+  /// <param name="ct">Cancellation token.</param>
   [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-  private static async Task<bool> WaitForFreshFrameAsync(
-      BackgroundScreenCaptureService captureService,
-      string sessionId,
+  internal static async Task<bool> WaitForFreshFrameAsync(
+      Func<GameBot.Domain.Sessions.CachedFrame?> frameSource,
       GameBot.Domain.Sessions.FrameReadScope scope,
       int intervalMs,
       CancellationToken ct) {
     var start = scope.Clock.GetUtcNow();
     while (true) {
-      var frame = captureService.GetCachedFrame(sessionId);
+      var frame = frameSource();
       if (frame is null) return true;
       var now = scope.Clock.GetUtcNow();
       var info = GameBot.Domain.Sessions.FrameFreshness.Describe(frame, now, scope.MaxAgeMs);
-      if (!info.Stale) return true;
+      if (!info.Stale && !scope.IsBeforeNotBefore(info)) return true;
       scope.LastRead = info;
       if ((now - start).TotalMilliseconds >= scope.MaxAgeMs) return false;
-      await Task.Delay(Math.Max(50, intervalMs), ct).ConfigureAwait(false);
+      await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(50, intervalMs)), scope.Clock, ct).ConfigureAwait(false);
     }
   }
 
@@ -451,6 +458,7 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
             // Both are null when the Loop step has no guard.
             ["conditionType"] = step.ConditionType,
             ["conditionResult"] = step.ConditionResult,
+            ["conditionTrace"] = step.ConditionTrace,
             ["message"] = step.Message,
             ["sequenceId"] = sequenceId,
             ["sequenceLabel"] = sequenceName,
@@ -537,6 +545,7 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
             ["reasonCode"] = actionOutcome,
             ["conditionType"] = step.ConditionType,
             ["conditionResult"] = step.ConditionResult,
+            ["conditionTrace"] = step.ConditionTrace,
             ["message"] = step.Message,
             ["sequenceId"] = sequenceId,
             ["sequenceLabel"] = sequenceName,
@@ -629,6 +638,7 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
           ["interStepDelayMs"] = step.InterStepDelayMs,
           ["conditionType"] = step.ConditionType,
           ["conditionResult"] = step.ConditionResult,
+          ["conditionTrace"] = step.ConditionTrace,
           ["message"] = step.Message,
           ["timeoutMs"] = waitDetails?.TimeoutMs ?? waitConfig?.TimeoutMs,
           ["effectiveTimeoutMs"] = waitDetails?.EffectiveTimeoutMs ?? waitConfig?.TimeoutMs,

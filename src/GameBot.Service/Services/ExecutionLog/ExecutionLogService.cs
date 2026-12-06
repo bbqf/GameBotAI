@@ -1077,7 +1077,7 @@ internal sealed class ExecutionLogService : IExecutionLogService {
     };
   }
 
-  private static ConditionEvaluationTrace? TryGetConditionTrace(Dictionary<string, object?>? attributes, string key) {
+  internal static ConditionEvaluationTrace? TryGetConditionTrace(Dictionary<string, object?>? attributes, string key) {
     if (attributes is null || !attributes.TryGetValue(key, out var value) || value is null) {
       return null;
     }
@@ -1101,11 +1101,34 @@ internal sealed class ExecutionLogService : IExecutionLogService {
         finalResult,
         selectedBranch,
         failureReason,
-        Array.Empty<Dictionary<string, object?>>(),
-        Array.Empty<Dictionary<string, object?>>());
+        ReadEntryList(element, "operandResults"),
+        ReadEntryList(element, "operatorSteps"));
     }
 
     return null;
+  }
+
+  /// <summary>
+  /// Feature 223: reads one list of objects of a stored condition trace. A missing or wrong property gives an
+  /// empty list. Each value of an entry stays a <see cref="JsonElement"/>, and a JSON null becomes null.
+  /// </summary>
+  private static IReadOnlyList<Dictionary<string, object?>> ReadEntryList(JsonElement trace, string name) {
+    if (!trace.TryGetProperty(name, out var list) || list.ValueKind != JsonValueKind.Array) {
+      return Array.Empty<Dictionary<string, object?>>();
+    }
+
+    var entries = new List<Dictionary<string, object?>>();
+    foreach (var item in list.EnumerateArray()) {
+      if (item.ValueKind != JsonValueKind.Object) continue;
+      var entry = new Dictionary<string, object?>(StringComparer.Ordinal);
+      foreach (var property in item.EnumerateObject()) {
+        entry[property.Name] = property.Value.ValueKind == JsonValueKind.Null ? null : property.Value.Clone();
+      }
+
+      entries.Add(entry);
+    }
+
+    return entries;
   }
 
   private static ConditionEvaluationTrace? BuildConditionTraceFromAttributes(Dictionary<string, object?>? attributes) {

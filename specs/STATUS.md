@@ -224,7 +224,7 @@ Status vocabulary:
 | 194 | Fix Disabled Tests | Implemented |
 | 195 | Fix TextInput Characters | Implemented |
 | 196 | Booked run uses the current entry parameter values | Implemented |
-| 197 | Do not read a stale capture frame in a step | Implemented |
+| 197 | Do not read a stale capture frame in a step | Implemented (iterated by 223) |
 | 198 | Show the newest runs of a running queue in the execution log | Implemented |
 | 199 | Device Recovery Option in the Queue Form | Implemented |
 | 200 | Reschedule-Self Cancel step status in the execution log | Implemented |
@@ -241,6 +241,7 @@ Status vocabulary:
 | 220 | Read more damaged countdown forms by position (hh:mm:ss-lenient parser) | Implemented (iterated by 221) |
 | 221 | Read 3 or 4 digits before the last colon as hours and minutes (hh:mm:ss-lenient parser) | Implemented |
 | 222 | A commandOutcome reference to a step that did not run reads as not_executed | Implemented |
+| 223 | A screen condition reads a frame from after the previous step, and the guard trace shows each operand result | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

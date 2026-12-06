@@ -34,7 +34,52 @@ public sealed class FrameReadScopeTests {
       FrameReadScope.Admit(frame).Should().BeTrue();
     }
 
-    scope.LastRead.Should().Be(new FrameReadInfo("fresh", 400, false));
+    scope.LastRead.Should().Be(new FrameReadInfo("fresh", 400, false, T0));
+  }
+
+  [Fact]
+  public void NotBeforeIsNullUntilTheFirstStepEndsAndThenFollowsTheClock() {
+    var clock = new FakeTimeProvider(T0);
+    var scope = new FrameReadScope(5000, clock);
+
+    scope.NotBefore.Should().BeNull();
+
+    clock.Advance(TimeSpan.FromSeconds(3));
+    scope.MarkStepEnded();
+
+    scope.NotBefore.Should().Be(T0.AddSeconds(3));
+  }
+
+  [Fact]
+  public void IsBeforeNotBeforeComparesTheCaptureTimeWithNoTolerance() {
+    var clock = new FakeTimeProvider(T0);
+    var scope = new FrameReadScope(5000, clock);
+    var before = new FrameReadInfo("a", 0, false, T0.AddMilliseconds(-1));
+    var equal = new FrameReadInfo("b", 0, false, T0);
+    var after = new FrameReadInfo("c", 0, false, T0.AddMilliseconds(1));
+
+    scope.IsBeforeNotBefore(before).Should().BeFalse("NotBefore is not set yet");
+
+    scope.MarkStepEnded();
+
+    scope.IsBeforeNotBefore(before).Should().BeTrue();
+    scope.IsBeforeNotBefore(equal).Should().BeFalse();
+    scope.IsBeforeNotBefore(after).Should().BeFalse();
+    scope.IsBeforeNotBefore(new FrameReadInfo("d", 0, false)).Should().BeFalse("the capture time is not known");
+    scope.IsBeforeNotBefore(null).Should().BeFalse();
+  }
+
+  [Fact]
+  public void StaleMessageNamesTheEndOfThePreviousStepForAFrameBeforeNotBefore() {
+    var clock = new FakeTimeProvider(T0);
+    var scope = new FrameReadScope(5000, clock);
+    scope.MarkStepEnded();
+    scope.LastRead = new FrameReadInfo("old", 800, false, T0.AddMilliseconds(-800));
+
+    scope.StaleMessage().Should().Be("stale_frame: the frame old is 800 ms old (captured before the end of the previous step).");
+
+    scope.LastRead = new FrameReadInfo("late", 800, true, T0.AddMilliseconds(1));
+    scope.StaleMessage().Should().Be("stale_frame: the frame late is 800 ms old (limit 5000 ms).");
   }
 
   [Fact]

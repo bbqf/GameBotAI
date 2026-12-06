@@ -39,6 +39,6 @@ public static class FrameFreshness {
   [SupportedOSPlatform("windows")]
   public static FrameReadInfo Describe(CachedFrame frame, DateTimeOffset now, int limitMs) {
     ArgumentNullException.ThrowIfNull(frame);
-    return new FrameReadInfo(frame.FrameId, AgeMs(frame, now), IsStale(frame, now, limitMs));
+    return new FrameReadInfo(frame.FrameId, AgeMs(frame, now), IsStale(frame, now, limitMs), frame.Timestamp);
   }
 }

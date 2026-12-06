@@ -50,6 +50,20 @@ public sealed class OcrTextConditionReaderTests {
   }
 
   [Fact]
+  public async Task TheReaderPassesTheConfidenceOfTheEngineAndAFailedReadHasNone() {
+    // Feature 223: the confidence goes to the operand result of the condition trace.
+    var reader = new OcrTextConditionReader(new FakeFrames(), new FakeOcr("0")) {
+      ReaderOverride = (_, _, _) => new OcrRegionReadResult(false, "12", 0.42)
+    };
+
+    var ok = await reader.ReadAsync(Condition(), "sess-1", CancellationToken.None);
+    var failed = await ReadAsync(Condition(w: 0), new FakeFrames(), new FakeOcr("0"));
+
+    ok.Confidence.Should().Be(0.42);
+    failed.Confidence.Should().BeNull();
+  }
+
+  [Fact]
   public async Task NoEngineGivesOcrUnavailable() {
     (await ReadAsync(Condition(), new FakeFrames(), null)).FailureReason.Should().Be("ocr-unavailable");
   }

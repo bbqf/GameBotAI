@@ -1475,6 +1475,8 @@ namespace GameBot.Domain.Services {
       var imageMatchScope = StepImageMatchScope.Current;
       _ = imageMatchScope?.TakeNoted();
 
+      // Feature 223: the collector keeps one operand result for each leaf that the evaluation reaches.
+      using var operandScope = ConditionOperandTraceScope.Push(out var operands);
       try {
         // Feature 114: the guard uses the scope of the step, so a placeholder in an imageVisible
         // leaf gets the value of this step.
@@ -1516,6 +1518,8 @@ namespace GameBot.Domain.Services {
         }
       }
 
+      result.SetPendingConditionTrace(
+        stepKey ?? string.Empty, BuildGuardTrace(conditionOutcome.Value, conditionOutcome.Value ? "true" : "false", null, operands));
       if (conditionOutcome.Value) {
         return StepGuardDecision.Run;
       }
@@ -1533,12 +1537,18 @@ namespace GameBot.Domain.Services {
 
       StepGuardDecision FailGuard(string failureMessage) {
         _ = OcrTextEvaluationScope.DrainLog();
+        result.SetPendingConditionTrace(stepKey ?? string.Empty, BuildGuardTrace(false, "error", failureMessage, operands));
         record("Failed", conditionType, "error", failureMessage);
         result.Fail(failureMessage);
         if (!string.IsNullOrWhiteSpace(stepKey)) stepOutcomes[stepKey] = "failed";
         return StepGuardDecision.Fail;
       }
     }
+
+    /// <summary>Feature 223: builds the condition trace of a step guard from the operand results.</summary>
+    private static ConditionEvaluationTrace BuildGuardTrace(
+        bool value, string branch, string? failureReason, ConditionOperandTraceScope operands) =>
+      new(value, branch, failureReason, operands.Results, Array.Empty<Dictionary<string, object?>>());
 
     /// <summary>
     /// Executes a top-level <see cref="SequenceStepType.Loop"/> step and first obeys its guard (issue #232).
@@ -2965,6 +2975,35 @@ namespace GameBot.Domain.Services {
       _pendingMatch = match is null ? null : (stepKey, match);
     }
 
+    private readonly Dictionary<string, ConditionEvaluationTrace> _pendingTraces = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Feature 223: keeps the condition trace of the guard of a step until the entry of that step is added.
+    /// A null trace removes the older value.
+    /// </summary>
+    internal void SetPendingConditionTrace(string stepKey, ConditionEvaluationTrace? trace) {
+      if (string.IsNullOrWhiteSpace(stepKey)) return;
+      if (trace is null) _pendingTraces.Remove(stepKey);
+      else _pendingTraces[stepKey] = trace;
+    }
+
+    private ConditionEvaluationTrace? TakePendingTrace(string? stepId, string? commandId) {
+      foreach (var key in new[] { stepId, commandId }) {
+        if (key is not null && _pendingTraces.Remove(key, out var trace)) return trace;
+      }
+
+      return null;
+    }
+
+    /// <summary>
+    /// Feature 223: adds one step entry. Each entry marks the end of a step for the not-before rule of
+    /// the frame gate.
+    /// </summary>
+    private void Record(StepResult step) {
+      _steps.Add(step);
+      GameBot.Domain.Sessions.FrameReadScope.Current?.MarkStepEnded();
+    }
+
     public static SequenceExecutionResult Start(string sequenceId) {
       return new SequenceExecutionResult {
         SequenceId = sequenceId,
@@ -3002,7 +3041,8 @@ namespace GameBot.Domain.Services {
         _pendingMatch = null;
       }
 
-      _steps.Add(new StepResult {
+      Record(new StepResult {
+        ConditionTrace = TakePendingTrace(stepId, commandId),
         MatchedImageId = matched?.MatchedImageId,
         MatchedImageConfidence = matched?.Confidence,
         CommandId = commandId,
@@ -3031,6 +3071,7 @@ namespace GameBot.Domain.Services {
         StepLabel = stepLabel,
         Trace = trace
       });
+      GameBot.Domain.Sessions.FrameReadScope.Current?.MarkStepEnded();
     }
 
     private readonly List<(string StepKey, int PassesStarted)> _openLoops = new();
@@ -3111,7 +3152,8 @@ namespace GameBot.Domain.Services {
         string? conditionType = null,
         string? conditionResult = null) {
       DiscardOpenLoop(stepId);
-      _steps.Add(new StepResult {
+      Record(new StepResult {
+        ConditionTrace = TakePendingTrace(stepId, null),
         CommandId = stepId,
         Status = status,
         Attempts = 1,
@@ -3137,6 +3179,7 @@ namespace GameBot.Domain.Services {
 
         step.ConditionType = conditionType;
         step.ConditionResult = conditionResult;
+        step.ConditionTrace ??= TakePendingTrace(stepKey, null);
         return;
       }
     }
@@ -3193,6 +3236,13 @@ namespace GameBot.Domain.Services {
     public int? InterStepDelayMs { get; set; }
     public string? ConditionType { get; set; }
     public string? ConditionResult { get; set; }
+
+    /// <summary>
+    /// The trace of the guard of the step, with one operand result for each evaluated leaf (feature 223).
+    /// Null when the step has no guard. Omitted from the response when null.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ConditionEvaluationTrace? ConditionTrace { get; set; }
     public string? ActionOutcome { get; set; }
     public string? Message { get; set; }
     /// <summary>For a reschedule-self Cancel step: true if a booking was removed. Null for other steps.</summary>

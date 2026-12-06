@@ -40,7 +40,14 @@ public static class OcrTextFailureReasons {
 /// <param name="FailureReason">One code from <see cref="OcrTextFailureReasons"/>. Null on success.</param>
 /// <param name="CaptureId">The frame id of the frame that the reader read (feature 197). Null when not known.</param>
 /// <param name="FrameAgeMs">The age of that frame at the read, in milliseconds (feature 197). Null when not known.</param>
-public sealed record OcrTextReadResult(string? Text, string? Parsed, string? FailureReason, string? CaptureId = null, long? FrameAgeMs = null);
+/// <param name="Confidence">The OCR confidence of the read (feature 223). Null when the engine gives none.</param>
+public sealed record OcrTextReadResult(
+    string? Text,
+    string? Parsed,
+    string? FailureReason,
+    string? CaptureId = null,
+    long? FrameAgeMs = null,
+    double? Confidence = null);
 
 /// <summary>One record for each evaluation of an <c>ocrText</c> leaf. It is for the run log only.</summary>
 public sealed record OcrTextEvaluationRecord(
@@ -53,7 +60,8 @@ public sealed record OcrTextEvaluationRecord(
     string? Reason,
     string? Note,
     string? CaptureId = null,
-    long? FrameAgeMs = null) {
+    long? FrameAgeMs = null,
+    double? Confidence = null) {
   /// <summary>The note after a <c>pattern</c> time-out.</summary>
   public const string PatternTimedOutNote = "pattern timed out";
 
@@ -73,6 +81,10 @@ public sealed record OcrTextEvaluationRecord(
     // Feature 197 (FR-008): the frame data of the read, when it is known.
     if (CaptureId is not null) {
       line += string.Format(CultureInfo.InvariantCulture, " capture={0} ageMs={1}", CaptureId, FrameAgeMs ?? 0);
+    }
+    // Feature 223: the OCR confidence, when the engine gives one.
+    if (Confidence is { } confidence) {
+      line += " confidence=" + confidence.ToString("0.###", CultureInfo.InvariantCulture);
     }
     return line;
   }

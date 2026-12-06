@@ -20,6 +20,7 @@ public sealed class FrameReadScope {
   private static readonly AsyncLocal<FrameReadScope?> Ambient = new();
   private readonly Func<CancellationToken, Task<bool>>? _waitForFresh;
   private FrameReadInfo? _lastRead;
+  private long _notBeforeTicks = long.MinValue;
 
   /// <summary>Creates a scope.</summary>
   /// <param name="maxAgeMs">The effective limit (<see cref="FrameFreshness.EffectiveLimitMs"/>).</param>
@@ -45,6 +46,29 @@ public sealed class FrameReadScope {
     get => Volatile.Read(ref _lastRead);
     set => Volatile.Write(ref _lastRead, value);
   }
+
+  /// <summary>
+  /// The not-before time (feature 223): the time when the previous step of the run ended. Null until the
+  /// first <see cref="MarkStepEnded"/>. A screen leaf of a condition accepts only a frame that was
+  /// captured at or after this time.
+  /// </summary>
+  public DateTimeOffset? NotBefore {
+    get {
+      var ticks = Volatile.Read(ref _notBeforeTicks);
+      return ticks == long.MinValue ? null : new DateTimeOffset(ticks, TimeSpan.Zero);
+    }
+  }
+
+  /// <summary>Sets <see cref="NotBefore"/> to the time of the clock. Call it when a step ends.</summary>
+  public void MarkStepEnded() =>
+    Volatile.Write(ref _notBeforeTicks, Clock.GetUtcNow().UtcTicks);
+
+  /// <summary>
+  /// True when <see cref="NotBefore"/> is set, the capture time of <paramref name="read"/> is known, and
+  /// the capture time is earlier than <see cref="NotBefore"/>.
+  /// </summary>
+  public bool IsBeforeNotBefore(FrameReadInfo? read) =>
+    NotBefore is { } notBefore && read?.CapturedAt is { } capturedAt && capturedAt < notBefore;
 
   /// <summary>The scope of the current async flow, or null.</summary>
   public static FrameReadScope? Current => Ambient.Value;
@@ -84,9 +108,17 @@ public sealed class FrameReadScope {
   /// <summary>
   /// The text of a <c>stale_frame</c> failure (contract section 5):
   /// <c>stale_frame: the frame &lt;id&gt; is &lt;n&gt; ms old (limit &lt;limit&gt; ms).</c>
+  /// For a frame from before <see cref="NotBefore"/>, the text names that cause (feature 223).
   /// </summary>
   public string StaleMessage() {
     var read = LastRead;
+    if (IsBeforeNotBefore(read)) {
+      return string.Format(
+        CultureInfo.InvariantCulture,
+        "stale_frame: the frame {0} is {1} ms old (captured before the end of the previous step).",
+        read!.FrameId,
+        read.AgeMs);
+    }
     return string.Format(
       CultureInfo.InvariantCulture,
       "stale_frame: the frame {0} is {1} ms old (limit {2} ms).",

@@ -71,4 +71,63 @@ public sealed class ConditionalExecutionLogsContractTests : IDisposable {
     trace.TryGetProperty("operandResults", out _).Should().BeTrue();
     trace.TryGetProperty("operatorSteps", out _).Should().BeTrue();
   }
+
+  [Fact]
+  public async Task DetailEndpointReturnsTheOperandResultsOfAGuardTrace() {
+    // Feature 223: a step guard trace lists one operand result for each evaluated leaf.
+    using var app = new WebApplicationFactory<Program>();
+    var client = app.CreateClient();
+    client.DefaultRequestHeaders.Add("Authorization", "Bearer test-token");
+
+    var repository = app.Services.GetRequiredService<IExecutionLogRepository>();
+    var operand = new Dictionary<string, object?> {
+      ["operandType"] = "imageVisible",
+      ["targetRef"] = "boss",
+      ["expectedState"] = "visible",
+      ["threshold"] = 0.85,
+      ["negate"] = true,
+      ["rawResult"] = true,
+      ["result"] = false,
+      ["score"] = 0.97,
+      ["captureId"] = "cap1",
+      ["frameAgeMs"] = 120L
+    };
+    var entry = new ExecutionLogEntry {
+      Id = "contract-223-1",
+      TimestampUtc = DateTimeOffset.UtcNow,
+      ExecutionType = "sequence",
+      FinalStatus = "success",
+      ObjectRef = new ExecutionObjectReference("sequence", "seq-contract-223", "Contract Sequence"),
+      Navigation = new ExecutionNavigationContext("/authoring/sequences/seq-contract-223", null),
+      Hierarchy = new ExecutionHierarchyContext("contract-223-1", null, 0, null),
+      Summary = "ok",
+      StepOutcomes = new[] {
+        new ExecutionStepOutcome(
+          1,
+          "condition",
+          "skipped",
+          null,
+          "Step skipped",
+          "seq-contract-223",
+          "step-1",
+          "Contract Sequence",
+          "Step 1",
+          new ConditionEvaluationTrace(false, "false", null, new[] { operand }, Array.Empty<Dictionary<string, object?>>()))
+      },
+      RetentionExpiresUtc = DateTimeOffset.UtcNow.AddDays(7)
+    };
+
+    await repository.AddAsync(entry).ConfigureAwait(false);
+
+    var response = await client.GetAsync(new Uri($"/api/execution-logs/{entry.Id}", UriKind.Relative)).ConfigureAwait(false);
+    response.EnsureSuccessStatusCode();
+
+    using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+    var operands = doc.RootElement.GetProperty("stepOutcomes")[0].GetProperty("conditionTrace").GetProperty("operandResults");
+    operands.GetArrayLength().Should().Be(1);
+    var first = operands[0];
+    foreach (var key in new[] { "operandType", "targetRef", "threshold", "result", "negate", "score", "captureId", "frameAgeMs" }) {
+      first.TryGetProperty(key, out _).Should().BeTrue($"the key {key} is in the contract");
+    }
+  }
 }

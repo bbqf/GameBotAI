@@ -99,16 +99,16 @@ internal sealed class OcrTextConditionReader : IOcrTextConditionReader {
 
     var text = read.Text ?? string.Empty;
     if (string.IsNullOrWhiteSpace(parser)) {
-      return new OcrTextReadResult(text, null, null);
+      return new OcrTextReadResult(text, null, null, Confidence: read.Confidence);
     }
 
     // An unknown parser name (for example from a gamepack import) gives parse-failed at run time.
     if (!OcrTextParsers.TryGetName(parser, out var canonical)
         || !OcrTextParsers.TryParse(canonical, text, out var value, out _)) {
-      return new OcrTextReadResult(text, null, OcrTextFailureReasons.ParseFailed);
+      return new OcrTextReadResult(text, null, OcrTextFailureReasons.ParseFailed, Confidence: read.Confidence);
     }
 
-    return new OcrTextReadResult(text, value, null);
+    return new OcrTextReadResult(text, value, null, Confidence: read.Confidence);
   }
 
   private static OcrTextReadResult Fail(string reason) => new(null, null, reason);

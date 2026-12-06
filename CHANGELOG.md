@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- A guard with `imageVisible` or `ocrText` after a step reads a frame from after the end of that step. Before this change, a frame that was fresh by age but older than the end of the previous step could read as "image absent", and a `requireDispatch` step failed the run (#453).
+  - **Change**: the frame gate has a not-before time. It is the end of the previous step, or the start of the run. The guard waits for a newer frame, for not more than the existing limit, or fails with `stale_frame`. An `imageVisible` check that gets no frame in a run with a frame gate also fails with `stale_frame`.
+  - **Added**: the `conditionTrace` of a step guard has one operand result for each evaluated leaf (`operandType`, `targetRef`, `expectedState`, `threshold`, `negate`, `rawResult`, `result`; for `imageVisible` also `score`, `captureId`, `frameAgeMs`; for `ocrText` also `readText`, `ocrConfidence`, `captureId`, `frameAgeMs`). The `ocrText` log line shows the confidence.
+  - **Not changed**: template matching, thresholds, the OCR engine, `WaitForImage` passes, and the step messages.
+  - **Version**: the patch version is now 1.12.61.
 - A `commandOutcome` condition on a step that did not run reads as `not_executed` and matches no state. A step does not run when a Break ended the loop iteration first, when its If branch did not run, or when its loop has zero iterations. Before this change, the guarded step failed with "reference is unavailable" (#450).
   - **Not changed**: save and `dryRun` validation. An unknown `stepRef` still fails the run.
   - **Version**: the patch version is now 1.12.59.
