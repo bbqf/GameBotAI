@@ -2,7 +2,7 @@
 
 **Feature Branch**: `223-fix-stale-condition-frame`  
 **Created**: 2026-12-06  
-**Status**: Implemented  
+**Status**: Implemented (iterated by 224)  
 **Input**: GitHub issue #453 (bug), B-050: "imageVisible after a detecting WaitForImage reads a stale frame; conditionTrace has no operand result". Closes #453.
 
 ## Background

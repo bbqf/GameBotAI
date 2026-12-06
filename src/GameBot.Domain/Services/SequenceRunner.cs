@@ -1545,7 +1545,10 @@ namespace GameBot.Domain.Services {
       }
     }
 
-    /// <summary>Feature 223: builds the condition trace of a step guard from the operand results.</summary>
+    /// <summary>
+    /// Features 223 and 224: builds the condition trace of a step guard, an If condition, or a Break
+    /// condition from the operand results.
+    /// </summary>
     private static ConditionEvaluationTrace BuildGuardTrace(
         bool value, string branch, string? failureReason, ConditionOperandTraceScope operands) =>
       new(value, branch, failureReason, operands.Results, Array.Empty<Dictionary<string, object?>>());
@@ -1970,6 +1973,8 @@ namespace GameBot.Domain.Services {
       var condDesc = DescribeBreakCondition(step.If.Condition);
 
       bool condResult;
+      // Feature 224: collect the operand results of the If condition. The collector ends before the branch runs.
+      var operandHandle = ConditionOperandTraceScope.Push(out var operands);
       try {
         // Feature 114: resolve against the scope of the step, and describe the resolved condition,
         // so that the log shows the image id that the run used.
@@ -1979,6 +1984,8 @@ namespace GameBot.Domain.Services {
             resolvedIf, conditionEvaluator, stepOutcomes, ct).ConfigureAwait(false);
       }
       catch (Exception ex) {
+        result.SetPendingConditionTrace(stepKey, BuildGuardTrace(false, "error", ex.Message, operands));
+        operandHandle.Dispose();
         result.AddStep(stepKey, 0, "Failed",
             conditionType: condDesc.Type,
             conditionResult: "error",
@@ -1996,6 +2003,9 @@ namespace GameBot.Domain.Services {
       var ifOcrLog = WithOcrLog(OcrTextEvaluationScope.DrainLog());
 
       // Record the branch decision before the branch steps so the log reads causally.
+      result.SetPendingConditionTrace(
+          stepKey, BuildGuardTrace(condResult, condResult ? "true" : "false", null, operands));
+      operandHandle.Dispose();
       result.AddStep(stepKey, 0, "Succeeded",
           conditionType: condDesc.Type,
           conditionResult: condResult ? "true" : "false",
@@ -2070,6 +2080,9 @@ namespace GameBot.Domain.Services {
           // Conditional break
           bool breakCond;
           var evalError = false;
+          // Feature 224: collect the operand results of the Break condition. The collector ends
+          // before the delay, the continue, and the return.
+          var breakHandle = ConditionOperandTraceScope.Push(out var breakOperands);
           try {
             // Feature 114: an unresolved name is an evaluation error, so it gives "No break" as
             // feature 066 FR-002a requires.
@@ -2083,6 +2096,8 @@ namespace GameBot.Domain.Services {
             // condition — a neutral "No break". The loop continues and the run is not failed.
             evalError = true;
             breakCond = false;
+            result.SetPendingConditionTrace(brkKey, BuildGuardTrace(false, "error", ex.Message, breakOperands));
+            breakHandle.Dispose();
             result.AddStep(brkKey, 0, "Succeeded",
                 conditionType: condDesc.Type,
                 conditionResult: "error",
@@ -2093,6 +2108,12 @@ namespace GameBot.Domain.Services {
 
           // Issue #338: the text that an ocrText condition read goes in the step message.
           var brkOcrLog = WithOcrLog(OcrTextEvaluationScope.DrainLog());
+
+          if (!evalError) {
+            result.SetPendingConditionTrace(
+                brkKey, BuildGuardTrace(breakCond, breakCond ? "true" : "false", null, breakOperands));
+          }
+          breakHandle.Dispose();
 
           if (breakCond) {
             // Conditional break — fired.

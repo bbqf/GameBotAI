@@ -646,7 +646,10 @@ internal sealed class ExecutionLogService : IExecutionLogService {
             Message = step.ReasonText ?? step.ReasonCode,
             AppliedDelayMs = step.AppliedDelayMs,
             CommandName = step.CommandName,
-            DeepLink = BuildDeepLink(entry, step)
+            DeepLink = BuildDeepLink(entry, step),
+            // Feature 224: the guard belongs to the step of the parent sequence.
+            // The subtree shows the same trace as the detail.
+            ConditionTrace = step.ConditionTrace ?? childNode.ConditionTrace
           });
         }
         else {
