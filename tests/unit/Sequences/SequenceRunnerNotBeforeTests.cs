@@ -169,6 +169,32 @@ public sealed class SequenceRunnerNotBeforeTests : IDisposable {
     step.ConditionTrace.FailureReason.Should().Be(step.Message);
   }
 
+  // Feature 224 (issue #453): the record of a requireDispatch failure keeps the guard trace.
+  [Fact]
+  public async Task ARequireDispatchFailureRecordKeepsTheGuardTrace() {
+    var guard = new AllStepCondition {
+      Children = new SequenceStepCondition[] { NotVisible(), NotVisible(), NotVisible() }
+    };
+    var step = OcrTextTestKit.Cmd(0, "a", guard);
+    step.RequireDispatch = true;
+    var sequence = OcrTextTestKit.Sequence(step);
+
+    var result = await OcrTextTestKit.Runner(sequence).ExecuteAsync(
+      "seq",
+      (_, _) => Task.CompletedTask,
+      commandDispatcher: (_, _) => Task.FromResult(new CommandDispatchOutcome(false, "detection_failed_after_3_retries")),
+      conditionEvaluator: Evaluator(showsImage: false),
+      ct: CancellationToken.None);
+
+    result.Status.Should().Be("Failed");
+    var record = result.Steps[^1];
+    record.ActionOutcome.Should().Be("not_executed");
+    record.Message.Should().Contain("requires dispatch but detection_failed_after_3_retries");
+    record.ConditionTrace!.OperandResults.Should().HaveCount(3);
+    record.ConditionTrace.OperandResults.Should().OnlyContain(o =>
+      (string)o["operandType"]! == "imageVisible" && (bool)o["negate"]! && !(bool)o["rawResult"]! && (bool)o["result"]!);
+  }
+
   [Fact]
   public async Task AStepWithNoGuardHasNoConditionTrace() {
     var sequence = OcrTextTestKit.Sequence(OcrTextTestKit.Cmd(0, "a"));

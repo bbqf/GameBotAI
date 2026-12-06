@@ -241,7 +241,8 @@ Status vocabulary:
 | 220 | Read more damaged countdown forms by position (hh:mm:ss-lenient parser) | Implemented (iterated by 221) |
 | 221 | Read 3 or 4 digits before the last colon as hours and minutes (hh:mm:ss-lenient parser) | Implemented |
 | 222 | A commandOutcome reference to a step that did not run reads as not_executed | Implemented |
-| 223 | A screen condition reads a frame from after the previous step, and the guard trace shows each operand result | Implemented |
+| 223 | A screen condition reads a frame from after the previous step, and the guard trace shows each operand result | Implemented (iterated by 224) |
+| 224 | The condition trace shows operand results for requireDispatch failure steps, If steps, and Break steps | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

@@ -10,8 +10,8 @@ namespace GameBot.Domain.Services;
 /// Collects one operand result for each condition leaf that one guard evaluation reaches (feature 223).
 /// It is ambient for the time of the evaluation, the same pattern as <c>ImageDetectionPassScope</c>.
 /// <para>
-/// With no scope, the evaluator adds nothing. Thus triggers and the conditions of If, while-Loop, and
-/// Break steps do not change.
+/// With no scope, the evaluator adds nothing. Thus triggers and the conditions of while-Loop and
+/// repeatUntil do not change. If and Break conditions push their own scope (feature 224).
 /// </para>
 /// </summary>
 public sealed class ConditionOperandTraceScope {

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `224-fix-missing-operand-results`  
 **Created**: 2026-12-06  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: GitHub issue #453 (bug, reopened after PR #455, version 1.12.61), B-050: "operand results are missing for requireDispatch failure steps, If steps, and Break steps". Closes #453.
 
 ## Background

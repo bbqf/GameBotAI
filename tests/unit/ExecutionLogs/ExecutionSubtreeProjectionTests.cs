@@ -126,6 +126,68 @@ public sealed class ExecutionSubtreeProjectionTests {
     commandNode.Children[0].TimestampUtc.Should().BeNull();
   }
 
+  // Feature 224 (issue #453): a command node with a linked child entry keeps the guard trace of the step.
+  [Fact]
+  public void BuildSubtreeKeepsTheGuardTraceOfACommandNodeWithAChildEntry() {
+    var step = TracedCommandStep(1, "cmd-a", 3);
+    var root = SequenceEntry("root-224a", "Guarded", "failure", new[] { step });
+    var child = CommandChild("child-224a", "cmd-a", "Open Mail", "root-224a", 1);
+
+    var subtree = ExecutionLogService.BuildSubtree(root, new[] { root, child });
+
+    var node = subtree.Root.Children[0];
+    node.ExecutionId.Should().Be("child-224a");
+    node.ConditionTrace.Should().NotBeNull();
+    node.ConditionTrace!.OperandResults.Should().HaveCount(3);
+    node.ConditionTrace.OperandResults[0]["operandType"].Should().Be("imageVisible");
+    node.ConditionTrace.OperandResults[0]["negate"].Should().Be(true);
+  }
+
+  [Fact]
+  public void BuildSubtreeLeavesTheTraceEmptyWhenTheStepHasNoTrace() {
+    var step = CommandStep(1, "cmd-a", "Open Mail");
+    var root = SequenceEntry("root-224b", "Plain", "success", new[] { step });
+    var child = CommandChild("child-224b", "cmd-a", "Open Mail", "root-224b", 1);
+
+    var subtree = ExecutionLogService.BuildSubtree(root, new[] { root, child });
+
+    subtree.Root.Children[0].ConditionTrace.Should().BeNull();
+  }
+
+  [Fact]
+  public void BuildSubtreeKeepsTheOperandResultsOfIfAndBreakNodes() {
+    var ifStep = new ExecutionStepOutcome(1, "if", "then", "then", "If 'check': x evaluated to true", "seq", "check", "Seq", "Step 1",
+      new ConditionEvaluationTrace(true, "true", null, Operands(1), Array.Empty<Dictionary<string, object?>>()));
+    var breakStep = new ExecutionStepOutcome(2, "command", "no_break", "no_break", "No break: x evaluated to false", "seq", "brk", "Seq", "Step 2",
+      new ConditionEvaluationTrace(false, "false", null, Operands(1), Array.Empty<Dictionary<string, object?>>()));
+    var root = SequenceEntry("root-224c", "IfBreak", "success", new[] { ifStep, breakStep });
+
+    var subtree = ExecutionLogService.BuildSubtree(root, new[] { root });
+
+    subtree.Root.Children[0].ConditionTrace!.OperandResults.Should().HaveCount(1);
+    subtree.Root.Children[1].ConditionTrace!.OperandResults.Should().HaveCount(1);
+  }
+
+  private static List<Dictionary<string, object?>> Operands(int count) =>
+    Enumerable.Range(0, count).Select(i => new Dictionary<string, object?> {
+      ["operandType"] = "imageVisible",
+      ["targetRef"] = $"img-{i}",
+      ["threshold"] = 0.8,
+      ["negate"] = true,
+      ["rawResult"] = false,
+      ["result"] = true,
+      ["score"] = 0.1,
+      ["captureId"] = "cap-1",
+      ["frameAgeMs"] = 10
+    }).ToList();
+
+  private static ExecutionStepOutcome TracedCommandStep(int order, string commandId, int operands)
+    => new(order, "command", "not_executed", "detection_failed_after_3_retries", "requires dispatch", "seq", $"step-{order}", "Seq", $"Step {order}",
+      new ConditionEvaluationTrace(true, "true", null, Operands(operands), Array.Empty<Dictionary<string, object?>>())) {
+      CommandName = "Open Mail",
+      CommandId = commandId
+    };
+
   // Feature 200 (issue #414): a reschedule-self Cancel that removed its bookings did its work.
   [Fact]
   public void BuildSubtreeRendersARescheduleCancelThatRemovedBookingsAsSuccess() {

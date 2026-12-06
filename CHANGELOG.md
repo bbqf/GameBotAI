@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- The condition trace shows operand results for all nodes of a run (#453, reopened after the fix of feature 223).
+  - **Change**: the subtree command node with a linked child entry keeps the `conditionTrace` of its step, so a `requireDispatch` failure node shows the operand results of its guard. An If step and a conditional Break step now collect the operand results of their condition. Their `conditionTrace` has `selectedBranch` `true`, `false`, or `error`.
+  - **Not changed**: the step messages, the frame rules, the conditions of while-Loop and `repeatUntil`, and the web UI.
+  - **Version**: the patch version is now 1.12.62.
 - A guard with `imageVisible` or `ocrText` after a step reads a frame from after the end of that step. Before this change, a frame that was fresh by age but older than the end of the previous step could read as "image absent", and a `requireDispatch` step failed the run (#453).
   - **Change**: the frame gate has a not-before time. It is the end of the previous step, or the start of the run. The guard waits for a newer frame, for not more than the existing limit, or fails with `stale_frame`. An `imageVisible` check that gets no frame in a run with a frame gate also fails with `stale_frame`.
   - **Added**: the `conditionTrace` of a step guard has one operand result for each evaluated leaf (`operandType`, `targetRef`, `expectedState`, `threshold`, `negate`, `rawResult`, `result`; for `imageVisible` also `score`, `captureId`, `frameAgeMs`; for `ocrText` also `readText`, `ocrConfidence`, `captureId`, `frameAgeMs`). The `ocrText` log line shows the confidence.
