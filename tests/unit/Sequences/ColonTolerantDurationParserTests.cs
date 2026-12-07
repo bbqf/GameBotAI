@@ -1,11 +1,12 @@
 using System;
+using System.Linq;
 using FluentAssertions;
 using GameBot.Domain.Commands.SelfReschedule;
 using Xunit;
 
 namespace GameBot.UnitTests.Sequences;
 
-/// <summary>Issues #442, #444, and #447: the rules of the hh:mm:ss-lenient parser.</summary>
+/// <summary>Issues #442, #444, #447, and #454: the rules of the hh:mm:ss-lenient parser.</summary>
 public sealed class ColonTolerantDurationParserTests {
   [Theory]
   [InlineData("00721720)", 0, 21, 20)]
@@ -89,8 +90,7 @@ public sealed class ColonTolerantDurationParserTests {
   [InlineData("")]
   [InlineData("   ")]
   [InlineData(null)]
-  [InlineData("03200: 27")]
-  [InlineData("2158: 20")]
+  [InlineData("\t \n")]
   [InlineData("0175:11")]
   [InlineData("0156:75")]
   [InlineData("0156711")]
@@ -135,5 +135,51 @@ public sealed class ColonTolerantDurationParserTests {
   public void RemovesOneBracketAtEachEnd() {
     ColonTolerantDurationParser.TryParse("(00722700)", out var value).Should().BeTrue();
     value.Should().Be(new TimeSpan(0, 22, 0));
+  }
+
+  [Theory]
+  [InlineData("701: 24:27", 1, 24, 27)]
+  [InlineData("701: 24:48", 1, 24, 48)]
+  [InlineData("01 : 47 : 53", 1, 47, 53)]
+  [InlineData("0 1:47:53", 1, 47, 53)]
+  [InlineData("701:\t24:27", 1, 24, 27)]
+  [InlineData("701:\n24:27", 1, 24, 27)]
+  [InlineData("701: 24:27", 1, 24, 27)]
+  [InlineData("3 01:47:53", 1, 47, 53)]
+  [InlineData("03200: 27", 3, 0, 27)]
+  [InlineData("2158: 20", 21, 58, 20)]
+  public void ReadsTheTextWithNoWhiteSpace(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Theory]
+  [InlineData("701: 24:27")]
+  [InlineData("701: 24:48")]
+  [InlineData("2158: 20")]
+  [InlineData("03200: 27")]
+  [InlineData("032000: 27")]
+  [InlineData("1d 02:00:00")]
+  [InlineData("1d 23:29:10")]
+  [InlineData("d 130:35")]
+  [InlineData("0156:11 x")]
+  [InlineData("1d 130:35")]
+  [InlineData("in 1d 02:00:00")]
+  [InlineData("  00721720)  ")]
+  [InlineData("01 : 47 : 53")]
+  [InlineData("701:\t24:27")]
+  [InlineData("\t \n")]
+  public void GivesTheResultOfTheTextWithNoWhiteSpace(string text) {
+    var compact = string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+    var expected = ColonTolerantDurationParser.TryParse(compact, out var expectedValue);
+    var actual = ColonTolerantDurationParser.TryParse(text, out var actualValue);
+    actual.Should().Be(expected);
+    actualValue.Should().Be(expectedValue);
+  }
+
+  [Fact]
+  public void ReadsNoDayPartAfterALetter() {
+    ColonTolerantDurationParser.TryParse("in 1d 02:00:00", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(2, 0, 0));
   }
 }

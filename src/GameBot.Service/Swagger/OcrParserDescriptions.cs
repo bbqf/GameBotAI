@@ -7,12 +7,13 @@ namespace GameBot.Service.Swagger;
 internal static class OcrParserDescriptions {
   internal const string ParserField =
     "A parser name: hh:mm:ss or hh:mm:ss-lenient. The name is not case-sensitive. "
-    + "hh:mm:ss-lenient removes one character that is not a letter or a digit at each end. "
+    + "hh:mm:ss-lenient first removes all white space. "
+    + "Then it removes one character that is not a letter or a digit at each end. "
     + "Then 8 characters in the form HH?MM?SS, where ? is any character, give HH:MM:SS. "
     + "A digit before HH:MM:SS is ignored. "
     + "Then 3 or 4 digits, one separator, and 2 digits give H?HMM:SS. "
     + "Letters and marks before the first digit are ignored for this form. "
     + "Minutes and seconds must be 59 or less. "
     + "Other text uses the hh:mm:ss rules, but a minute field above 59 gives no value. "
-    + "For example, 01206722) gives 01:06:22, 901:47:53 gives 01:47:53, and 0156:11 gives 01:56:11.";
+    + "For example, 01206722) gives 01:06:22, 901:47:53 gives 01:47:53, 701: 24:27 gives 01:24:27, and 0156:11 gives 01:56:11.";
 }

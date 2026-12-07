@@ -25,13 +25,14 @@
           "GameBot.ContractTests.Sequences.RescheduleSelf", "GameBot.ContractTests.Notifications.",
           "GameBot.ContractTests.Ocr." ] },
       { "name": "contract-3", "include": [
-          "GameBot.ContractTests.Queues.", "GameBot.ContractTests.Images.",
-          "GameBot.ContractTests.QueueTemplates.", "GameBot.ContractTests.Sessions.",
+          "GameBot.ContractTests.Queues.",
+          "GameBot.ContractTests.QueueTemplates.",
           "GameBot.ContractTests.Sequences.OcrText" ] },
       { "name": "contract-4", "include": [
           "GameBot.ContractTests.Gamepacks.GamepackCatalog", "GameBot.ContractTests.Gamepacks.GamepackSignature",
           "GameBot.ContractTests.Gamepacks.GamepackRemove", "GameBot.ContractTests.Gamepacks.GamepackManaged",
-          "GameBot.ContractTests.Commands." ] },
+          "GameBot.ContractTests.Commands.", "GameBot.ContractTests.Images.",
+          "GameBot.ContractTests.Sessions." ] },
       { "name": "contract-5", "include": [
           "GameBot.ContractTests.Sequences.Sequence", "GameBot.ContractTests.Sequences.Friendly",
           "GameBot.ContractTests.Sequences.NotifyAction",

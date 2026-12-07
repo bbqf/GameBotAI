@@ -51,7 +51,14 @@ public sealed class OcrDurationParsersTests {
     value.Should().Be(new TimeSpan(1, 56, 11));
     OcrDurationParsers.TryParse("hh:mm:ss", "0156:11", out var plain).Should().BeTrue();
     plain.Should().Be(new TimeSpan(2, 36, 11));
-    OcrDurationParsers.TryParse("hh:mm:ss-lenient", "03200: 27", out _).Should().BeFalse();
+    OcrDurationParsers.TryParse("hh:mm:ss-lenient", "03200: 27", out var spaced).Should().BeTrue();
+    spaced.Should().Be(new TimeSpan(3, 0, 27));
+  }
+
+  [Fact]
+  public void LenientParserRemovesWhiteSpace() {
+    OcrDurationParsers.TryParse("hh:mm:ss-lenient", "701: 24:27", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(1, 24, 27));
   }
 
   [Fact]

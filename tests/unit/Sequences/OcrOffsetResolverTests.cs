@@ -174,6 +174,8 @@ public sealed class OcrOffsetResolverTests {
   [InlineData("901:47:53", 1, 47, 53)]
   [InlineData("0156:11", 1, 56, 11)]
   [InlineData("mmO300:26", 3, 0, 26)]
+  [InlineData("701: 24:27", 1, 24, 27)]
+  [InlineData("701: 24:48", 1, 24, 48)]
   public void LenientParserReadsMisreadColons(string text, int hours, int minutes, int seconds) {
     var res = Resolver(new FakeFrameSource(), new FakeOcr(text))
       .Resolve("sess", Spec(parser: "hh:mm:ss-lenient"));
@@ -190,11 +192,19 @@ public sealed class OcrOffsetResolverTests {
   }
 
   [Fact]
-  public void LenientParserRefusesFiveMinuteDigits() {
-    var res = Resolver(new FakeFrameSource(), new FakeOcr("03200: 27"))
+  public void LenientParserRefusesSixDigitsBeforeTheColon() {
+    var res = Resolver(new FakeFrameSource(), new FakeOcr("032000: 27"))
       .Resolve("sess", Spec(parser: "hh:mm:ss-lenient"));
     res.Source.Should().Be(OcrOffsetSource.Fallback);
     res.Reason.Should().Be("parse-failed");
+  }
+
+  [Fact]
+  public void LenientWhiteSpaceValueAboveMaxFallsBack() {
+    var res = Resolver(new FakeFrameSource(), new FakeOcr("701: 24:27"))
+      .Resolve("sess", Spec(max: TimeSpan.FromHours(1), parser: "hh:mm:ss-lenient"));
+    res.Source.Should().Be(OcrOffsetSource.Fallback);
+    res.Reason.Should().Be("out-of-bounds");
   }
 
   [Fact]

@@ -35,7 +35,8 @@ public sealed class OcrReadOpenApiTests {
     doc.GetProperty("components").GetProperty("schemas").GetProperty("OcrReadRequest")
       .GetProperty("properties").GetProperty("parser").GetProperty("description").GetString()
       .Should().Contain("hh:mm:ss-lenient").And.Contain("any character").And.Contain("901:47:53")
-      .And.Contain("0156:11").And.Contain("above 59");
+      .And.Contain("0156:11").And.Contain("above 59")
+      .And.Contain("removes all white space").And.Contain("701: 24:27");
   }
 
   [Fact]
