@@ -83,7 +83,7 @@ The operator looks at the queue monitor or the log after a restart. For each ent
 - The service is down past midnight. A time-of-day entry that ran yesterday is due today, and it must fire at resume if its time is past.
 - The saved resume data (or run record) is missing, damaged, or from an older version. The run must then do the full catch-up of today, as it does now. A damaged record must never cause a missed run.
 - The queue template changed between the stop and the start (an entry was added, removed, or its schedule changed). A new entry or an entry with a changed schedule has no "done" state, so it follows the normal rules. A removed entry is ignored.
-- A sequence is in more than one queue, or more than one time in one queue. The "done" state belongs to the entry in its queue, not to the sequence in all queues.
+- A sequence is in more than one queue, or more than one time in one queue. The "done" state belongs to the entry in its queue, not to the sequence in all queues. Exception: the fallback (FR-005a) reads records that are kept for each sequence in a queue, not for each entry. In the fallback, one run of a sequence can mark two entries of that sequence in the same queue as done.
 - A daily retry was armed before the restart. The retry must stay pending with its due time and attempt number.
 - The local clock changed (time zone or daylight saving time) during the down time. The run uses local time on resume, as the run loop does now.
 - The service was down for a long time (days). Old bookings whose time is past fire one time at resume, not once for each missed occurrence.
@@ -104,7 +104,7 @@ The operator looks at the queue monitor or the log after a restart. For each ent
 - **FR-007**: Self-reschedule bookings, live schedules, run-next requests, and armed daily retries that were pending at the stop MUST stay pending after the restart with their due times. A booking whose due time is past MUST fire one time at resume.
 - **FR-007c**: A resumed run MUST keep the start time of the old run as the anchor of its relative-offset timers. A relative-offset timer that fired before the stop MUST NOT fire again. A relative-offset timer whose time came during the down time MUST fire one time at resume. The fallback (FR-005a) has no anchor, so without the saved state the relative-offset timers start again from the resume time (the current behavior).
 - **FR-007a**: The run MUST save its resume state after each change of that state, so that a stop at any time loses at most the change of the sequence that was in progress.
-- **FR-007b**: Only a resume after a service restart MUST use the saved state and the fallback. A manual start of a queue MUST keep the current behavior and MUST replace the saved state with the state of the new run.
+- **FR-007b**: Only a resume after a service restart MUST use the saved state and the fallback. A manual start of a queue MUST keep the current behavior. It MUST delete the saved state at start, and the new run MUST save its own state.
 - **FR-008**: The system MUST log one line for each entry that the resumed run skips, with the queue, the entry, the reason, and the next due time.
 - **FR-009**: The queue monitor MUST show each skipped entry with its next due time, from the same state that the run uses.
 - **FR-010**: A change of the queue template between the stop and the start MUST follow the rules of a live apply: a new entry and an entry with a changed schedule start with no "done" state; a removed entry is ignored.
@@ -112,7 +112,7 @@ The operator looks at the queue monitor or the log after a restart. For each ent
 
 ### Key Entities
 
-- **Resume state of a queue run**: The state that tells which work of the queue is done and what is pending. For each entry: the day a time-of-day timer last fired, an armed daily retry (due time and attempt), and whether the entry completed in the current cycle. For each relative-offset timer: whether it fired. For the run: the start time of the run (the anchor of the relative-offset timers), pending self-reschedule bookings, live schedules, and run-next requests, each with a due time. It belongs to one queue. It has a version and the time it was saved.
+- **Resume state of a queue run**: The state that tells which work of the queue is done and what is pending. For each entry: the day a time-of-day timer last fired, an armed daily retry (due time and attempt), and whether the entry completed in the current cycle. For each relative-offset timer: whether it fired. For the run: the start time of the run (the anchor of the relative-offset timers), and the pending bookings: self-reschedule Timer firings (each with a due time), once-per-run firings, next-cycle-start firings, every-step injections, live schedules (each with a due time), and run-next requests. It belongs to one queue. It has a version and the time it was saved.
 - **Sequence run record**: Exists now. One completed run of one sequence in one queue, with start time, end time, and status.
 - **Skip decision**: For one entry at resume: run now, wait until a time, or skip as done. It has a reason that the log and the monitor show.
 
