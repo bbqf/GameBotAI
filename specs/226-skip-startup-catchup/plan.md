@@ -95,8 +95,11 @@ tests/unit/Queues/
 ├── ResumeFallbackPlannerTests.cs               # NEW
 └── QueueResumeOnStartupServiceTests.cs         # updated: Resume mode
 
+tests/unit/Queues/
+└── QueueExecutionServiceResumeTests.cs         # NEW: end-to-end restart with FakeTimeProvider (uses the harness of QueueExecutionServiceTests)
+
 tests/integration/Queues/
-└── QueueResumeSkipDoneWorkTests.cs             # NEW: end-to-end restart with FakeTimeProvider
+└── QueueDeleteResumeStateTests.cs              # NEW: the queue delete removes the file
 
 docs/architecture.md                            # persistence layout, resume rules
 specs/STATUS.md                                 # 226 line

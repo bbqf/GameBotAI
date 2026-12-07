@@ -3,11 +3,11 @@
 ## Automated checks
 
 ```powershell
-dotnet test "C:\src\GameBot\tests\unit\GameBot.UnitTests.csproj" --filter "FullyQualifiedName~QueueResume|FullyQualifiedName~ResumeFallback"
+dotnet test "C:\src\GameBot\tests\unit\GameBot.UnitTests.csproj" --filter "FullyQualifiedName~QueueResume|FullyQualifiedName~ResumeFallback|FullyQualifiedName~QueueExecutionServiceTests.Resume|FullyQualifiedName~QueueExecutionServiceTests.ManualStart"
 ```
 
 ```powershell
-dotnet test "C:\src\GameBot\tests\integration\GameBot.IntegrationTests.csproj" --filter "FullyQualifiedName~QueueResumeSkipDoneWork"
+dotnet test "C:\src\GameBot\tests\integration\GameBot.IntegrationTests.csproj" --filter "FullyQualifiedName~QueueDeleteResumeState"
 ```
 
 ## Manual check with a real service

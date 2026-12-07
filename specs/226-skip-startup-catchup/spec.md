@@ -2,7 +2,7 @@
 
 **Feature Branch**: `226-skip-startup-catchup`  
 **Created**: 2026-12-07  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "Currently a service restart reruns all the queues that should have run "today" not to miss the scheduled runs in case the service was down when the scheduled time was due. This leads to 20-30 min. wasted time each restart. I want you to design a mechanism to identify the sequences not needed to be run at the service start. It can be storing a state and retrieving it or quickly checking the conditions of the sequences without actually running everything or something else, you make couple of proposals and I will decide. The main factor - don't block the emulator for a long time not doing anything useful."
 
 ## Clarifications

@@ -15,6 +15,19 @@ namespace GameBot.Service.Services.QueueExecution;
 internal sealed class QueueRunHandle {
   public required string QueueId { get; init; }
 
+  /// <summary>
+  /// Raised after a change of a booking register (feature 226). The resume-state writer listens to it. The event runs
+  /// on the thread of the caller, outside the locks, so a handler must be fast and must not throw.
+  /// </summary>
+  public event Action? Changed;
+
+  /// <summary>
+  /// Tells the writer that a register changed. Callers that change <see cref="PendingLiveSchedules"/>,
+  /// <see cref="PendingOncePerRun"/>, <see cref="PendingNextCycleStart"/>, or <see cref="EveryStepInjections"/>
+  /// directly call it (feature 226).
+  /// </summary>
+  public void NotifyChanged() => Changed?.Invoke();
+
   /// <summary>Cancelled by <c>StopAsync</c> (and on host shutdown) to abort the run.</summary>
   public required CancellationTokenSource Cts { get; init; }
 
@@ -107,8 +120,9 @@ internal sealed class QueueRunHandle {
     lock (_runNextLock) {
       if (_pendingRunNext.Exists(x => string.Equals(x.EntryId, request.EntryId, StringComparison.Ordinal))) return false;
       _pendingRunNext.Add(request);
-      return true;
     }
+    Changed?.Invoke();
+    return true;
   }
 
   /// <summary>Returns a copy of the waiting requests, in order. It does not change the register.</summary>
@@ -137,8 +151,9 @@ internal sealed class QueueRunHandle {
       }
       request = _pendingRunNext[0];
       _pendingRunNext.RemoveAt(0);
-      return true;
     }
+    Changed?.Invoke();
+    return true;
   }
 
   /// <summary>
@@ -151,6 +166,7 @@ internal sealed class QueueRunHandle {
       if (_pendingRunNext.Exists(x => string.Equals(x.EntryId, request.EntryId, StringComparison.Ordinal))) return;
       _pendingRunNext.Insert(0, request);
     }
+    Changed?.Invoke();
   }
 
   /// <summary>Clears the register when the run ends.</summary>
@@ -647,6 +663,7 @@ internal sealed class QueueRunHandle {
   /// </summary>
   public TimerBookingResult AddTimerFiring(SelfRescheduleEntry entry, bool keepEarliest = false) {
     ArgumentNullException.ThrowIfNull(entry);
+    TimerBookingResult result;
     lock (_timerLock) {
       // Feature 125: with keepEarliest, a booking of the same run does not replace an earlier pending
       // booking. A booking of another run, a booking with no run id, and a re-armed booking are replaced.
@@ -662,8 +679,10 @@ internal sealed class QueueRunHandle {
       }
       var removed = _pendingTimerFirings.RemoveAll(x => string.Equals(x.SequenceId, entry.SequenceId, StringComparison.Ordinal));
       _pendingTimerFirings.Add(entry);
-      return new TimerBookingResult(removed > 0 ? TimerBookingKind.Replaced : TimerBookingKind.Added);
+      result = new TimerBookingResult(removed > 0 ? TimerBookingKind.Replaced : TimerBookingKind.Added);
     }
+    Changed?.Invoke();
+    return result;
   }
 
   /// <summary>
@@ -679,10 +698,12 @@ internal sealed class QueueRunHandle {
       // Feature 125: a re-armed booking is not a booking of the new run, so it has no run id.
       _pendingTimerFirings.Add(entry with { RunId = null });
     }
+    Changed?.Invoke();
   }
 
   /// <summary>Removes and returns the Timer firings whose <c>FireAt</c> is at or before <paramref name="now"/>.</summary>
   public IReadOnlyList<SelfRescheduleEntry> DrainDueTimerFirings(DateTimeOffset now) {
+    IReadOnlyList<SelfRescheduleEntry> drained;
     lock (_timerLock) {
       if (_pendingTimerFirings.Count == 0) {
         return Array.Empty<SelfRescheduleEntry>();
@@ -695,8 +716,11 @@ internal sealed class QueueRunHandle {
           _pendingTimerFirings.RemoveAt(i);
         }
       }
-      return due;
+      if (due.Count == 0) return due;
+      drained = due;
     }
+    Changed?.Invoke();
+    return drained;
   }
 
   // ── Cancel of pending bookings (feature 123) ─────────────────────────────────────────────────
@@ -766,6 +790,7 @@ internal sealed class QueueRunHandle {
         }
       }
     }
+    if (removed > 0) Changed?.Invoke();
     return removed;
   }
 
@@ -786,6 +811,33 @@ internal sealed class QueueRunHandle {
     return removed;
   }
 
+  // ── Bookings in flight (feature 226) ─────────────────────────────────────────────────────────
+  // The loop takes a booking out of its register and then fires it. A save in this time must keep the booking, so
+  // that a crash before the end of the firing runs it again at resume. The loop adds the booking here after it took
+  // it out, and removes it after the firing ended or after the booking went back to its register.
+
+  private readonly List<InFlightBooking> _inFlight = new();
+  private readonly object _inFlightLock = new();
+
+  /// <summary>Records a booking that the loop took out of its register and fires now.</summary>
+  public void AddInFlight(InFlightBooking booking) {
+    ArgumentNullException.ThrowIfNull(booking);
+    lock (_inFlightLock) { _inFlight.Add(booking); }
+    Changed?.Invoke();
+  }
+
+  /// <summary>Removes a booking that ended its firing, or that went back to its register.</summary>
+  public void RemoveInFlight(InFlightBooking booking) {
+    ArgumentNullException.ThrowIfNull(booking);
+    lock (_inFlightLock) { _inFlight.Remove(booking); }
+    Changed?.Invoke();
+  }
+
+  /// <summary>Returns a copy of the bookings in flight, in the order of adding.</summary>
+  public IReadOnlyList<InFlightBooking> SnapshotInFlight() {
+    lock (_inFlightLock) { return _inFlight.ToArray(); }
+  }
+
   /// <summary>True while any Timer firing is still pending (keeps a non-cycling run alive to honor it).</summary>
   public bool HasPendingTimerFirings {
     get { lock (_timerLock) { return _pendingTimerFirings.Count > 0; } }
@@ -804,6 +856,40 @@ internal sealed class QueueRunHandle {
     || !PendingLiveSchedules.IsEmpty
     || HasPendingRunNext;
 }
+
+/// <summary>The register that an in-flight booking came from (feature 226).</summary>
+internal enum InFlightKind {
+  /// <summary>A self-reschedule Timer firing.</summary>
+  Timer,
+
+  /// <summary>A once-per-run firing.</summary>
+  OncePerRun,
+
+  /// <summary>A next-cycle-start firing.</summary>
+  NextCycleStart,
+
+  /// <summary>A live schedule.</summary>
+  LiveSchedule,
+
+  /// <summary>A run-next request.</summary>
+  RunNext
+}
+
+/// <summary>
+/// A booking that the run loop took out of its register and fires now (feature 226). The resume capture puts it back
+/// in its register, at the first place.
+/// </summary>
+/// <param name="Kind">The register of the booking.</param>
+/// <param name="Firing">The booking, for a Timer, once-per-run, or next-cycle-start firing.</param>
+/// <param name="LiveSequenceId">The sequence of a live schedule.</param>
+/// <param name="LiveFireAt">The fire time of a live schedule.</param>
+/// <param name="RunNext">The request of a run-next booking.</param>
+internal sealed record InFlightBooking(
+  InFlightKind Kind,
+  SelfRescheduleEntry? Firing = null,
+  string? LiveSequenceId = null,
+  DateTimeOffset? LiveFireAt = null,
+  PendingRunNext? RunNext = null);
 
 /// <summary>
 /// One "run next" request (feature 184). Never persisted; it lives on the <see cref="QueueRunHandle"/> until the

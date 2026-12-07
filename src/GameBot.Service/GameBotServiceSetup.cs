@@ -301,6 +301,8 @@ internal static class GameBotServiceSetup {
     builder.Services.AddSingleton<GameBot.Domain.Queues.IQueueRepository>(_ => new GameBot.Domain.Queues.FileQueueRepository(storageRoot));
     builder.Services.AddSingleton<GameBot.Domain.Queues.IQueueRuntimeStore, GameBot.Domain.Queues.QueueRuntimeStore>();
     builder.Services.AddSingleton<GameBot.Domain.Queues.IQueueRunStateStore>(_ => new GameBot.Domain.Queues.FileQueueRunStateStore(storageRoot));
+    // Feature 226: the saved schedule state of each running queue, one file for each queue.
+    builder.Services.AddSingleton<GameBot.Domain.Queues.IQueueResumeStateStore>(_ => new GameBot.Domain.Queues.FileQueueResumeStateStore(storageRoot));
     // Feature 105: run statistics of each sequence in each queue, one file for each queue.
     builder.Services.AddSingleton<GameBot.Domain.Queues.ISequenceRunStatisticsStore>(sp => new GameBot.Domain.Queues.FileSequenceRunStatisticsStore(
       storageRoot, sp.GetService<ILogger<GameBot.Domain.Queues.FileSequenceRunStatisticsStore>>()));
@@ -450,6 +452,11 @@ internal static class GameBotServiceSetup {
     var dailyRetryAttemptsEnv = Environment.GetEnvironmentVariable("GAMEBOT_QUEUE_DAILY_RETRY_MAX_ATTEMPTS");
     var dailyRetryAttempts = int.TryParse(dailyRetryAttemptsEnv, out var draParsed) && draParsed >= 0 ? draParsed : 3;
 
+    // Feature 226: the fallback window of a resume after a service restart (0 to 1440, default 60).
+    var resumeWindowEnv = Environment.GetEnvironmentVariable("GAMEBOT_QUEUE_RESUME_FALLBACK_WINDOW_MINUTES");
+    var resumeWindow = GameBot.Domain.Config.AppConfig.NormalizeQueueResumeFallbackWindowMinutes(
+      int.TryParse(resumeWindowEnv, out var rwParsed) ? rwParsed : null);
+
     // Feature 195: the pause between two characters of a TextInput step (0 to 2000, default 100).
     var charDelayEnv = Environment.GetEnvironmentVariable("GAMEBOT_TEXT_INPUT_CHAR_DELAY_MS");
     var charDelay = GameBot.Domain.Config.AppConfig.NormalizeTextInputCharDelayMs(
@@ -472,6 +479,7 @@ internal static class GameBotServiceSetup {
       QueueDeviceWatchdogCooldownMs = watchdogCooldown,
       QueueDailyRetryDelayMs = dailyRetryDelay,
       QueueDailyRetryMaxAttempts = dailyRetryAttempts,
+      QueueResumeFallbackWindowMinutes = resumeWindow,
     };
   }
 

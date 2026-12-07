@@ -36,6 +36,12 @@ internal sealed class QueueRunSchedule {
   private bool _oncePerRunPassDone;
   private QueueRunPlan _plan;
 
+  /// <summary>
+  /// Raised after each change of the consumed state (feature 226). The resume-state writer listens to it. The event
+  /// runs on the thread of the caller, outside the lock, so a handler must be fast and must not throw.
+  /// </summary>
+  public event Action? Changed;
+
   /// <summary>A pending re-fire of a time-of-day entry whose sequence failed: when, and which attempt.</summary>
   internal readonly record struct DailyRetry(DateTimeOffset DueAt, int Attempt);
 
@@ -103,6 +109,7 @@ internal sealed class QueueRunSchedule {
       }
       _plan = newPlan;
     }
+    Changed?.Invoke();
   }
 
   /// <summary>
@@ -157,11 +164,110 @@ internal sealed class QueueRunSchedule {
       ? _plan.Keys[index]
       : QueueRunPlan.IndexKeyPrefix + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+  // ── Save and restore of the consumed state (feature 226) ─────────────────────────────────────
+
+  /// <summary>
+  /// The schedule of an entry as text: <c>&lt;ScheduleType&gt;|&lt;time of day HH:mm:ss or empty&gt;|&lt;relative offset or empty&gt;</c>.
+  /// A saved state is only valid for an entry that has the same signature at restore.
+  /// </summary>
+  public static string ScheduleSignature(QueueTemplateEntry entry) {
+    ArgumentNullException.ThrowIfNull(entry);
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    var tod = entry.TimerTimeOfDay?.ToString("HH:mm:ss", inv) ?? string.Empty;
+    var offset = entry.TimerRelativeOffset?.ToString("c", inv) ?? string.Empty;
+    return string.Concat(entry.ScheduleType.ToString(), "|", tod, "|", offset);
+  }
+
+  /// <summary>Gives one item for each key of the plan that has consumed state, with the schedule signature of its entry.</summary>
+  public IReadOnlyList<GameBot.Domain.Queues.ResumeEntryState> CaptureEntryStates() {
+    lock (_gate) {
+      var keys = new SortedSet<string>(StringComparer.Ordinal);
+      keys.UnionWith(_timeOfDayFiredOn.Keys);
+      keys.UnionWith(_dailyRetries.Keys);
+      keys.UnionWith(_relativeFired);
+      keys.UnionWith(_oncePerRunDoneThisCycle);
+      keys.UnionWith(_ranThisRun);
+      var states = new List<GameBot.Domain.Queues.ResumeEntryState>();
+      foreach (var key in keys) {
+        if (!_plan.TryGetFromAllByKey(key, out var entry)) continue;
+        var hasDay = _timeOfDayFiredOn.TryGetValue(key, out var day);
+        var hasRetry = _dailyRetries.TryGetValue(key, out var retry);
+        states.Add(new GameBot.Domain.Queues.ResumeEntryState {
+          Key = key,
+          ScheduleSignature = ScheduleSignature(entry),
+          TimeOfDayFiredOn = hasDay ? day : null,
+          DailyRetryDueAt = hasRetry ? retry.DueAt : null,
+          DailyRetryAttempt = hasRetry ? retry.Attempt : null,
+          RelativeFired = _relativeFired.Contains(key),
+          OncePerRunDoneThisCycle = _oncePerRunDoneThisCycle.Contains(key),
+          RanThisRun = _ranThisRun.Contains(key)
+        });
+      }
+      return states;
+    }
+  }
+
+  /// <summary>
+  /// Puts saved entry states into the schedule. A state whose key is not in the plan, or whose schedule signature
+  /// differs from the entry, is dropped. An at-queue-start entry keeps no "ran" mark, because the at-queue-start
+  /// pass runs again at each resume. The method does not raise <see cref="Changed"/>.
+  /// </summary>
+  /// <param name="states">The saved states.</param>
+  /// <returns>The restored keys and the dropped keys with their reason.</returns>
+  public (IReadOnlyList<string> Restored, IReadOnlyList<(string Key, string Reason)> Dropped) RestoreEntryStates(
+      IEnumerable<GameBot.Domain.Queues.ResumeEntryState> states) {
+    ArgumentNullException.ThrowIfNull(states);
+    var restored = new List<string>();
+    var dropped = new List<(string, string)>();
+    lock (_gate) {
+      foreach (var state in states) {
+        if (!_plan.TryGetFromAllByKey(state.Key, out var entry)) {
+          dropped.Add((state.Key, "the entry is not in the template"));
+          continue;
+        }
+        if (!string.Equals(state.ScheduleSignature, ScheduleSignature(entry), StringComparison.Ordinal)) {
+          dropped.Add((state.Key, "the schedule of the entry changed"));
+          continue;
+        }
+        if (state.TimeOfDayFiredOn is { } day) _timeOfDayFiredOn[state.Key] = day;
+        if (state.DailyRetryDueAt is { } due && state.DailyRetryAttempt is { } attempt) _dailyRetries[state.Key] = new DailyRetry(due, attempt);
+        if (state.RelativeFired) _relativeFired.Add(state.Key);
+        if (state.OncePerRunDoneThisCycle) _oncePerRunDoneThisCycle.Add(state.Key);
+        if (state.RanThisRun && entry.ScheduleType != ScheduleType.AtQueueStart) _ranThisRun.Add(state.Key);
+        restored.Add(state.Key);
+      }
+    }
+    return (restored, dropped);
+  }
+
+  /// <summary>Sets the once-per-run pass flag from a saved state. It does not raise <see cref="Changed"/>.</summary>
+  public void RestoreOncePerRunPassDone(bool done) {
+    lock (_gate) { _oncePerRunPassDone = done; }
+  }
+
+  /// <summary>
+  /// True when at least one once-per-run entry of the plan is done in this cycle and at least one is not (feature 226).
+  /// The first iteration of a resumed run then continues the pass, and does not start a new cycle.
+  /// </summary>
+  public bool IsPartialOncePerRunPass() {
+    lock (_gate) {
+      var done = 0;
+      var open = 0;
+      for (var i = 0; i < _plan.Entries.Count; i++) {
+        if (_plan.Entries[i].ScheduleType != ScheduleType.OncePerRun) continue;
+        if (_oncePerRunDoneThisCycle.Contains(_plan.Keys[i])) done++;
+        else open++;
+      }
+      return done > 0 && open > 0;
+    }
+  }
+
   // ── Time-of-day timers (fire at most once per calendar day) ──────────────────────────────────
 
   /// <summary>Records that the time-of-day timer at <paramref name="index"/> fired on <paramref name="day"/>.</summary>
   public void MarkTimeOfDayFired(int index, DateOnly day) {
     lock (_gate) { _timeOfDayFiredOn[KeyAt(index)] = day; }
+    Changed?.Invoke();
   }
 
   /// <summary>True when that time-of-day timer has already fired on <paramref name="day"/>.</summary>
@@ -201,11 +307,13 @@ internal sealed class QueueRunSchedule {
   /// </summary>
   public void ArmDailyRetry(int index, DateTimeOffset dueAt, int attempt) {
     lock (_gate) { _dailyRetries[KeyAt(index)] = new DailyRetry(dueAt, attempt); }
+    Changed?.Invoke();
   }
 
   /// <summary>Drops any pending retry of that entry (its firing finally succeeded, or attempts ran out).</summary>
   public void ClearDailyRetry(int index) {
     lock (_gate) { _dailyRetries.Remove(KeyAt(index)); }
+    Changed?.Invoke();
   }
 
   /// <summary>
@@ -251,6 +359,7 @@ internal sealed class QueueRunSchedule {
       var index = _plan.IndexOf(entry);
       if (index >= 0) _ranThisRun.Add(_plan.Keys[index]);
     }
+    Changed?.Invoke();
   }
 
   /// <summary>True when the entry at <paramref name="index"/> ran in this run (see <see cref="MarkEntryRan"/>).</summary>
@@ -263,6 +372,7 @@ internal sealed class QueueRunSchedule {
   /// <summary>Records that the relative-offset timer at <paramref name="index"/> has fired this run.</summary>
   public void MarkRelativeFired(int index) {
     lock (_gate) { _relativeFired.Add(KeyAt(index)); }
+    Changed?.Invoke();
   }
 
   /// <summary>True once that relative-offset timer has fired (it never fires again this run).</summary>
@@ -290,11 +400,13 @@ internal sealed class QueueRunSchedule {
   /// <summary>Clears the per-cycle completion set at the top of a once-per-run pass.</summary>
   public void BeginCycle() {
     lock (_gate) { _oncePerRunDoneThisCycle.Clear(); }
+    Changed?.Invoke();
   }
 
   /// <summary>Records that the once-per-run entry at <paramref name="index"/> ran in this cycle.</summary>
   public void MarkOncePerRunCompleted(int index) {
     lock (_gate) { _oncePerRunDoneThisCycle.Add(KeyAt(index)); }
+    Changed?.Invoke();
   }
 
   /// <summary>
@@ -308,6 +420,7 @@ internal sealed class QueueRunSchedule {
   /// <summary>Records that the once-per-run/every-step pass has run (it repeats only when cycling).</summary>
   public void MarkOncePerRunPassDone() {
     lock (_gate) { _oncePerRunPassDone = true; }
+    Changed?.Invoke();
   }
 
   /// <summary>Whether the once-per-run/every-step pass has run at least once.</summary>

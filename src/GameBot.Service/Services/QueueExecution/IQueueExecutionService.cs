@@ -76,6 +76,13 @@ internal interface IQueueExecutionService {
   Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default);
 
   /// <summary>
+  /// Starts a background run with a start mode (feature 226). <see cref="QueueStartMode.Manual"/> is the same as
+  /// <see cref="StartAsync(string, CancellationToken)"/>. <see cref="QueueStartMode.Resume"/> is only for the resume
+  /// pass after a service restart: the run restores the saved schedule state.
+  /// </summary>
+  Task<QueueStartOutcome> StartAsync(string queueId, QueueStartMode mode, CancellationToken ct = default);
+
+  /// <summary>
   /// Requests prompt cancellation of the queue's in-flight run and waits for it to settle
   /// (disconnect + terminating log entry). A no-op when the queue is not running.
   /// </summary>

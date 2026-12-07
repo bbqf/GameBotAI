@@ -101,7 +101,7 @@ internal sealed partial class QueueResumeOnStartupService : BackgroundService {
         }
 
         execution ??= executionFactory();
-        var outcome = await execution.StartAsync(queueId, ct).ConfigureAwait(false);
+        var outcome = await execution.StartAsync(queueId, QueueStartMode.Resume, ct).ConfigureAwait(false);
         Log.Resumed(_logger, queueId, outcome);
         // Started keeps the record (the new run owns it); AlreadyRunning means a run already owns it.
         if (outcome is QueueStartOutcome.NotFound or QueueStartOutcome.DeviceInUse) {

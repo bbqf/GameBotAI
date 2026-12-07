@@ -59,8 +59,14 @@ public sealed class QueueResumeOnStartupServiceTests {
     public HashSet<string> Throws { get; } = new(StringComparer.Ordinal);
     public Action<string>? OnStart { get; set; }
 
-    public Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default) {
+    public List<QueueStartMode> Modes { get; } = new();
+
+    public Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default) =>
+      StartAsync(queueId, QueueStartMode.Manual, ct);
+
+    public Task<QueueStartOutcome> StartAsync(string queueId, QueueStartMode mode, CancellationToken ct = default) {
       Started.Add(queueId);
+      Modes.Add(mode);
       OnStart?.Invoke(queueId);
       if (Throws.Contains(queueId)) throw new InvalidOperationException("boom");
       return Task.FromResult(Outcomes.TryGetValue(queueId, out var o) ? o : QueueStartOutcome.Started);
@@ -124,6 +130,19 @@ public sealed class QueueResumeOnStartupServiceTests {
     exec.Started.Should().Equal("q1");
     store.Ids.Should().Equal(new[] { "q1" }, "the resumed run now owns the record");
     log.Entries.Should().ContainSingle().Which.EventId.Should().Be(7300);
+  }
+
+  [Fact]
+  public async Task TheResumePassStartsTheQueueInResumeMode() {
+    var store = new FakeStore("q1", "q2");
+    var queues = new FakeQueues().With("q1", resume: true).With("q2", resume: true);
+    var exec = new FakeExecution();
+    var (svc, _) = Build();
+
+    await svc.ResumeAsync(store, queues, () => exec, CancellationToken.None);
+
+    exec.Started.Should().Equal("q1", "q2");
+    exec.Modes.Should().Equal(QueueStartMode.Resume, QueueStartMode.Resume);
   }
 
   [Fact]

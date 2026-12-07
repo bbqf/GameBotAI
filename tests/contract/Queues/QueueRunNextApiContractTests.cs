@@ -48,6 +48,7 @@ public sealed class QueueRunNextApiContractTests : IDisposable {
     private readonly RunNextResult _result;
     public FakeExecution(RunNextResult result) { _result = result; }
     public Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default) => Task.FromResult(QueueStartOutcome.NotFound);
+    public Task<QueueStartOutcome> StartAsync(string queueId, QueueStartMode mode, CancellationToken ct = default) => Task.FromResult(QueueStartOutcome.NotFound);
     public Task StopAsync(string queueId, CancellationToken ct = default) => Task.CompletedTask;
     public bool IsRunning(string queueId) => false;
     public LiveScheduleResult ScheduleRelative(string queueId, string sequenceId, TimeSpan offset) => new(LiveScheduleOutcome.NotRunning, default);
