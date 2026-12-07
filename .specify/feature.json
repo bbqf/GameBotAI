@@ -1,3 +1,1 @@
-{
-  "feature_directory": "specs/224-fix-missing-operand-results"
-}
+{ "feature_directory": "specs/225-fix-waitforimage-step-outcome" }
