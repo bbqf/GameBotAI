@@ -194,7 +194,7 @@ Status vocabulary:
 | 164 | Digit Keys and Raw Key Codes in Key Input Steps | Implemented (phone check pending) |
 | 165 | Sequence Parameters in ocrText Pattern and Expected | Implemented |
 | 166 | Fix WaitForImage Timeout on an Image That Is on Screen | Implemented |
-| 167 | Sequence Condition on a Step Outcome Inside a Command | Implemented |
+| 167 | Sequence Condition on a Step Outcome Inside a Command | Implemented (iterated by 225) |
 | 168 | Friendly Sequence Parameters | Implemented |
 | 169 | Command Editor Parameter Fields | Implemented |
 | 170 | End a Run at Its Time Limit Without a Failure Status | Implemented |
@@ -243,6 +243,7 @@ Status vocabulary:
 | 222 | A commandOutcome reference to a step that did not run reads as not_executed | Implemented |
 | 223 | A screen condition reads a frame from after the previous step, and the guard trace shows each operand result | Implemented (iterated by 224) |
 | 224 | The condition trace shows operand results for requireDispatch failure steps, If steps, and Break steps | Implemented |
+| 225 | commandStepOutcome reads image_detected for a WaitForImage step that found its image | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

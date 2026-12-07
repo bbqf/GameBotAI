@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- A `commandStepOutcome` condition with `expectedState: image_detected` reads true for a `WaitForImage` step that found its image. Before this change, it always read false, because the state map held `executed` for such a step. A sequence that used the condition to stop a failure step then failed the run and booked a retry (#457).
+  - **Change**: a `WaitForImage` step with the status `executed` and the reason `image_detected` gives the state `image_detected`. The API description of `expectedState` and `docs/architecture.md` list the states of each command step type.
+  - **Not changed**: the command step status, the dispatch classification, `requireDispatch`, the retry booking, the execution log, and the allowed state names.
+  - **Version**: the patch version is now 1.12.63.
 - The condition trace shows operand results for all nodes of a run (#453, reopened after the fix of feature 223).
   - **Change**: the subtree command node with a linked child entry keeps the `conditionTrace` of its step, so a `requireDispatch` failure node shows the operand results of its guard. An If step and a conditional Break step now collect the operand results of their condition. Their `conditionTrace` has `selectedBranch` `true`, `false`, or `error`.
   - **Not changed**: the step messages, the frame rules, the conditions of while-Loop and `repeatUntil`, and the web UI.

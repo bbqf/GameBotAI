@@ -157,6 +157,20 @@ public sealed class CommandStepOutcomeValidationContractTests {
   }
 
   [Fact]
+  public async Task ImageDetectedIsAcceptedAtSaveAndAtSaveDryRun() {
+    using var app = CreateFactory();
+    var client = Client(app);
+    var commandId = await CreateCommandAsync(client);
+    var condition = new { type = "commandStepOutcome", stepRef = "send-1", commandStepOrder = 1, expectedState = "image_detected" };
+
+    var create = await client.PostAsJsonAsync("/api/sequences", Body(commandId, condition));
+    var dryRun = await client.PostAsJsonAsync("/api/sequences", Body(commandId, condition, dryRun: true));
+
+    create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync());
+    dryRun.StatusCode.Should().NotBe(HttpStatusCode.BadRequest, await dryRun.Content.ReadAsStringAsync());
+  }
+
+  [Fact]
   public async Task TheRunDryRunDoesNotCheckTheOrderAgainstTheCommand() {
     using var app = CreateFactory();
     var client = Client(app);

@@ -2,7 +2,7 @@
 
 **Feature Branch**: `225-fix-waitforimage-step-outcome`  
 **Created**: 2026-12-07  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: GitHub issue #457 (bug), B-051: "commandStepOutcome reads false for a WaitForImage step that logged image_detected". Closes #457.
 
 ## Background
