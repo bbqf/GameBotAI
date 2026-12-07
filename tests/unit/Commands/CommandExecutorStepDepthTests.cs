@@ -118,7 +118,7 @@ public sealed class CommandExecutorStepDepthTests {
     var outcomes = new List<PrimitiveTapStepOutcome> {
       new(1, "skipped_detection_failed", "detection_failed_after_3_retries", null, null),
       new(2, "failed", "x", null, null),
-      new(3, "image_detected", null, null, null),
+      new(3, "executed", "image_detected", null, null, StepType: "waitForImage"),
       new(3, "completed_timeout", null, null, null, Depth: 1),
       new(4, "completed_timeout", null, null, null)
     };
@@ -128,6 +128,54 @@ public sealed class CommandExecutorStepDepthTests {
     states.Should().BeEquivalentTo(new Dictionary<int, string> {
       [1] = "skipped_detection_failed", [3] = "image_detected", [4] = "completed_timeout"
     });
+  }
+
+  [Fact]
+  public void AWaitThatFoundItsImageGivesTheStateImageDetected() {
+    var outcomes = new List<PrimitiveTapStepOutcome> {
+      new(1, "executed", "image_detected", null, 0.9, StepType: "waitForImage")
+    };
+
+    var outcome = SequenceExecutionService.ClassifyDispatch(new CommandForceExecutionResult(0, outcomes), CancellationToken.None);
+
+    outcome.StepStates!.Should().ContainKey(1).WhoseValue.Should().Be("image_detected");
+    outcome.Dispatched.Should().BeTrue();
+  }
+
+  [Fact]
+  public void AListWaitThatFoundOneItemGivesTheStateImageDetected() {
+    var outcomes = new List<PrimitiveTapStepOutcome> {
+      new(1, "executed", "image_detected", null, 0.9, StepType: "waitForImage", ReferenceImageId: "a", MatchedImageId: "b")
+    };
+
+    var outcome = SequenceExecutionService.ClassifyDispatch(new CommandForceExecutionResult(0, outcomes), CancellationToken.None);
+
+    outcome.StepStates!.Should().ContainKey(1).WhoseValue.Should().Be("image_detected");
+  }
+
+  [Theory]
+  [InlineData("executed", "delay_elapsed", "waitForImage", "executed")]
+  [InlineData("completed_timeout", "timeout_elapsed", "waitForImage", "completed_timeout")]
+  [InlineData("executed", null, null, "executed")]
+  [InlineData("skipped_detection_failed", "detection_failed_after_3_retries", null, "skipped_detection_failed")]
+  [InlineData("executed", "image_detected", null, "executed")]
+  public void TheOtherOutcomesKeepTheirState(string status, string? reason, string? stepType, string expected) {
+    var outcomes = new List<PrimitiveTapStepOutcome> { new(1, status, reason, null, null, StepType: stepType) };
+
+    var states = SequenceExecutionService.ClassifyDispatch(new CommandForceExecutionResult(0, outcomes), CancellationToken.None).StepStates;
+
+    states.Should().NotBeNull();
+    states![1].Should().Be(expected);
+  }
+
+  [Fact]
+  public void AnImageThatCannotLoadGivesNoState() {
+    var outcomes = new List<PrimitiveTapStepOutcome> {
+      new(1, "completed_image_unavailable", "image_unavailable", null, null, StepType: "waitForImage")
+    };
+
+    SequenceExecutionService.ClassifyDispatch(new CommandForceExecutionResult(0, outcomes), CancellationToken.None)
+      .StepStates.Should().BeNull();
   }
 
   [Fact]

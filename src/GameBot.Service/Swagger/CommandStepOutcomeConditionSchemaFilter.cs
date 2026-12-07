@@ -32,7 +32,11 @@ internal sealed class CommandStepOutcomeConditionSchemaFilter : ISchemaFilter {
     ["expectedState"] = "One of " + "executed, skipped_detection_failed, completed_timeout, image_detected"
       + " (not case-sensitive). executed: the step ran. skipped_detection_failed: the step did not run because "
       + "its image was not found. completed_timeout: the wait ended because of the time limit. "
-      + "image_detected: the wait ended because the image appeared.",
+      + "image_detected: the wait ended because the image appeared. "
+      + "A WaitForImage step with an image gives image_detected or completed_timeout. "
+      + "A WaitForImage step with no image (a delay) gives executed. "
+      + "A tap step with an image gives executed or skipped_detection_failed. "
+      + "Other input steps give executed.",
     ["negate"] = "When true, the result is inverted."
   };
 

@@ -50,6 +50,17 @@ public sealed class CommandStepOutcomeOpenApiTests {
   }
 
   [Fact]
+  public async Task ExpectedStateDescriptionListsTheStatesOfEachStepType() {
+    var schemas = await ReadSchemasAsync().ConfigureAwait(false);
+    var properties = schemas.GetProperty("CommandStepOutcomeCondition").GetProperty("properties");
+
+    var description = properties.GetProperty("expectedState").GetProperty("description").GetString();
+
+    description.Should().Contain("WaitForImage step with an image gives image_detected or completed_timeout")
+      .And.Contain("tap step with an image gives executed or skipped_detection_failed");
+  }
+
+  [Fact]
   public async Task EachFieldHasADescription() {
     var schemas = await ReadSchemasAsync().ConfigureAwait(false);
     var schema = schemas.GetProperty("CommandStepOutcomeCondition");

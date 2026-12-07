@@ -1584,17 +1584,36 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
   /// <summary>
   /// Feature 167: gives the readable state of each top-level step (depth 0) of the command, keyed by
   /// step order. A step of a nested command is not included. A step with another status is not included.
+  /// Feature 225: a WaitForImage step that found its image gives image_detected (its status is executed
+  /// and its reason is image_detected).
   /// Gives null when no step has a readable state.
   /// </summary>
   private static Dictionary<int, string>? ReadStepStates(CommandForceExecutionResult result) {
     Dictionary<int, string>? states = null;
     foreach (var step in result.StepOutcomes) {
-      if (step.Depth != 0 || !CommandStepOutcomeStates.IsAllowed(step.Status)) continue;
+      if (step.Depth != 0) continue;
+      var state = StateOf(step);
+      if (state is null) continue;
       states ??= new Dictionary<int, string>();
-      states.TryAdd(step.StepOrder, step.Status.ToLowerInvariant());
+      states.TryAdd(step.StepOrder, state);
     }
 
     return states;
+  }
+
+  /// <summary>
+  /// Gives the state of one step outcome. A found wait has the status executed and the reason
+  /// image_detected, so it gives image_detected. Another outcome gives its status when the status is
+  /// an allowed state. Else gives null.
+  /// </summary>
+  private static string? StateOf(PrimitiveTapStepOutcome outcome) {
+    if (string.Equals(outcome.StepType, "waitForImage", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(outcome.Status, "executed", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(outcome.Reason, CommandStepOutcomeStates.ImageDetected, StringComparison.OrdinalIgnoreCase)) {
+      return CommandStepOutcomeStates.ImageDetected;
+    }
+
+    return CommandStepOutcomeStates.IsAllowed(outcome.Status) ? outcome.Status.ToLowerInvariant() : null;
   }
 
   private static CommandDispatchOutcome ClassifyDispatchCore(CommandForceExecutionResult result, CancellationToken ct) {
