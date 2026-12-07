@@ -174,6 +174,15 @@ public sealed class CooldownDurationParserTests {
   }
 
   [Fact]
+  public void KeepsTheValueOfTextWithWhiteSpace() {
+    CooldownDurationParser.TryParse("2158: 20", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(35, 58, 20));
+    CooldownDurationParser.TryParse("701: 24:27", out var spaced).Should().BeTrue();
+    CooldownDurationParser.TryParse("701:24:27", out var compact).Should().BeTrue();
+    spaced.Should().Be(compact);
+  }
+
+  [Fact]
   public void TakesTheFirstDurationToken() {
     CooldownDurationParser.TryParse("first 00:01:00 then 00:09:00", out var value).Should().BeTrue();
     value.Should().Be(new TimeSpan(0, 1, 0));

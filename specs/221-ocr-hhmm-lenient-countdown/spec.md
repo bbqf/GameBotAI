@@ -2,7 +2,7 @@
 
 **Feature Branch**: `221-ocr-hhmm-lenient-countdown`
 **Created**: 2026-12-05
-**Status**: Implemented
+**Status**: Implemented (iterated by 227)
 **Input**: GitHub issue #447, "hh:mm:ss-lenient: read 3 or 4 digits before the last colon as hours and minutes". Closes #447. Follow-up to #444 (feature 220-ocr-positional-countdown, PR #445) and #442 (feature 219-ocr-colon-tolerant-countdown, PR #443).
 
 ## Background

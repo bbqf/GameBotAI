@@ -171,7 +171,8 @@ public sealed class PrimitiveActionTypesOpenApiTests {
 
     section.Should().Contain("parser").And.Contain("hh:mm:ss-lenient")
       .And.Contain("any character").And.Contain("901:47:53")
-      .And.Contain("0156:11").And.Contain("above 59");
+      .And.Contain("0156:11").And.Contain("above 59")
+      .And.Contain("removes all white space").And.Contain("701: 24:27");
   }
 
   [Fact] // feature 123 (FR-013, SC-005)

@@ -283,6 +283,15 @@ public sealed class OcrReadServiceTests {
   }
 
   [Fact]
+  public void LenientParseRemovesWhiteSpace() {
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("701: 24:27")).Read(Req(parser: "hh:mm:ss-lenient"));
+
+    outcome.Response!.Text.Should().Be("701: 24:27");
+    outcome.Response.Parsed!.Value.Should().Be("01:24:27");
+    outcome.Response.Parsed.TotalSeconds.Should().Be(5067);
+  }
+
+  [Fact]
   public void LenientParseFailureGivesReason() {
     var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("00799700")).Read(Req(parser: "hh:mm:ss-lenient"));
 

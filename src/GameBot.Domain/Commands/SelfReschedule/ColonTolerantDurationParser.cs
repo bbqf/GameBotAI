@@ -3,7 +3,8 @@ using System;
 namespace GameBot.Domain.Commands.SelfReschedule;
 
 /// <summary>
-/// Pure helper that reads a countdown from damaged OCR text. It removes white space, applies the
+/// Pure helper that reads a countdown from damaged OCR text. It removes all white space (also inside
+/// the text, so <c>701: 24:27</c> gives 01:24:27), applies the
 /// letter-to-digit corrections, and removes one character that is not a letter or a digit at each end.
 /// Then 8 characters in the form HH?MM?SS, where ? is any character, give HH:MM:SS. Minutes and
 /// seconds must be 59 or less. A digit before a form HH:MM:SS with real colons is ignored.
@@ -23,7 +24,8 @@ public static class ColonTolerantDurationParser {
       return false;
     }
 
-    var text = CooldownDurationParser.NormalizeDigits(ocrText.Trim());
+    var compact = RemoveWhiteSpace(ocrText);
+    var text = CooldownDurationParser.NormalizeDigits(compact);
     if (text.Length > 0 && !char.IsLetterOrDigit(text[0])) {
       text = text[1..];
     }
@@ -37,7 +39,7 @@ public static class ColonTolerantDurationParser {
         return true;
       }
       value = default;
-      return TryParsePlain(ocrText, needThreePart: true, out value);
+      return TryParsePlain(compact, needThreePart: true, out value);
     }
 
     // Stray-digit rule: a digit before a form DD:DD:DD with real colons.
@@ -56,7 +58,29 @@ public static class ColonTolerantDurationParser {
     }
     value = default;
 
-    return TryParsePlain(ocrText, needThreePart: false, out value);
+    return TryParsePlain(compact, needThreePart: false, out value);
+  }
+
+  // Removes all white space characters. Gives the same instance when the text has none.
+  private static string RemoveWhiteSpace(string text) {
+    var count = 0;
+    foreach (var c in text) {
+      if (char.IsWhiteSpace(c)) {
+        count++;
+      }
+    }
+    if (count == 0) {
+      return text;
+    }
+
+    return string.Create(text.Length - count, text, static (span, source) => {
+      var index = 0;
+      foreach (var c in source) {
+        if (!char.IsWhiteSpace(c)) {
+          span[index++] = c;
+        }
+      }
+    });
   }
 
   // Uses the hh:mm:ss rules. Gives no value when the minute field is above 59.

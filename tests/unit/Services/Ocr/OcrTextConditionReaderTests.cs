@@ -167,6 +167,14 @@ public sealed class OcrTextConditionReaderTests {
   }
 
   [Fact]
+  public async Task TheLenientParserRemovesWhiteSpace() {
+    var result = await ReadAsync(Condition(parser: "hh:mm:ss-lenient"), new FakeFrames(), new FakeOcr("701: 24:27"));
+
+    result.FailureReason.Should().BeNull();
+    result.Parsed.Should().Be("01:24:27");
+  }
+
+  [Fact]
   public async Task TheDefaultParserDoesNotReadMisreadColons() {
     var result = await ReadAsync(Condition(parser: "hh:mm:ss"), new FakeFrames(), new FakeOcr("00721720)"));
 

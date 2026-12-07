@@ -2,7 +2,7 @@
 
 **Feature Branch**: `227-fix-lenient-ocr-whitespace`
 **Created**: 2026-12-07
-**Status**: Draft
+**Status**: Implemented
 **Input**: GitHub issue #454, "FR-051: hh:mm:ss-lenient: remove every space from the OCR text before the other rules". Closes #454. Follow-up to FR-048 (feature 219-ocr-colon-tolerant-countdown, #442), FR-049 (feature 220-ocr-positional-countdown, #444), and FR-050 (feature 221-ocr-hhmm-lenient-countdown, #447).
 
 ## Background
