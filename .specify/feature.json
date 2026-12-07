@@ -1,1 +1,3 @@
-{ "feature_directory": "specs/225-fix-waitforimage-step-outcome" }
+{
+  "feature_directory": "specs/226-skip-startup-catchup"
+}

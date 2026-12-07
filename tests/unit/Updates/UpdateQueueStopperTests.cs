@@ -28,6 +28,8 @@ public sealed class UpdateQueueStopperTests {
 
     public Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default) => throw new NotSupportedException();
 
+    public Task<QueueStartOutcome> StartAsync(string queueId, QueueStartMode mode, CancellationToken ct = default) => throw new NotSupportedException();
+
     public Task StopAsync(string queueId, CancellationToken ct = default) {
       if (FailOn.Contains(queueId)) {
         throw new InvalidOperationException("stop failed");

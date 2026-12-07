@@ -132,7 +132,7 @@ Status vocabulary:
 | 095 | Before-Each-Run Schedule Type | Implemented |
 | 096 | Report Idle Pause in Queue Health | Implemented |
 | 097 | Alternate Reference Images for One Detection Target | Implemented |
-| 098 | Resume Queues After a Service Restart | Implemented |
+| 098 | Resume Queues After a Service Restart | Implemented (iterated by 226) |
 | 099 | Publish Sequence Step Nesting Rules | Implemented |
 | 100 | Make a Queue's Live Roster Discoverable | Implemented |
 | 101 | Document detect vs detect-all coordinate units | Implemented |
@@ -244,6 +244,7 @@ Status vocabulary:
 | 223 | A screen condition reads a frame from after the previous step, and the guard trace shows each operand result | Implemented (iterated by 224) |
 | 224 | The condition trace shows operand results for requireDispatch failure steps, If steps, and Break steps | Implemented |
 | 225 | commandStepOutcome reads image_detected for a WaitForImage step that found its image | Implemented |
+| 226 | A resume after a service restart does not run again the work that is done | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

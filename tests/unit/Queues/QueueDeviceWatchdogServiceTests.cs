@@ -38,6 +38,9 @@ public sealed class QueueDeviceWatchdogServiceTests {
       return Task.FromResult(QueueStartOutcome.Started);
     }
 
+    public Task<QueueStartOutcome> StartAsync(string queueId, QueueStartMode mode, CancellationToken ct = default) =>
+      StartAsync(queueId, ct);
+
     public Task StopAsync(string queueId, CancellationToken ct = default) {
       Stopped.Add(queueId);
       Running.Remove(queueId);

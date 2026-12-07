@@ -156,4 +156,26 @@ public sealed class AppConfig {
   /// daily retries entirely (the pre-feature behaviour).
   /// </summary>
   public int QueueDailyRetryMaxAttempts { get; set; } = 3;
+
+  /// <summary>The default of <see cref="QueueResumeFallbackWindowMinutes"/>.</summary>
+  public const int DefaultQueueResumeFallbackWindowMinutes = 60;
+
+  /// <summary>The largest value of <see cref="QueueResumeFallbackWindowMinutes"/> (24 hours).</summary>
+  public const int MaxQueueResumeFallbackWindowMinutes = 1440;
+
+  /// <summary>
+  /// The window in minutes of the fallback of a resume after a service restart (feature 226). When the saved state
+  /// is not usable, a once-per-run entry whose sequence ended with <c>success</c> or <c>goalReached</c> in this
+  /// window counts as done. Maps to <c>GAMEBOT_QUEUE_RESUME_FALLBACK_WINDOW_MINUTES</c>. Range 0 to 1440, default 60.
+  /// 0 turns off this rule.
+  /// </summary>
+  public int QueueResumeFallbackWindowMinutes { get; set; } = DefaultQueueResumeFallbackWindowMinutes;
+
+  /// <summary>
+  /// Reads a value of <c>GAMEBOT_QUEUE_RESUME_FALLBACK_WINDOW_MINUTES</c> (feature 226). A value from 0 to 1440 is
+  /// kept. A value out of range, or a value that is not a number, gives the default 60.
+  /// </summary>
+  /// <param name="value">The value from the configuration, or null when it is absent or not a number.</param>
+  public static int NormalizeQueueResumeFallbackWindowMinutes(int? value) =>
+    value is { } v && v >= 0 && v <= MaxQueueResumeFallbackWindowMinutes ? v : DefaultQueueResumeFallbackWindowMinutes;
 }

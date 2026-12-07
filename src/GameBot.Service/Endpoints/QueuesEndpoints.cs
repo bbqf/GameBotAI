@@ -221,12 +221,14 @@ internal static class QueuesEndpoints {
       return Results.Created($"{ApiRoutes.Queues}/{created.Id}", BuildResponse(created, runtime));
     }).WithName("DuplicateQueue");
 
-    group.MapDelete("{id}", async (string id, IQueueRepository repo, IQueueRuntimeStore runtime, ISequenceRunStatisticsStore stats, INotificationDispatcher notifications, ISentAlertStore sentAlerts) => {
+    group.MapDelete("{id}", async (string id, IQueueRepository repo, IQueueRuntimeStore runtime, ISequenceRunStatisticsStore stats, INotificationDispatcher notifications, ISentAlertStore sentAlerts, GameBot.Domain.Queues.IQueueResumeStateStore resumeState) => {
       var queue = await repo.GetAsync(id).ConfigureAwait(false);
       if (queue is null) return NotFound();
       if (runtime.GetStatus(id) == QueueExecutionStatus.Running)
         return Error(409, "queue_running", "Stop the queue before deleting.");
       await repo.DeleteAsync(id).ConfigureAwait(false);
+      // Feature 226: the saved resume state of a deleted queue goes too.
+      await resumeState.DeleteAsync(id).ConfigureAwait(false);
       // Feature 105: the statistics of a deleted queue go too.
       await stats.DeleteQueueAsync(id).ConfigureAwait(false);
       // Feature 137: the sent-alert records of the queue go too.

@@ -102,6 +102,13 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   private readonly ISequenceRunStatisticsStore? _runStatistics;
 
   /// <summary>
+  /// Keeps the saved schedule state of each running queue for a resume after a service restart (feature 226).
+  /// Optional, so the test harnesses keep their constructor calls. When it is null, the run saves nothing and
+  /// a resume does the full catch-up, as before the feature.
+  /// </summary>
+  private readonly IQueueResumeStateStore? _resumeState;
+
+  /// <summary>
   /// The device liveness of the run session (feature 106). Optional, so the test harnesses keep their
   /// constructor calls. When it is null, the queue has no liveness gate and no liveness watch.
   /// </summary>
@@ -171,7 +178,8 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     ISessionLivenessService? liveness = null,
     INotificationDispatcher? notifications = null,
     QueueDeviceRecoveryRunner? recoveryRunner = null,
-    QueueAutoApplyService? autoApply = null) {
+    QueueAutoApplyService? autoApply = null,
+    IQueueResumeStateStore? resumeState = null) {
     _queues = queues;
     _runtime = runtime;
     _templates = templates;
@@ -196,6 +204,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     _notifications = notifications;
     _recoveryRunner = recoveryRunner;
     _autoApply = autoApply;
+    _resumeState = resumeState;
   }
 
   public bool IsRunning(string queueId) => _registry.IsRunning(queueId);
@@ -222,6 +231,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     var fireAt = _timeProvider.GetLocalNow() + offset;
     // Upsert: a new schedule for the same sequence replaces a still-pending one (FR-011).
     handle.PendingLiveSchedules[sequenceId] = fireAt;
+    handle.NotifyChanged();
     return new LiveScheduleResult(LiveScheduleOutcome.Scheduled, fireAt);
   }
 
@@ -257,7 +267,10 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     return new RunNextResult(RunNextOutcome.Queued, entry.SequenceId);
   }
 
-  public async Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default) {
+  public Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default) =>
+    StartAsync(queueId, QueueStartMode.Manual, ct);
+
+  public async Task<QueueStartOutcome> StartAsync(string queueId, QueueStartMode mode, CancellationToken ct = default) {
     var queue = await _queues.GetAsync(queueId).ConfigureAwait(false);
     if (queue is null) return QueueStartOutcome.NotFound;
 
@@ -318,7 +331,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     await RecordRunningAsync(queueId).ConfigureAwait(false);
 
     _runtime.SetStatus(queueId, QueueExecutionStatus.Running);
-    handle.RunTask =Task.Run(() => RunAsync(queue, template, handle, cts.Token), CancellationToken.None);
+    handle.RunTask = Task.Run(() => RunAsync(queue, template, handle, mode, cts.Token), CancellationToken.None);
     return QueueStartOutcome.Started;
   }
 
@@ -338,7 +351,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     }
   }
 
-  private async Task RunAsync(ExecutionQueue queue, QueueTemplate? template, QueueRunHandle handle, CancellationToken ct) {
+  private async Task RunAsync(ExecutionQueue queue, QueueTemplate? template, QueueRunHandle handle, QueueStartMode mode, CancellationToken ct) {
     var rootId = await _log.LogQueueStartAsync(queue.Id, queue.Name, CancellationToken.None).ConfigureAwait(false);
     handle.RootExecutionId = rootId;
 
@@ -351,6 +364,8 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     // Feature 106: the liveness watch of this run; started after the session binds.
     CancellationTokenSource? watchCts = null;
     Task? watchTask = null;
+    // Feature 226: the writer of the resume state; made after the schedule of the run exists.
+    QueueResumeStateWriter? resumeWriter = null;
 
     try {
       // 1. Template was resolved once by StartAsync (FR-002) and reused here for the whole run.
@@ -599,7 +614,10 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 await WaitAtOperatorGateAsync().ConfigureAwait(false);
                 if (!handle.TryTakeRunNext(out var request)) return;
                 QueueExecutionLog.RunNextFiring(_logger, queue.Id, request.EntryId, request.SequenceId);
+                var runNextFlight = new InFlightBooking(InFlightKind.RunNext, RunNext: request);
+                handle.AddInFlight(runNextFlight);
                 var runNextResult = await FireGroupAsync(request.SequenceId, request.Scope, beforeEachRun: true).ConfigureAwait(false);
+                handle.RemoveInFlight(runNextFlight);
                 if (runNextResult is not { } runNextOk) {
                   handle.PutBackRunNext(request);
                   return;
@@ -609,6 +627,12 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 handle.Cycles.RecordEntry(request.SequenceId, runNextOk);
                 await RunEveryStepPassAsync().ConfigureAwait(false);
               }
+            }
+
+            // Feature 226 (FR-007b): a manual start does not read the saved state. It deletes the old file first, so a crash
+            // before the first save of this run cannot restore the state of an older run.
+            if (mode == QueueStartMode.Manual && _resumeState is not null) {
+              await DeleteResumeStateAsync(queue.Id).ConfigureAwait(false);
             }
 
             // (0) At-queue-start pre-pass (feature 060, FR-003/FR-004/FR-007/FR-014/FR-015).
@@ -656,11 +680,27 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             // wait for pending relative/live timers and must not re-run those steps). Lives outside the
             // do-while so it survives cycles, and is published on the handle so the monitor projects the
             // run's real remaining plan rather than an idealized one (feature 072/073 fix).
-            var runStartedAt = _timeProvider.GetLocalNow();
+            // Feature 226: a resume reads the saved state first. The run anchor of the relative-offset timers is the saved
+            // value, so a timer that fired before the restart does not fire again (FR-007c).
+            var (savedState, resumeProblem) = mode == QueueStartMode.Resume && _resumeState is not null
+              ? await LoadResumeStateAsync(queue.Id, template.Id).ConfigureAwait(false)
+              : (null, null);
+            var runStartedAt = savedState?.RunStartedAt ?? _timeProvider.GetLocalNow();
             handle.RunStartedAt = runStartedAt;
             var schedule = new QueueRunSchedule(plan, runStartedAt, queue.CycleExecution);
             handle.Schedule = schedule;
             foreach (var ranAtStart in atStartRan) schedule.MarkEntryRan(ranAtStart);
+            if (_resumeState is not null) {
+              if (mode == QueueStartMode.Resume) {
+                if (savedState is not null) RestoreFromSavedState(queue, savedState, schedule, handle, EntryScope, queueScope);
+                else await ApplyResumeFallbackAsync(queue, resumeProblem ?? "missing", schedule).ConfigureAwait(false);
+                // A pass that was in progress goes on with the entries that are not done (research of feature 226, plan step 6).
+                oncePerRunPassHeld = schedule.IsPartialOncePerRunPass();
+              }
+#pragma warning disable CA2000 // FinishResumeStateAsync disposes the writer in the finally block of this method.
+              resumeWriter = CreateResumeWriter(queue, template.Id, schedule, handle);
+#pragma warning restore CA2000
+            }
 
             // True while a relative-offset timer (template) or a live schedule is still pending and
             // could yet fire — keeps a non-cyclic run alive until its scheduled firings land.
@@ -701,6 +741,8 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 // a non-cyclic run's trailing timer-poll iterations reuse the cycle they never
                 // complete — and it is therefore never published.
                 handle.Cycles.EnsureOpen(_timeProvider.GetLocalNow());
+                // Feature 226: write the resume state when a change is not written yet.
+                if (resumeWriter is not null) await resumeWriter.SaveNowAsync().ConfigureAwait(false);
                 // Every sequence firing advances `index`, so an unchanged value at the end of the
                 // iteration means nothing ran (feature 093, #200).
                 var indexAtIterationStart = index;
@@ -711,7 +753,10 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 while (handle.PendingNextCycleStart.TryDequeue(out var nextCycleEntry)) {
                   // An at-start entry that a liveness hold moved here came from no self-reschedule action.
                   var originActionId = nextCycleEntry.Id.StartsWith(AtQueueStartHoldIdPrefix, StringComparison.Ordinal) ? null : nextCycleEntry.Id;
+                  var nextFlight = new InFlightBooking(InFlightKind.NextCycleStart, nextCycleEntry);
+                  handle.AddInFlight(nextFlight);
                   var nextOk = await FireGroupAsync(nextCycleEntry.SequenceId, BookingScope(nextCycleEntry), beforeEachRun: true, originActionId).ConfigureAwait(false);
+                  handle.RemoveInFlight(nextFlight);
                   if (nextOk is null) {
                     // Feature 106: hold the rest of the register too, then put all back in order and
                     // stop the drain, so that no entry fires again in the same drain.
@@ -720,6 +765,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                     foreach (var more in rest) await HoldIfNotLiveAsync(more.SequenceId).ConfigureAwait(false);
                     handle.PendingNextCycleStart.Enqueue(nextCycleEntry);
                     foreach (var more in rest) handle.PendingNextCycleStart.Enqueue(more);
+                    handle.NotifyChanged();
                     break;
                   }
                   executed++;
@@ -801,11 +847,15 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                            .Select(kv => kv.Key)
                            .ToList()) {
                   if (!handle.PendingLiveSchedules.TryRemove(due, out var liveDueAt)) continue;
+                  var liveFlight = new InFlightBooking(InFlightKind.LiveSchedule, LiveSequenceId: due, LiveFireAt: liveDueAt);
+                  handle.AddInFlight(liveFlight);
                   var liveResult = await FireGroupAsync(due, queueScope, beforeEachRun: true).ConfigureAwait(false);
+                  handle.RemoveInFlight(liveFlight);
                   if (liveResult is not { } liveOk) {
                     // Feature 106: put the held schedule back with its original due time. A newer
                     // schedule that the API wrote during the hold wins (TryAdd does nothing).
                     handle.PendingLiveSchedules.TryAdd(due, liveDueAt);
+                    handle.NotifyChanged();
                     continue;
                   }
                   executed++;
@@ -821,8 +871,13 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 // resolved instant is at/before now, once each, then remove. Count toward executed; a
                 // failed firing is non-fatal. Entries never due before the run ends are discarded with
                 // the handle and never fail the run (FR-015).
-                foreach (var timerFiring in handle.DrainDueTimerFirings(_timeProvider.GetLocalNow())) {
+                var dueTimerFirings = handle.DrainDueTimerFirings(_timeProvider.GetLocalNow());
+                var dueTimerFlights = dueTimerFirings.Select(f => new InFlightBooking(InFlightKind.Timer, f)).ToList();
+                foreach (var flight in dueTimerFlights) handle.AddInFlight(flight);
+                for (var timerPos = 0; timerPos < dueTimerFirings.Count; timerPos++) {
+                  var timerFiring = dueTimerFirings[timerPos];
                   var srTimerResult = await FireGroupAsync(timerFiring.SequenceId, BookingScope(timerFiring), beforeEachRun: true, timerFiring.Id).ConfigureAwait(false);
+                  handle.RemoveInFlight(dueTimerFlights[timerPos]);
                   if (srTimerResult is not { } srTimerOk) {
                     // Feature 106: put the held firing back with its original FireAt, so the chain
                     // keeps its cadence after a recovery.
@@ -888,13 +943,20 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                   var oncePerRunReschedules = new List<SelfRescheduleEntry>();
                   while (handle.PendingOncePerRun.TryDequeue(out var oprEntry)) oncePerRunReschedules.Add(oprEntry);
                   var heldReschedules = new List<SelfRescheduleEntry>();
+                  var oprFlights = oncePerRunReschedules.Select(f => new InFlightBooking(InFlightKind.OncePerRun, f)).ToList();
+                  foreach (var flight in oprFlights) handle.AddInFlight(flight);
                   // Feature 123: a Cancel step can remove a booking that is in this copy. The handle
                   // marks it, and the loop skips it (no firing, no count, no hold).
                   handle.BeginOncePerRunDrain(oncePerRunReschedules);
                   try {
-                    foreach (var oprFiring in oncePerRunReschedules) {
-                      if (handle.TryConsumeCancelled(oprFiring.Id)) continue;
+                    for (var oprPos = 0; oprPos < oncePerRunReschedules.Count; oprPos++) {
+                      var oprFiring = oncePerRunReschedules[oprPos];
+                      if (handle.TryConsumeCancelled(oprFiring.Id)) {
+                        handle.RemoveInFlight(oprFlights[oprPos]);
+                        continue;
+                      }
                       var oprResult = await FireGroupAsync(oprFiring.SequenceId, BookingScope(oprFiring), beforeEachRun: true, oprFiring.Id).ConfigureAwait(false);
+                      handle.RemoveInFlight(oprFlights[oprPos]);
                       if (oprResult is not { } oprOk) {
                         heldReschedules.Add(oprFiring);
                         continue;
@@ -910,6 +972,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                   }
                   // Feature 106: held once-per-run firings stay queued.
                   foreach (var heldFiring in heldReschedules) handle.PendingOncePerRun.Enqueue(heldFiring);
+                  if (heldReschedules.Count > 0) handle.NotifyChanged();
 
                   // Feature 106: a held iteration does not complete the cycle.
                   oncePerRunPassHeld = held || replanRequested;
@@ -950,6 +1013,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 else if (!HasPendingRelativeOrLive()) {
                   break;
                 }
+
+                // Feature 226: the state is written before the long wait.
+                if (resumeWriter is not null) await resumeWriter.SaveNowAsync().ConfigureAwait(false);
 
                 // Idle-pause (feature 073): when the queue opts in and the gap to the next firing
                 // exceeds the configured idle-detection threshold, back the game out to the home
@@ -1035,6 +1101,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       catch (Exception ex) { QueueExecutionLog.FinalizeFailed(_logger, queue.Id, ex); }
 
       _runtime.SetStatus(queue.Id, QueueExecutionStatus.Stopped);
+      await FinishResumeStateAsync(queue.Id, resumeWriter).ConfigureAwait(false);
       await ForgetRunningUnlessShuttingDownAsync(queue.Id).ConfigureAwait(false);
       _registry.Remove(queue.Id, out _);
       // Feature 079 (FR-011): the device becomes claimable again however this run ended — completed,
@@ -1261,6 +1328,129 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     }
     catch (Exception ex) {
       QueueExecutionLog.RunStateRecordFailed(_logger, queueId, ex);
+    }
+  }
+
+  /// <summary>
+  /// Reads the saved resume state (feature 226). Gives the state when the file is usable and has the template of the
+  /// run. Otherwise gives the problem and logs event 7312. Never throws.
+  /// </summary>
+  private async Task<(QueueResumeState? State, string? Problem)> LoadResumeStateAsync(string queueId, string templateId) {
+    try {
+      var loaded = await _resumeState!.LoadAsync(queueId, CancellationToken.None).ConfigureAwait(false);
+      if (loaded.State is { } state && !string.Equals(state.TemplateId, templateId, StringComparison.Ordinal)) {
+        return (null, "template");
+      }
+      return (loaded.State, loaded.Problem);
+    }
+    catch (Exception) {
+      return (null, "damaged");
+    }
+  }
+
+  /// <summary>Puts the saved state into the schedule and the handle, and logs what happened (events 7310, 7311, 7316).</summary>
+  private void RestoreFromSavedState(
+      ExecutionQueue queue,
+      QueueResumeState state,
+      QueueRunSchedule schedule,
+      QueueRunHandle handle,
+      Func<QueueTemplateEntry, ParameterScope> entryScope,
+      ParameterScope queueScope) {
+    var result = QueueResumeStateMapper.Restore(state, schedule, handle, entryScope, queueScope);
+    QueueExecutionLog.ResumeFromState(_logger, queue.Id, state.SavedAt, result.RestoredEntryKeys.Count, result.RestoredBookings);
+    foreach (var item in result.Dropped) QueueExecutionLog.ResumeItemDropped(_logger, queue.Id, item.Item, item.Id, item.Reason);
+    LogSkippedEntries(queue.Id, schedule, result.RestoredEntryKeys, "saved state");
+  }
+
+  /// <summary>
+  /// The fallback of a resume (feature 226): the saved state is not usable, so the run records decide which work is
+  /// done. When the run records cannot be read, the run does the full catch-up.
+  /// </summary>
+  private async Task ApplyResumeFallbackAsync(ExecutionQueue queue, string problem, QueueRunSchedule schedule) {
+    QueueExecutionLog.ResumeStateNotUsable(_logger, queue.Id, problem);
+    if (_runStatistics is null) return;
+    IReadOnlyDictionary<string, SequenceRunStatistics> stats;
+    try {
+      stats = await _runStatistics.GetForQueueAsync(queue.Id, CancellationToken.None).ConfigureAwait(false);
+    }
+    catch (Exception ex) {
+      QueueExecutionLog.ResumeRunRecordsUnreadable(_logger, queue.Id, ex);
+      return;
+    }
+    var window = TimeSpan.FromMinutes(Math.Clamp(_config.QueueResumeFallbackWindowMinutes, 0, GameBot.Domain.Config.AppConfig.MaxQueueResumeFallbackWindowMinutes));
+    var result = ResumeFallbackPlanner.Apply(schedule, stats, _timeProvider.GetLocalNow(), window, queue.CycleExecution);
+    QueueExecutionLog.ResumeFallbackMarked(_logger, queue.Id, result.Marked.Count);
+    LogSkippedEntries(queue.Id, schedule, result.Marked.Select(m => m.Key).ToList(), "run record");
+  }
+
+  /// <summary>
+  /// Logs one line (event 7311) for each entry that a resume skips, with its next due time (feature 226, FR-008). A
+  /// time-of-day entry that fired today, a relative-offset entry that fired, and a once-per-run entry that is done
+  /// are skipped entries.
+  /// </summary>
+  private void LogSkippedEntries(string queueId, QueueRunSchedule schedule, IReadOnlyList<string> keys, string reason) {
+    var plan = schedule.Plan;
+    var now = _timeProvider.GetLocalNow();
+    foreach (var key in keys) {
+      var index = plan.IndexOfKey(key);
+      if (index < 0) continue;
+      var entry = plan.Entries[index];
+      var today = DateOnly.FromDateTime(now.DateTime);
+      var nextDue = "none";
+      if (entry.ScheduleType == ScheduleType.Timer && entry.TimerTimeOfDay is { } tod && schedule.TimeOfDayFiredOn(index, today)) {
+        nextDue = schedule.NextTimeOfDayDue(index, tod, now).ToString("u", System.Globalization.CultureInfo.InvariantCulture);
+      }
+      else if (!IsDoneRelativeOrOncePerRun(schedule, entry, index)) {
+        continue;
+      }
+      QueueExecutionLog.ResumeEntryDone(_logger, queueId, key, entry.SequenceId, reason, nextDue);
+    }
+  }
+
+  /// <summary>Makes the writer of the run, connects it to the change signals, and asks for the first save (feature 226).</summary>
+  private QueueResumeStateWriter CreateResumeWriter(ExecutionQueue queue, string templateId, QueueRunSchedule schedule, QueueRunHandle handle) {
+    var writer = new QueueResumeStateWriter(
+      _resumeState!,
+      () => QueueResumeStateMapper.Capture(queue.Id, templateId, schedule, handle, _timeProvider.GetLocalNow()),
+      ex => QueueExecutionLog.ResumeStateSaveFailed(_logger, queue.Id, ex));
+    schedule.Changed += writer.RequestSave;
+    handle.Changed += writer.RequestSave;
+    writer.RequestSave();
+    return writer;
+  }
+
+  // A relative-offset entry that fired, and a once-per-run entry that is done, have no next due time in this run.
+  private static bool IsDoneRelativeOrOncePerRun(QueueRunSchedule schedule, QueueTemplateEntry entry, int index) =>
+    (entry.ScheduleType == ScheduleType.Timer && entry.TimerRelativeOffset is not null && schedule.RelativeFired(index))
+    || (entry.ScheduleType == ScheduleType.OncePerRun && schedule.OncePerRunCompletedThisCycle(index));
+
+  /// <summary>Deletes the resume state file. A store failure is logged and swallowed (event 7315).</summary>
+  private async Task DeleteResumeStateAsync(string queueId) {
+    try {
+      await _resumeState!.DeleteAsync(queueId, CancellationToken.None).ConfigureAwait(false);
+    }
+    catch (Exception ex) {
+      QueueExecutionLog.ResumeStateSaveFailed(_logger, queueId, ex);
+    }
+  }
+
+  /// <summary>
+  /// The end of the resume state of a run (feature 226). When the host stops, the writer saves one last time and the
+  /// file stays for the next start. When the host does not stop, the run is over for good, so the file is deleted.
+  /// Never throws.
+  /// </summary>
+  private async Task FinishResumeStateAsync(string queueId, QueueResumeStateWriter? writer) {
+    if (_resumeState is null) return;
+    var stopping = _appStopping.IsCancellationRequested;
+    try {
+      if (writer is not null) {
+        await writer.FinishAsync(saveLast: stopping).ConfigureAwait(false);
+        writer.Dispose();
+      }
+      if (!stopping) await _resumeState.DeleteAsync(queueId, CancellationToken.None).ConfigureAwait(false);
+    }
+    catch (Exception ex) {
+      QueueExecutionLog.ResumeStateSaveFailed(_logger, queueId, ex);
     }
   }
 
@@ -1752,4 +1942,26 @@ internal static partial class QueueExecutionLog {
 
   [LoggerMessage(EventId = 1146, Level = LogLevel.Debug, Message = "Queue {QueueId}: device {Serial} could not be bound again ({Error}).")]
   public static partial void LostSessionBindFailedAgain(ILogger logger, string QueueId, string Serial, string Error);
+
+  // Feature 226: the resume of done work after a service restart.
+  [LoggerMessage(EventId = 7310, Level = LogLevel.Information, Message = "Queue {QueueId} resumed from the saved state of {SavedAt:u}: {Restored} entry states and {Bookings} bookings restored.")]
+  public static partial void ResumeFromState(ILogger logger, string QueueId, DateTimeOffset SavedAt, int Restored, int Bookings);
+
+  [LoggerMessage(EventId = 7311, Level = LogLevel.Information, Message = "Queue {QueueId} resume: entry {EntryKey} (sequence {SequenceId}) is done ({Reason}); next due {NextDue}.")]
+  public static partial void ResumeEntryDone(ILogger logger, string QueueId, string EntryKey, string SequenceId, string Reason, string NextDue);
+
+  [LoggerMessage(EventId = 7312, Level = LogLevel.Warning, Message = "Queue {QueueId} resume: the saved state is missing, damaged, or not compatible ({Detail}); the run uses the run records.")]
+  public static partial void ResumeStateNotUsable(ILogger logger, string QueueId, string Detail);
+
+  [LoggerMessage(EventId = 7313, Level = LogLevel.Information, Message = "Queue {QueueId} resume: the run records mark {Count} entries as done.")]
+  public static partial void ResumeFallbackMarked(ILogger logger, string QueueId, int Count);
+
+  [LoggerMessage(EventId = 7314, Level = LogLevel.Warning, Message = "Queue {QueueId} resume: the run records could not be read; the run does the full catch-up.")]
+  public static partial void ResumeRunRecordsUnreadable(ILogger logger, string QueueId, Exception ex);
+
+  [LoggerMessage(EventId = 7315, Level = LogLevel.Warning, Message = "Queue {QueueId}: the resume state could not be saved.")]
+  public static partial void ResumeStateSaveFailed(ILogger logger, string QueueId, Exception ex);
+
+  [LoggerMessage(EventId = 7316, Level = LogLevel.Debug, Message = "Queue {QueueId} resume: dropped {Item} {Id}, because {Reason}.")]
+  public static partial void ResumeItemDropped(ILogger logger, string QueueId, string Item, string Id, string Reason);
 }

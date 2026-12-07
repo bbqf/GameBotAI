@@ -51,6 +51,7 @@ internal sealed class SelfRescheduleCoordinator : ISelfRescheduleCoordinator {
       case SelfRescheduleOption.OncePerRun: {
         var entry = new SelfRescheduleEntry(entryId, sequenceId, option, null, scope);
         handle.PendingOncePerRun.Enqueue(entry);
+        handle.NotifyChanged();
         return new SelfRescheduleResult(SelfRescheduleOutcome.Scheduled, entryId, option, null, "this cycle");
       }
 
@@ -58,6 +59,7 @@ internal sealed class SelfRescheduleCoordinator : ISelfRescheduleCoordinator {
         // Idempotent per sequence: re-registering the same sequence does not stack (loop-safe, FR-008).
         var entry = new SelfRescheduleEntry(entryId, sequenceId, option, null, scope);
         handle.EveryStepInjections[sequenceId] = entry;
+        handle.NotifyChanged();
         return new SelfRescheduleResult(SelfRescheduleOutcome.Scheduled, entryId, option, null, "after every step");
       }
 
@@ -65,10 +67,12 @@ internal sealed class SelfRescheduleCoordinator : ISelfRescheduleCoordinator {
         var entry = new SelfRescheduleEntry(entryId, sequenceId, option, null, scope);
         if (handle.CycleExecution) {
           handle.PendingNextCycleStart.Enqueue(entry);
+          handle.NotifyChanged();
           return new SelfRescheduleResult(SelfRescheduleOutcome.Scheduled, entryId, option, null, "next cycle");
         }
         // Non-cycling fallback: fire at the next iteration boundary, i.e. the once-per-run drain.
         handle.PendingOncePerRun.Enqueue(entry);
+        handle.NotifyChanged();
         return new SelfRescheduleResult(SelfRescheduleOutcome.Scheduled, entryId, option, null, "next iteration boundary");
       }
 

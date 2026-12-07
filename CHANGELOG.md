@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- A resume after a service restart does not run again the work that is done. Before this change, each restart started the queue again with an empty schedule, so each time-of-day timer whose time was earlier today fired again, the once-per-run pass ran again, and all bookings were lost. This cost 20 to 30 minutes of emulator time for each restart.
+  - **Change**: the run saves its schedule state in `<data>/queue-resume-state/<queueId>.json`. A resume restores the state: done time-of-day, relative-offset, and once-per-run work does not run again, and pending bookings, daily retries, live schedules, and run-next requests stay. Work that is due fires one time, and the at-queue-start entries run again. When the file is missing or damaged, the run records decide: a time-of-day entry that ended with `success` or `goalReached` today, and a once-per-run entry that ended that way in the last 60 minutes, count as done. The log has one line for each skipped entry (events 7310 to 7316).
+  - **Added**: the setting `GAMEBOT_QUEUE_RESUME_FALLBACK_WINDOW_MINUTES` (0 to 1440, default 60; 0 turns off the once-per-run rule of the fallback).
+  - **Not changed**: a manual start, the REST API, and the web UI. A manual start does not read the saved state.
+  - **Version**: the patch version is now 1.12.64.
 - A `commandStepOutcome` condition with `expectedState: image_detected` reads true for a `WaitForImage` step that found its image. Before this change, it always read false, because the state map held `executed` for such a step. A sequence that used the condition to stop a failure step then failed the run and booked a retry (#457).
   - **Change**: a `WaitForImage` step with the status `executed` and the reason `image_detected` gives the state `image_detected`. The API description of `expectedState` and `docs/architecture.md` list the states of each command step type.
   - **Not changed**: the command step status, the dispatch classification, `requireDispatch`, the retry booking, the execution log, and the allowed state names.
