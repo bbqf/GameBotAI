@@ -11,6 +11,9 @@
 
 - Q: Which mechanism must the system use to find work that is done? → A: Proposal A (save and restore the run schedule) is the main mechanism. Proposal B (read the existing run records) is the fallback when the saved state is missing or damaged. Proposal C is out of scope.
 - Q: Must a manual start also skip work that is done today? → A: No. Only a resume after a service restart skips work that is done. A manual start keeps the current behavior.
+- Q: Must at-queue-start entries run again when a queue resumes? → A: Yes, always. They prepare the device, and the screen is not known after a restart. The skip applies only to timer, once-per-run, daily retry, and booking work.
+- Q: Which start time must relative-offset timers use after a resume? → A: The start time of the old run. A timer that fired stays fired. A timer whose time came during the down time fires one time at resume.
+- Q: Where must the fallback window N be set? → A: One value in the service configuration, default 60 minutes. No UI change.
 
 ## Current Behavior (for reference)
 
@@ -95,9 +98,11 @@ The operator looks at the queue monitor or the log after a restart. For each ent
 - **FR-003**: Each entry that is not done, and whose due time is now or past, MUST run at resume, as it does now (catch-up).
 - **FR-004**: Each entry that is not done, and whose due time is in the future, MUST wait until its due time.
 - **FR-005**: The system MUST decide which entries to skip without the use of the emulator. The main source of the decision MUST be the saved resume state of the queue run (Proposal A).
-- **FR-005a**: When the saved resume state is missing, damaged, or not compatible, the system MUST use the existing sequence run records as the fallback (Proposal B): a time-of-day entry with a success or goalReached run today at or after its scheduled time is done; a once-per-run or at-queue-start entry with a success or goalReached run in the last N minutes is done. N is a setting of the queue.
+- **FR-005a**: When the saved resume state is missing, damaged, or not compatible, the system MUST use the existing sequence run records as the fallback (Proposal B): a time-of-day entry with a success or goalReached run today at or after its scheduled time is done; a once-per-run entry with a success or goalReached run in the last N minutes is done. N is one value in the service configuration for all queues. Its default is 60 minutes. The web UI does not show it.
+- **FR-005b**: At-queue-start entries MUST always run when a queue resumes, before any other work, as they do now. The saved state and the fallback MUST NOT skip them.
 - **FR-006**: When the fallback data is also missing or damaged for an entry, the system MUST do the full catch-up for that entry (the current behavior). The system MUST log a warning each time it uses the fallback or the full catch-up.
 - **FR-007**: Self-reschedule bookings, live schedules, run-next requests, and armed daily retries that were pending at the stop MUST stay pending after the restart with their due times. A booking whose due time is past MUST fire one time at resume.
+- **FR-007c**: A resumed run MUST keep the start time of the old run as the anchor of its relative-offset timers. A relative-offset timer that fired before the stop MUST NOT fire again. A relative-offset timer whose time came during the down time MUST fire one time at resume. The fallback (FR-005a) has no anchor, so without the saved state the relative-offset timers start again from the resume time (the current behavior).
 - **FR-007a**: The run MUST save its resume state after each change of that state, so that a stop at any time loses at most the change of the sequence that was in progress.
 - **FR-007b**: Only a resume after a service restart MUST use the saved state and the fallback. A manual start of a queue MUST keep the current behavior and MUST replace the saved state with the state of the new run.
 - **FR-008**: The system MUST log one line for each entry that the resumed run skips, with the queue, the entry, the reason, and the next due time.
@@ -107,7 +112,7 @@ The operator looks at the queue monitor or the log after a restart. For each ent
 
 ### Key Entities
 
-- **Resume state of a queue run**: The state that tells which work of the queue is done and what is pending. For each entry: the day a time-of-day timer last fired, an armed daily retry (due time and attempt), and whether the entry completed in the current cycle. For the run: pending self-reschedule bookings, live schedules, and run-next requests, each with a due time. It belongs to one queue. It has a version and the time it was saved.
+- **Resume state of a queue run**: The state that tells which work of the queue is done and what is pending. For each entry: the day a time-of-day timer last fired, an armed daily retry (due time and attempt), and whether the entry completed in the current cycle. For each relative-offset timer: whether it fired. For the run: the start time of the run (the anchor of the relative-offset timers), pending self-reschedule bookings, live schedules, and run-next requests, each with a due time. It belongs to one queue. It has a version and the time it was saved.
 - **Sequence run record**: Exists now. One completed run of one sequence in one queue, with start time, end time, and status.
 - **Skip decision**: For one entry at resume: run now, wait until a time, or skip as done. It has a reason that the log and the monitor show.
 
@@ -135,9 +140,7 @@ The operator looks at the queue monitor or the log after a restart. For each ent
 
 ## Assumptions
 
-- Only queues that resume after a service restart are in scope. A manual start of a queue keeps the current behavior.
-- The default of the fallback window N (FR-005a) is 60 minutes.
-- "Today" is the local calendar day of the service, as in the run loop now.
+- Only queues that resume after a service restart are in scope. A manual start of a queue keeps the current behavior.- "Today" is the local calendar day of the service, as in the run loop now.
 - The status goalReached counts as done, because the sequence found that the goal was already met.
 - The resume state is stored in the data folder of the service, next to the existing per-queue run statistics, and is included in a backup.
 - The feature does not change the web UI layout. The monitor uses its existing display of a next due time. Phone support level: no change (the monitor keeps its current support level).
