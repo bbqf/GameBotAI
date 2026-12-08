@@ -246,6 +246,7 @@ Status vocabulary:
 | 225 | commandStepOutcome reads image_detected for a WaitForImage step that found its image | Implemented |
 | 226 | A resume after a service restart does not run again the work that is done | Implemented |
 | 227 | Remove all white space from the OCR text in hh:mm:ss-lenient | Implemented |
+| 228 | Standard and verbose execution logs: an always-on standard log, and a verbose log that a checkbox turns on | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

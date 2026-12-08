@@ -243,6 +243,17 @@ internal sealed class QueueMonitorService : IQueueMonitorService {
   // ── Last outcome (not running) ──────────────────────────────────────────────────────────────
 
   private async Task<RunOutcome?> BuildLastOutcomeAsync(string queueId, CancellationToken ct) {
+    // Feature 228: the standard log has one entry for each queue run, also when the verbose log is off.
+    // Runs from before the upgrade have only the verbose entry, so the verbose store is the fallback.
+    var standard = await _log.QueryStandardAsync(
+      new StandardLogQuery { Kind = StandardLogKinds.Queue, QueueId = queueId, PageSize = 20 }, ct)
+      .ConfigureAwait(false);
+    var standardLatest = standard.Items.FirstOrDefault(e =>
+      !string.Equals(e.Result, StandardLogResults.Running, StringComparison.OrdinalIgnoreCase));
+    if (standardLatest is not null) {
+      return new RunOutcome(standardLatest.Result, standardLatest.Message ?? string.Empty);
+    }
+
     var page = await _log.QueryAsync(
       new ExecutionLogQuery { ObjectType = "queue", ObjectId = queueId, RootsOnly = true, PageSize = 20 }, ct)
       .ConfigureAwait(false);

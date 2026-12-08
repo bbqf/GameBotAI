@@ -37,12 +37,13 @@ describe('Desktop-only areas', () => {
     expect(authoringMounted).not.toHaveBeenCalled();
   });
 
-  it('shows the notice for Execution logs on the /execution-logs path', () => {
+  it('shows the Execution logs page, not the notice, on the /execution-logs path on a phone (feature 228)', () => {
     window.history.replaceState(null, '', '/execution-logs');
     mock = mockViewport(360, 640);
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Execution logs', level: 2 })).toBeInTheDocument();
-    expect(logsMounted).not.toHaveBeenCalled();
+    expect(screen.getByText('Logs page')).toBeInTheDocument();
+    expect(screen.queryByText('Use a larger screen for this area.')).toBeNull();
+    expect(logsMounted).toHaveBeenCalled();
   });
 
   it('shows the notice for Authoring and goes back to the More page (feature 205)', async () => {

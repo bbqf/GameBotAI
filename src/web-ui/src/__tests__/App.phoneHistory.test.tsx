@@ -297,7 +297,7 @@ describe('App phone Execution redirect', () => {
     window.history.replaceState(null, '', '/execution-logs');
     mock = mockViewport(360, 640);
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Execution logs', level: 2 })).toBeInTheDocument();
+    expect(await screen.findByText('Logs page')).toBeInTheDocument();
     expect(window.location.search).toContain('area=execution-logs');
   });
 

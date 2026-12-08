@@ -55,6 +55,63 @@ internal static class ExecutionLogsEndpoints {
         });
       }).WithName("ListExecutionLogs");
 
+    group.MapGet("/standard", async (
+      string? filterObjectName,
+      string? filterStatus,
+      string? filterTimestamp,
+      string? origin,
+      int? pageSize,
+      string? cursor,
+      IExecutionLogService svc,
+      CancellationToken ct) => {
+        var page = await svc.QueryStandardAsync(new StandardLogQuery {
+          Kind = StandardLogKinds.Sequence,
+          FilterObjectName = filterObjectName,
+          FilterStatus = filterStatus,
+          FilterTimestamp = filterTimestamp,
+          Origin = origin,
+          PageSize = pageSize ?? 50,
+          Cursor = cursor
+        }, ct).ConfigureAwait(false);
+
+        return Results.Ok(new StandardLogListResponseDto {
+          Items = page.Items.Select(ToStandardDto).ToArray(),
+          NextCursor = page.NextCursor
+        });
+      })
+      .WithName("ListStandardLogs")
+      .WithSummary("Lists the standard log. Each item is one sequence run, with its queue, start time, end time, result, and last error message. The newest run is first.");
+
+    group.MapGet("/settings", async (IExecutionLogService svc, CancellationToken ct) => {
+      var settings = await svc.GetSettingsAsync(ct).ConfigureAwait(false);
+      return Results.Ok(ToSettingsDto(settings));
+    })
+      .WithName("GetExecutionLogSettings")
+      .WithSummary("Gives the execution log settings.");
+
+    group.MapPut("/settings", async (HttpRequest request, IExecutionLogService svc, CancellationToken ct) => {
+      // The body is read here, so a value of the wrong type gives the status 400 and not 500.
+      ExecutionLogSettingsPatchDto? patch = null;
+      try {
+        patch = await request.ReadFromJsonAsync<ExecutionLogSettingsPatchDto>(ct).ConfigureAwait(false);
+      }
+      catch (System.Text.Json.JsonException) {
+        // The check below gives the status 400.
+      }
+
+      if (patch?.VerboseEnabled is not { } verboseEnabled) {
+        return Results.BadRequest(new {
+          error = new { code = "invalid_request", message = "The field verboseEnabled must be true or false.", hint = (string?)null }
+        });
+      }
+
+      var updated = await svc.UpdateSettingsAsync(verboseEnabled, ct).ConfigureAwait(false);
+      return Results.Ok(ToSettingsDto(updated));
+    })
+      .Accepts<ExecutionLogSettingsPatchDto>("application/json")
+      .WithName("UpdateExecutionLogSettings")
+      .WithSummary("Sets the execution log settings. When verboseEnabled is false, GameBot writes no verbose log entries for runs that start after the change. The standard log is always on.");
+
     group.MapGet("/{id}", async (string id, IExecutionLogService svc, CancellationToken ct) => {
       var item = await svc.GetAsync(id, ct).ConfigureAwait(false);
       if (item is null) {
@@ -103,6 +160,26 @@ internal static class ExecutionLogsEndpoints {
 
     return app;
   }
+
+  private static StandardLogEntryDto ToStandardDto(StandardLogEntry entry)
+    => new() {
+      Id = entry.Id,
+      QueueId = entry.QueueId,
+      QueueName = entry.QueueName,
+      SequenceId = entry.SequenceId,
+      SequenceName = entry.SequenceName,
+      StartedAtUtc = entry.StartedAtUtc,
+      EndedAtUtc = entry.EndedAtUtc,
+      Result = entry.Result,
+      GoalReached = entry.GoalReached,
+      Message = entry.Message,
+      Origin = entry.Origin,
+      HasVerboseEntry = entry.HasVerboseEntry,
+      VerboseRootId = entry.VerboseRootId
+    };
+
+  private static ExecutionLogSettingsDto ToSettingsDto(ExecutionLogSettings settings)
+    => new() { VerboseEnabled = settings.VerboseEnabled, UpdatedAtUtc = settings.UpdatedAtUtc };
 
   private static ExecutionLogEntryDto ToDto(ExecutionLogEntry entry)
     => new() {

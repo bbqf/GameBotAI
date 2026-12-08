@@ -1,6 +1,5 @@
-import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { ExecutionLogsPage } from '../ExecutionLogs';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderVerbose } from '../../testUtils/executionLogsTestHelpers';
 import { listExecutionLogs } from '../../services/executionLogsApi';
 import { logStatusChip, sessionStatusChip } from '../settingsText';
 
@@ -25,14 +24,14 @@ describe('ExecutionLogs goal reached', () => {
   });
 
   it('shows the blue chip Goal reached for an entry with the final status goalReached', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     const row = (await screen.findByText('Goal Sequence')).closest('tr') as HTMLElement;
     const chip = within(row).getByText('Goal reached').closest('.ui-chip') as HTMLElement;
     expect(chip).toHaveClass('ui-chip--goal');
   });
 
   it('has the option Goal reached in the status filter and sends goalReached', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Goal Sequence');
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'goalReached' } });
     await waitFor(() =>

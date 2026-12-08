@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- The execution log has two levels (#461). The standard log is always on. It has one entry for each sequence run, with the start time, the end time, the result, and the last error message of a failed run. The Execution logs page shows the runs in one group for each queue. The phone shows the standard log too.
+  - **Changed on purpose**: the verbose log is the earlier execution log. It is off by default. The checkbox "Verbose log" on the Execution logs page turns it on or off for new runs. The desktop has the tabs Standard and Verbose.
+  - **Added**: `GET /api/execution-logs/standard`, `GET /api/execution-logs/settings`, and `PUT /api/execution-logs/settings`. The standard entries are in `<data>/standard-logs/`.
+  - **Not changed**: the retention period and the cleanup. They apply to both logs.
+  - **Version**: the patch version is now 1.13.1.
+
 ### Fixed
 - The `hh:mm:ss-lenient` OCR parser first removes all white space from the OCR text. For example, `701: 24:27` gives 01:24:27, not the fallback (#454). Before this change, the parser removed white space only at the two ends, so a space inside the text made the lenient rules fail.
   - **Changed on purpose**: `2158: 20` gives 21:58:20, and `03200: 27` gives 03:00:27. Before this change, they gave no value.

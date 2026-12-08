@@ -606,7 +606,10 @@ internal sealed class StepThroughService : IStepThroughService {
           Depth = 0,
           SequenceId = session.SequenceId,
           SequenceLabel = session.SequenceName,
-          Origin = ExecutionOrigins.StepThrough
+          Origin = ExecutionOrigins.StepThrough,
+          // Feature 228: a stopped step-through shows as "cancelled" in the standard log.
+          Stopped = entries.Any(e => e.Status == "Cancelled"),
+          GoalReached = !failed && entries.Any(e => e.Outcome == "goal_reached")
         },
         details,
         CancellationToken.None).ConfigureAwait(false);

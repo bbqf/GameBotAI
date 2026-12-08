@@ -179,7 +179,7 @@ internal sealed class StepLogRecordingLog : IExecutionLogService {
   public Task<string> LogSequenceStartAsync(string sequenceId, string sequenceName, ExecutionLogContext parentContext, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid().ToString("N"));
   public Task LogSequenceFinalizeAsync(string executionId, string sequenceId, string sequenceName, string finalStatus, string summary, ExecutionLogContext context, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) => Task.CompletedTask;
   public Task<string> LogQueueStartAsync(string queueId, string queueName, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid().ToString("N"));
-  public Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) => Task.CompletedTask;
+  public Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, string? runId = null, CancellationToken ct = default) => Task.CompletedTask;
   public Task<string> LogQueueRotateAsync(string currentRootId, string queueId, string queueName, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid().ToString("N"));
   public Task LogQueueDeviceFaultAsync(string rootExecutionId, string queueId, string queueName, string reason, CancellationToken ct = default) => Task.CompletedTask;
   public Task<ExecutionSubtreeProjection?> GetSubtreeAsync(string executionId, CancellationToken ct = default) => Task.FromResult<ExecutionSubtreeProjection?>(null);
@@ -187,5 +187,8 @@ internal sealed class StepLogRecordingLog : IExecutionLogService {
   public Task<ExecutionLogEntry?> GetAsync(string id, CancellationToken ct = default) => Task.FromResult<ExecutionLogEntry?>(null);
   public Task<ExecutionLogRetentionPolicy> GetRetentionAsync(CancellationToken ct = default) => throw new NotSupportedException();
   public Task<ExecutionLogRetentionPolicy> UpdateRetentionAsync(bool enabled, int? retentionDays, int? cleanupIntervalMinutes, CancellationToken ct = default) => throw new NotSupportedException();
+  public Task<StandardLogPage> QueryStandardAsync(StandardLogQuery query, CancellationToken ct = default) => Task.FromResult(new StandardLogPage(Array.Empty<StandardLogEntry>(), null));
+  public Task<ExecutionLogSettings> GetSettingsAsync(CancellationToken ct = default) => Task.FromResult(new ExecutionLogSettings { VerboseEnabled = true });
+  public Task<ExecutionLogSettings> UpdateSettingsAsync(bool verboseEnabled, CancellationToken ct = default) => Task.FromResult(new ExecutionLogSettings { VerboseEnabled = verboseEnabled });
   public Task<ExecutionLogCleanupResult> CleanupExpiredAsync(CancellationToken ct = default) => Task.FromResult(ExecutionLogCleanupResult.None);
 }

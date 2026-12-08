@@ -23,6 +23,8 @@ test.describe('Settings pages on the desktop', () => {
   test('S1/S2: Execution logs has one header, a filter bar on one row, 56 px runs, and 48 px steps', async ({ page }) => {
     await mockSettingsApi(page);
     await page.goto('/?area=execution-logs');
+    // Feature 228: the page opens on the Standard tab. The rows of this test are in the Verbose tab.
+    await page.getByRole('tab', { name: 'Verbose' }).click();
 
     await expect(page.locator('.ui-page-header')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Execution logs', level: 2 })).toBeVisible();
@@ -71,6 +73,7 @@ test.describe('Settings pages on the desktop', () => {
   test('S2: the Status select filters the list', async ({ page }) => {
     const state = await mockSettingsApi(page);
     await page.goto('/?area=execution-logs');
+    await page.getByRole('tab', { name: 'Verbose' }).click();
     await expect(page.locator('tr.execution-logs-row')).toHaveCount(14);
 
     await page.getByLabel('Status', { exact: true }).selectOption('failure');

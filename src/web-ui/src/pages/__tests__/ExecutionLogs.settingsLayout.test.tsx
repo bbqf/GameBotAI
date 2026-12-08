@@ -1,6 +1,5 @@
-import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { ExecutionLogsPage } from '../ExecutionLogs';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderVerbose } from '../../testUtils/executionLogsTestHelpers';
 import { getExecutionSubtree, listExecutionLogs } from '../../services/executionLogsApi';
 
 jest.mock('../../services/executionLogsApi');
@@ -40,7 +39,7 @@ describe('Execution logs layout (feature 212)', () => {
   });
 
   it('shows one header with Refresh and one filter bar with named controls', async () => {
-    const { container } = render(<ExecutionLogsPage />);
+    const { container } = renderVerbose();
     await screen.findByText('Done run');
 
     expect(container.querySelectorAll('.ui-page-header').length).toBe(1);
@@ -54,14 +53,14 @@ describe('Execution logs layout (feature 212)', () => {
   });
 
   it('reloads the list on Refresh', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Done run');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
   });
 
   it('shows a chip with the status text on each run', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Done run');
 
     expect(within(screen.getByText('Done run').closest('tr') as HTMLElement).getByText('Done')).toBeInTheDocument();
@@ -70,7 +69,7 @@ describe('Execution logs layout (feature 212)', () => {
   });
 
   it('sends failure when the Status select is Failed', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Done run');
 
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'failure' } });
@@ -80,7 +79,7 @@ describe('Execution logs layout (feature 212)', () => {
   });
 
   it('shows no expand button for a run with no steps', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Done run');
 
     expect(within(screen.getByText('Done run').closest('tr') as HTMLElement).queryByRole('button')).toBeNull();
@@ -92,7 +91,7 @@ describe('Execution logs layout (feature 212)', () => {
   });
 
   it('marks the result of a failed run with the danger class and indents the steps', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Failed run');
     expect(screen.getByText('The run failed at step 2.')).toHaveClass('execution-logs-cell-info--failed');
     expect(screen.getByText('Done run success')).not.toHaveClass('execution-logs-cell-info--failed');
@@ -106,7 +105,7 @@ describe('Execution logs layout (feature 212)', () => {
   });
 
   it('shows the type as a word with a capital first letter', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Done run');
     expect(within(screen.getByText('Done run').closest('tr') as HTMLElement).getByText('Sequence')).toBeInTheDocument();
   });

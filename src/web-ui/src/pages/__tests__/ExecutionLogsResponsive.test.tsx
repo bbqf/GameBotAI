@@ -1,7 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ExecutionLogsPage } from '../ExecutionLogs';
-import { listExecutionLogs } from '../../services/executionLogsApi';
+import { mockViewport } from '../../testUtils/viewport';
+import { mockStandardApi, renderVerbose } from '../../testUtils/executionLogsTestHelpers';
+import { listExecutionLogs, listStandardLogs } from '../../services/executionLogsApi';
 
 jest.mock('../../services/executionLogsApi');
 
@@ -36,7 +38,7 @@ describe('ExecutionLogsPage layout', () => {
   });
 
   it('renders a single full-width grid with no separate detail panel at any width', async () => {
-    const { container } = render(<ExecutionLogsPage />);
+    const { container } = renderVerbose();
 
     expect(await screen.findByText('Alpha Command')).toBeInTheDocument();
     expect(screen.getByLabelText('Execution logs list')).toBeInTheDocument();
@@ -48,7 +50,7 @@ describe('ExecutionLogsPage layout', () => {
   });
 
   it('preserves filter and timestamp-mode state without a separate detail screen', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
 
     await waitFor(() => expect(listExecutionLogsMock).toHaveBeenCalled());
     fireEvent.change(screen.getByLabelText('Filter by name'), { target: { value: 'alpha' } });
@@ -65,5 +67,39 @@ describe('ExecutionLogsPage layout', () => {
     await waitFor(() => expect(listExecutionLogsMock).toHaveBeenLastCalledWith(expect.objectContaining({
       filterObjectName: 'alpha'
     })));
+  });
+});
+
+describe('ExecutionLogsPage phone layout (feature 228)', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockStandardApi(false);
+    (listStandardLogs as jest.Mock).mockResolvedValue({
+      items: [{
+        id: 'run-1', queueId: 'q1', queueName: 'Farm', sequenceId: 's1', sequenceName: 'Collect rewards',
+        startedAtUtc: '2026-12-08T10:00:00Z', endedAtUtc: '2026-12-08T10:00:42Z', result: 'failure', goalReached: false,
+        message: 'Image was not found.', origin: null, hasVerboseEntry: true, verboseRootId: 'root-1'
+      }],
+      nextCursor: null
+    });
+  });
+
+  it('shows the checkbox and the standard log cards, with no tabs, no Verbose tab, and no Details link', async () => {
+    const viewport = mockViewport(375, 812);
+    try {
+      render(<ExecutionLogsPage />);
+
+      expect(await screen.findByText('Collect rewards')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'Verbose log' })).toBeInTheDocument();
+      expect(screen.getByText('Image was not found.')).toBeInTheDocument();
+      expect(screen.getByText('42 s')).toBeInTheDocument();
+      expect(screen.queryByRole('tablist')).toBeNull();
+      expect(screen.queryByRole('tab', { name: 'Verbose' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+      expect(screen.queryByText('Use a larger screen for this area.')).toBeNull();
+      expect(listExecutionLogs).not.toHaveBeenCalled();
+    } finally {
+      viewport.restore();
+    }
   });
 });

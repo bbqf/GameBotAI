@@ -15,6 +15,9 @@ namespace GameBot.Service.Services.QueueExecution;
 internal sealed class QueueRunHandle {
   public required string QueueId { get; init; }
 
+  /// <summary>The name of the queue at the start of the run. The standard log keeps it (feature 228).</summary>
+  public string? QueueName { get; init; }
+
   /// <summary>
   /// Raised after a change of a booking register (feature 226). The resume-state writer listens to it. The event runs
   /// on the thread of the caller, outside the locks, so a handler must be fast and must not throw.

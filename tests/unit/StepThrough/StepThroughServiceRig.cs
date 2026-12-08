@@ -111,7 +111,7 @@ internal sealed class RecordingLog : IExecutionLogService {
 
   public Task<string> LogQueueStartAsync(string queueId, string queueName, CancellationToken ct = default) => Task.FromResult("q");
 
-  public Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) => Task.CompletedTask;
+  public Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, string? runId = null, CancellationToken ct = default) => Task.CompletedTask;
 
   public Task<string> LogQueueRotateAsync(string currentRootId, string queueId, string queueName, CancellationToken ct = default) => Task.FromResult("q2");
 
@@ -127,6 +127,9 @@ internal sealed class RecordingLog : IExecutionLogService {
 
   public Task<ExecutionLogRetentionPolicy> UpdateRetentionAsync(bool enabled, int? retentionDays, int? cleanupIntervalMinutes, CancellationToken ct = default) => throw new NotSupportedException();
 
+  public Task<StandardLogPage> QueryStandardAsync(StandardLogQuery query, CancellationToken ct = default) => Task.FromResult(new StandardLogPage(Array.Empty<StandardLogEntry>(), null));
+  public Task<ExecutionLogSettings> GetSettingsAsync(CancellationToken ct = default) => Task.FromResult(new ExecutionLogSettings { VerboseEnabled = true });
+  public Task<ExecutionLogSettings> UpdateSettingsAsync(bool verboseEnabled, CancellationToken ct = default) => Task.FromResult(new ExecutionLogSettings { VerboseEnabled = verboseEnabled });
   public Task<ExecutionLogCleanupResult> CleanupExpiredAsync(CancellationToken ct = default) => Task.FromResult(ExecutionLogCleanupResult.None);
 }
 

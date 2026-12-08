@@ -122,6 +122,12 @@ export const mockSettingsApi = async (page: Page): Promise<SettingsMockState> =>
       const items = sampleRuns().filter((r) => (!status || r.finalStatus === status) && (!name || r.objectRef.displayNameSnapshot.toLowerCase().includes(name)));
       return ok({ items });
     }
+    // Feature 228: the standard log and the verbose log setting.
+    if (path === '/api/execution-logs/standard' && method === 'GET') {
+      state.calls.push(`${method} ${path}${url.search}`);
+      return ok({ items: [], nextCursor: null });
+    }
+    if (path === '/api/execution-logs/settings' && method === 'GET') return ok({ verboseEnabled: true, updatedAtUtc: null });
     if (path === '/api/execution-logs/r2/subtree') return ok(failedSubtree);
     if (path === '/api/execution-logs/r1/subtree') return ok(liveSubtree);
 

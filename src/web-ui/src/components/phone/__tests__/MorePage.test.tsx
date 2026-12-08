@@ -8,10 +8,10 @@ describe('MorePage', () => {
     expect(screen.getByRole('heading', { name: 'More' })).toBeInTheDocument();
   });
 
-  it('shows 4 buttons in order, each with an icon and a chevron', () => {
+  it('shows 5 buttons in order, each with an icon and a chevron', () => {
     render(<MorePage onOpen={jest.fn()} />);
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Alert settings', 'Configuration', 'Gamepacks', 'Update']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Execution logs', 'Alert settings', 'Configuration', 'Gamepacks', 'Update']);
     buttons.forEach((b) => expect(b.querySelectorAll('svg')).toHaveLength(2));
   });
 
@@ -26,13 +26,20 @@ describe('MorePage', () => {
     expect(onOpen).toHaveBeenLastCalledWith('update');
   });
 
-  it('shows the group Desktop only with 2 dimmed rows that are not buttons', () => {
+  it('opens Execution logs as a normal row (feature 228)', () => {
+    const onOpen = jest.fn();
+    render(<MorePage onOpen={onOpen} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Execution logs' }));
+    expect(onOpen).toHaveBeenLastCalledWith('execution-logs');
+  });
+
+  it('shows the group Desktop only with 1 dimmed row that is not a button', () => {
     const onOpen = jest.fn();
     render(<MorePage onOpen={onOpen} />);
     expect(screen.getByText('Desktop only')).toBeInTheDocument();
     const off = document.querySelectorAll('[aria-disabled="true"]');
-    expect(off).toHaveLength(2);
-    expect(Array.from(off).map((el) => el.querySelector('.phone-more__name')?.textContent)).toEqual(['Execution logs', 'Authoring']);
+    expect(off).toHaveLength(1);
+    expect(Array.from(off).map((el) => el.querySelector('.phone-more__name')?.textContent)).toEqual(['Authoring']);
     off.forEach((el) => {
       expect(within(el as HTMLElement).queryByRole('button')).toBeNull();
       expect(el).toHaveTextContent('Use a computer');

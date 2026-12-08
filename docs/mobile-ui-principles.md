@@ -40,7 +40,7 @@ The level is the field `phone` in `src/types/navigation.ts`. A new area cannot c
 | Configuration | `full` |
 | Update | `full` |
 | Authoring | `desktop-only` |
-| Execution logs | `desktop-only` |
+| Execution logs | `reduced` (the phone shows the standard log only) |
 
 The value form of a parameter (feature 168) is a component, not an area. It works at 375 px: one column,
 controls of at least 44 px, no horizontal scroll, and an image grid that wraps. The parameter editor
