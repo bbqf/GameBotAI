@@ -1,6 +1,5 @@
-import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { ExecutionLogsPage } from '../ExecutionLogs';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderVerbose } from '../../testUtils/executionLogsTestHelpers';
 import { listExecutionLogs } from '../../services/executionLogsApi';
 import { projectEntryRow } from '../executionLogGrid';
 
@@ -29,7 +28,7 @@ describe('ExecutionLogs step-through origin', () => {
   });
 
   it('shows the step-through badge only on a step-through run', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Real run');
 
     const stepped = screen.getByText('Stepped run').closest('tr') as HTMLElement;
@@ -39,7 +38,7 @@ describe('ExecutionLogs step-through origin', () => {
   });
 
   it('filters by origin and sends the origin to the API', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Real run');
 
     fireEvent.change(screen.getByLabelText('Origin'), { target: { value: 'step-through' } });
@@ -48,7 +47,7 @@ describe('ExecutionLogs step-through origin', () => {
   });
 
   it('sends no origin for all runs', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Real run');
 
     expect(listExecutionLogsMock.mock.calls[0][0]).toEqual(expect.objectContaining({ origin: undefined }));

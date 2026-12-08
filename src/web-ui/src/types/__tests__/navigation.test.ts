@@ -24,9 +24,9 @@ describe('navigationAreas phone support level', () => {
     }
   });
 
-  it('marks authoring and execution-logs as desktop-only', () => {
+  it('marks authoring as desktop-only and execution-logs as reduced', () => {
     expect(level('authoring')).toBe('desktop-only');
-    expect(level('execution-logs')).toBe('desktop-only');
+    expect(level('execution-logs')).toBe('reduced');
   });
 
   it('hides execution on the phone and keeps it in the list', () => {
@@ -125,8 +125,8 @@ describe('navigation groups (feature 205)', () => {
   });
 
   it('lists the More rows in order', () => {
-    expect(MORE_ROWS).toEqual(['notifications', 'configuration', 'gamepacks', 'update']);
-    expect(MORE_DESKTOP_ONLY_ROWS).toEqual(['execution-logs', 'authoring']);
+    expect(MORE_ROWS).toEqual(['execution-logs', 'notifications', 'configuration', 'gamepacks', 'update']);
+    expect(MORE_DESKTOP_ONLY_ROWS).toEqual(['authoring']);
   });
 
   it('gives the Alerts area its own address and keeps the address of Alert settings', () => {

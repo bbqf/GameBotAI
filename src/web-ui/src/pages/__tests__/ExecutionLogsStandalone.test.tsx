@@ -1,6 +1,5 @@
-import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { ExecutionLogsPage } from '../ExecutionLogs';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { renderVerbose } from '../../testUtils/executionLogsTestHelpers';
 import { getExecutionSubtree, listExecutionLogs } from '../../services/executionLogsApi';
 
 jest.mock('../../services/executionLogsApi');
@@ -49,14 +48,14 @@ describe('ExecutionLogsPage stand-alone command', () => {
   });
 
   it('shows a childless stand-alone command as a non-expandable leaf row', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
 
     const row = (await screen.findByText('Solo Command')).closest('tr') as HTMLElement;
     expect(within(row).queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('surfaces full command detail via row expansion in the grid', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
 
     const row = (await screen.findByText('Detailed Command')).closest('tr') as HTMLElement;
     fireEvent.click(within(row).getByRole('button', { name: 'Expand sub-elements' }));

@@ -1059,6 +1059,21 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
     + "status failure, because its run ended when the service stopped.";
 
   private static void ApplyExecutionLogExamples(OpenApiOperation operation, string path, string method, OperationFilterContext context) {
+    // Feature 228: the standard log and the settings of the verbose log.
+    if (IsMethod(method, HttpMethods.Get) && IsPath(path, ApiRoutes.ExecutionLogs + "/standard")) {
+      SetResponseExample(operation, "200", StandardLogListResponse(), context, typeof(GameBot.Service.Models.StandardLogListResponseDto));
+      return;
+    }
+    if (IsMethod(method, HttpMethods.Get) && IsPath(path, ApiRoutes.ExecutionLogs + "/settings")) {
+      SetResponseExample(operation, "200", ExecutionLogSettingsResponse(), context, typeof(GameBot.Service.Models.ExecutionLogSettingsDto));
+      return;
+    }
+    if (IsMethod(method, HttpMethods.Put) && IsPath(path, ApiRoutes.ExecutionLogs + "/settings")) {
+      SetRequestExample(operation, new OpenApiObject { ["verboseEnabled"] = new OpenApiBoolean(true) }, context, typeof(GameBot.Service.Models.ExecutionLogSettingsPatchDto));
+      SetResponseExample(operation, "200", ExecutionLogSettingsResponse(), context, typeof(GameBot.Service.Models.ExecutionLogSettingsDto));
+      return;
+    }
+
     if (IsMethod(method, HttpMethods.Get) && IsPath(path, ApiRoutes.ExecutionLogs)) {
       operation.Summary ??= "List execution logs";
       // Feature 198 (FR-008): the queue log rules.
@@ -1852,6 +1867,32 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
       new OpenApiString("minor:override"),
       new OpenApiString("build:ci-authoritative")
     }
+  };
+
+  private static OpenApiObject ExecutionLogSettingsResponse() => new OpenApiObject {
+    ["verboseEnabled"] = new OpenApiBoolean(true),
+    ["updatedAtUtc"] = new OpenApiString("2026-01-01T00:00:00Z")
+  };
+
+  private static OpenApiObject StandardLogListResponse() => new OpenApiObject {
+    ["items"] = new OpenApiArray {
+      new OpenApiObject {
+        ["id"] = new OpenApiString("exec-1"),
+        ["queueId"] = new OpenApiString("queue-1"),
+        ["queueName"] = new OpenApiString("Daily queue"),
+        ["sequenceId"] = new OpenApiString("seq-1"),
+        ["sequenceName"] = new OpenApiString("Collect rewards"),
+        ["startedAtUtc"] = new OpenApiString("2026-01-01T00:00:00Z"),
+        ["endedAtUtc"] = new OpenApiString("2026-01-01T00:00:12Z"),
+        ["result"] = new OpenApiString("failure"),
+        ["goalReached"] = new OpenApiBoolean(false),
+        ["message"] = new OpenApiString("Step 3 failed: the image was not found."),
+        ["origin"] = new OpenApiNull(),
+        ["hasVerboseEntry"] = new OpenApiBoolean(true),
+        ["verboseRootId"] = new OpenApiString("root-1")
+      }
+    },
+    ["nextCursor"] = new OpenApiNull()
   };
 
   private static OpenApiObject ExecutionLogRetentionUpdateRequest() => new OpenApiObject {

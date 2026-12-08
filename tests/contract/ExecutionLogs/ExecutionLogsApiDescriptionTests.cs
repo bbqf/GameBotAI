@@ -36,4 +36,15 @@ public sealed class ExecutionLogsApiDescriptionTests {
     }
     subtree.Should().Contain("cancellationReason");
   }
+  [Fact]
+  public async Task TheStandardLogAndSettingsEndpointsHaveTheSummariesOfTheContract() {
+    var paths = await ReadPathsAsync().ConfigureAwait(false);
+
+    paths.GetProperty("/api/execution-logs/standard").GetProperty("get").GetProperty("summary").GetString()
+      .Should().StartWith("Lists the standard log.");
+    paths.GetProperty("/api/execution-logs/settings").GetProperty("get").GetProperty("summary").GetString()
+      .Should().Be("Gives the execution log settings.");
+    paths.GetProperty("/api/execution-logs/settings").GetProperty("put").GetProperty("summary").GetString()
+      .Should().Contain("The standard log is always on.");
+  }
 }

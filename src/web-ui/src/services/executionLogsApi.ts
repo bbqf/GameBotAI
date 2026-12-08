@@ -1,4 +1,4 @@
-import { getJson } from '../lib/api';
+import { getJson, putJson } from '../lib/api';
 
 export type ExecutionLogListSortBy = 'timestamp' | 'objectName' | 'status';
 export type ExecutionLogSortDirection = 'asc' | 'desc';
@@ -186,3 +186,72 @@ export const getExecutionLogDetail = (executionId: string) => getJson<ExecutionL
 
 export const getExecutionSubtree = (executionId: string) =>
   getJson<ExecutionSubtreeResponseDto>(`/api/execution-logs/${encodeURIComponent(executionId)}/subtree`);
+
+/** Feature 228: the result of one sequence run in the standard log. */
+export type StandardLogResult = 'running' | 'success' | 'failure' | 'cancelled';
+
+export type StandardLogEntryDto = {
+  id: string;
+  /** Null for a direct run or a step-through run. */
+  queueId?: string | null;
+  queueName?: string | null;
+  sequenceId?: string | null;
+  sequenceName?: string | null;
+  startedAtUtc: string;
+  /** Null while the result is 'running'. */
+  endedAtUtc?: string | null;
+  result: StandardLogResult;
+  goalReached: boolean;
+  message?: string | null;
+  origin?: string | null;
+  hasVerboseEntry: boolean;
+  verboseRootId?: string | null;
+};
+
+export type StandardLogListResponseDto = {
+  items: StandardLogEntryDto[];
+  nextCursor?: string | null;
+};
+
+export type ListStandardLogsRequest = {
+  filterTimestamp?: string;
+  filterObjectName?: string;
+  filterStatus?: string;
+  pageSize?: number;
+  cursor?: string;
+  origin?: string;
+};
+
+const toStandardQueryString = (query: ListStandardLogsRequest): string => {
+  const params = new URLSearchParams();
+  if (query.filterTimestamp) params.set('filterTimestamp', query.filterTimestamp);
+  if (query.filterObjectName) params.set('filterObjectName', query.filterObjectName);
+  if (query.filterStatus) params.set('filterStatus', query.filterStatus);
+  if (query.pageSize && query.pageSize > 0) params.set('pageSize', `${query.pageSize}`);
+  if (query.cursor) params.set('cursor', query.cursor);
+  if (query.origin) params.set('origin', query.origin);
+  const rendered = params.toString();
+  return rendered.length > 0 ? `?${rendered}` : '';
+};
+
+export const listStandardLogs = async (query: ListStandardLogsRequest = {}): Promise<StandardLogListResponseDto> => {
+  const response = await getJson<StandardLogListResponseDto>(`/api/execution-logs/standard${toStandardQueryString(query)}`);
+  return {
+    items: Array.isArray(response?.items) ? response.items : [],
+    nextCursor: response?.nextCursor ?? null
+  };
+};
+
+export type ExecutionLogSettingsDto = {
+  verboseEnabled: boolean;
+  updatedAtUtc?: string | null;
+};
+
+export const getExecutionLogSettings = () => getJson<ExecutionLogSettingsDto>('/api/execution-logs/settings');
+
+export const setExecutionLogSettings = (verboseEnabled: boolean) =>
+  putJson<ExecutionLogSettingsDto>('/api/execution-logs/settings', { verboseEnabled });
+
+/** Gives the verbose root entry of a run, for the "Details" link of the standard log. */
+export const getExecutionLog = (executionId: string) =>
+  getJson<ExecutionLogEntryDto>(`/api/execution-logs/${encodeURIComponent(executionId)}`);

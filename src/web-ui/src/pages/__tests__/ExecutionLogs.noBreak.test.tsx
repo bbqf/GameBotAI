@@ -1,6 +1,5 @@
-import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { ExecutionLogsPage } from '../ExecutionLogs';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderVerbose } from '../../testUtils/executionLogsTestHelpers';
 import {
   ExecutionSubtreeResponseDto,
   getExecutionSubtree,
@@ -60,7 +59,7 @@ describe('ExecutionLogs no_break rendering', () => {
 
   // T007 (US1): the grid renders a distinct neutral "No break" badge for a no_break node.
   it('renders a distinct neutral "No break" badge, not failure or skipped', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Loop Sequence');
 
     expand('Loop Sequence');
@@ -82,7 +81,7 @@ describe('ExecutionLogs no_break rendering', () => {
 
   // T018 (US2): a run whose only non-success break outcome is no_break renders as Succeeded.
   it('keeps the run/loop rows non-failed when the only break outcome is no_break', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Loop Sequence');
 
     // Run row stays success.

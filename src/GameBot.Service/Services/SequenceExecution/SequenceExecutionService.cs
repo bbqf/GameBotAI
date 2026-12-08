@@ -259,7 +259,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
           SequenceId = opened.SequenceId,
           SequenceLabel = name,
           CancellationReason = timeLimitMs is null ? null : ExecutionCancellationReasons.SequenceTimeLimit,
-          TimeLimitMs = timeLimitMs
+          TimeLimitMs = timeLimitMs,
+          // Feature 228: a stop with no time limit shows as "cancelled" in the standard log.
+          Stopped = cancelled && timeLimitMs is null && !endedByChoice
         },
         details: details,
         CancellationToken.None).ConfigureAwait(false);
@@ -762,7 +764,8 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
           SequenceIndex = ++childInvocationIndex,
           SequenceId = sequenceId,
           SequenceLabel = startSequenceName,
-          OriginatingQueueId = originatingQueueId
+          OriginatingQueueId = originatingQueueId,
+          OriginatingQueueName = parentContext?.OriginatingQueueName
         };
         return await DispatchCommandCoreAsync(sessionId, commandId, stepScope, childContext, null, ct).ConfigureAwait(false);
       }
@@ -840,7 +843,8 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
         SequenceId = sequenceId,
         SequenceLabel = sequenceName,
         CancellationReason = elapsedTimeLimitMs is null ? null : ExecutionCancellationReasons.SequenceTimeLimit,
-        TimeLimitMs = elapsedTimeLimitMs
+        TimeLimitMs = elapsedTimeLimitMs,
+        GoalReached = res.IsGoalReached
       },
       details: detailItems,
       ct).ConfigureAwait(false);

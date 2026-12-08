@@ -277,6 +277,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     var cts = CancellationTokenSource.CreateLinkedTokenSource(_appStopping);
     var handle = new QueueRunHandle {
       QueueId = queueId,
+      QueueName = queue.Name,
       Cts = cts,
       CycleExecution = queue.CycleExecution,
       DeviceSerial = queue.EmulatorSerial
@@ -1096,7 +1097,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
         // The newest segment, not the one this run opened: a long run may have rotated since, and the
         // earlier segments were already closed out by the rotation itself.
         var finalizeRootId = handle.RootExecutionId ?? rootId;
-        await _log.LogQueueFinalizeAsync(finalizeRootId, queue.Id, queue.Name, finalStatus, BuildSummary(queue.Name, result), ct: CancellationToken.None).ConfigureAwait(false);
+        await _log.LogQueueFinalizeAsync(finalizeRootId, queue.Id, queue.Name, finalStatus, BuildSummary(queue.Name, result), ct: CancellationToken.None, runId: rootId).ConfigureAwait(false);
       }
       catch (Exception ex) { QueueExecutionLog.FinalizeFailed(_logger, queue.Id, ex); }
 
@@ -1166,7 +1167,8 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
         RootExecutionId = root,
         Depth = 1,
         SequenceIndex = sequenceIndex,
-        OriginatingQueueId = queue.Id
+        OriginatingQueueId = queue.Id,
+        OriginatingQueueName = queue.Name
       };
       var name = await ResolveSequenceNameAsync(sequenceId).ConfigureAwait(false);
       await _log.LogSequenceExecutionAsync(sequenceId, name, "failure", $"device_not_live: {reason}", context, ct: CancellationToken.None).ConfigureAwait(false);
@@ -1610,6 +1612,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
         // Mark this firing as queue-originated so a self-reschedule action can target this run
         // (FR-018); also carry the originating action id for attribution of self-reschedule firings.
         OriginatingQueueId = queueId,
+        OriginatingQueueName = trackedHandle?.QueueName,
         SelfRescheduleOriginActionId = selfRescheduleOriginActionId
       };
       startedAt = _timeProvider.GetLocalNow();

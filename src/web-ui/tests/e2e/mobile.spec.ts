@@ -246,15 +246,11 @@ test.describe('Other areas on a phone', () => {
 });
 
 test.describe('Desktop-only areas on a phone', () => {
-  test('shows the notice for Authoring and Execution logs and sends no data call', async ({ page }) => {
+  test('shows the notice for Authoring and sends no data call', async ({ page }) => {
     const state = await mockApi(page);
     await page.goto('/?area=authoring');
     await expect(page.getByText('Use a larger screen for this area.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Authoring', level: 2 })).toBeVisible();
-
-    await page.goto('/execution-logs');
-    await expect(page.getByText('Use a larger screen for this area.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Execution logs', level: 2 })).toBeVisible();
 
     const dataCalls = state.calls.filter((c) => /\/api\/(commands|sequences|images|executions?-logs?|games)/.test(c));
     expect(dataCalls).toEqual([]);

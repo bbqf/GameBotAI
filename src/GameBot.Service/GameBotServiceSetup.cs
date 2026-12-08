@@ -312,6 +312,10 @@ internal static class GameBotServiceSetup {
     builder.Services.AddSingleton<GameBot.Domain.QueueTemplates.IQueueTemplateRepository>(_ => new GameBot.Domain.QueueTemplates.FileQueueTemplateRepository(storageRoot));
     builder.Services.AddSingleton<IExecutionLogRepository>(_ => new FileExecutionLogRepository(storageRoot));
     builder.Services.AddSingleton<IExecutionLogRetentionPolicyRepository>(_ => new ExecutionLogRetentionPolicyRepository(storageRoot));
+    // Feature 228: the standard log (always on) and the setting of the verbose log (default off).
+    builder.Services.AddSingleton<IStandardLogRepository>(_ => new FileStandardLogRepository(storageRoot));
+    builder.Services.AddSingleton<IExecutionLogSettingsRepository>(_ => new ExecutionLogSettingsRepository(
+      storageRoot, builder.Configuration.GetValue<bool>("Service:ExecutionLogs:VerboseDefault")));
     builder.Services.AddSingleton<GameBot.Service.Services.IConfigSnapshotService>(sp => new GameBot.Service.Services.ConfigSnapshotService(storageRoot, sp.GetRequiredService<GameBot.Service.Services.IConfigApplier>(), sp.GetRequiredService<IConfiguration>()));
     builder.Services.AddSingleton<ICoverageSummaryService>(sp => new CoverageSummaryService(storageRoot, sp.GetRequiredService<ILogger<CoverageSummaryService>>()));
   }

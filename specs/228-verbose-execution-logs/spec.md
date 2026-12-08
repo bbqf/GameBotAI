@@ -2,7 +2,7 @@
 
 **Feature Branch**: `228-verbose-execution-logs`  
 **Created**: 2026-12-08  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "I want to have 2 levels of execution logs. Currently one should be called "verbose" and be available only in actively enabled with a checkbox on the execution logs page in both UIs. Standard logging should show only per queue which sequences ran when and if the were successful or not, not successful should also list the last error message. Standard logging should be visible in both UIs and the desktop UI should show verbose logs in addition, e.g. on a separate tab. Retention policy and all other options should apply exactly the dame to both types of logs"
 
 ## Terms

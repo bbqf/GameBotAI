@@ -39,6 +39,24 @@ internal sealed partial class ExecutionLogRetentionCleanupService : BackgroundSe
       Log.StartSweepFailed(_logger, ex);
     }
 
+    // Feature 228: the standard log has its own start sweep. A fault in one store does not stop the other.
+    try {
+      using var scope = _serviceProvider.CreateScope();
+      var standard = scope.ServiceProvider.GetService<IStandardLogRepository>();
+      if (standard is not null) {
+        var closed = await standard.CloseAbandonedRunningAsync(_processStartUtc, stoppingToken).ConfigureAwait(false);
+        if (closed > 0) {
+          Log.StandardStartSweepClosed(_logger, closed);
+        }
+      }
+    }
+    catch (OperationCanceledException) {
+      return;
+    }
+    catch (Exception ex) {
+      Log.StartSweepFailed(_logger, ex);
+    }
+
     while (!stoppingToken.IsCancellationRequested) {
       try {
         using var scope = _serviceProvider.CreateScope();
@@ -115,6 +133,9 @@ internal sealed partial class ExecutionLogRetentionCleanupService : BackgroundSe
 
     [LoggerMessage(EventId = 12054, Level = LogLevel.Warning, Message = "Alert event cleanup failed. The next cycle tries again. Error type: {ErrorType}.")]
     public static partial void AlertCleanupFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(EventId = 7107, Level = LogLevel.Information, Message = "Standard log start sweep closed {Count} running entries of an earlier service process.")]
+    public static partial void StandardStartSweepClosed(ILogger logger, int count);
 
     [LoggerMessage(EventId = 7105, Level = LogLevel.Warning, Message = "Execution log cleanup could not delete {Count} files. The next cycle tries again. First error: {Error}")]
     public static partial void CleanupDeleteFailed(ILogger logger, int count, string error);

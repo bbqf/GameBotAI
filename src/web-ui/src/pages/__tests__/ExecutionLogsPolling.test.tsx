@@ -1,6 +1,5 @@
-import React from 'react';
-import { act, render, screen } from '@testing-library/react';
-import { ExecutionLogsPage } from '../ExecutionLogs';
+import { act, screen } from '@testing-library/react';
+import { renderVerbose } from '../../testUtils/executionLogsTestHelpers';
 import { getExecutionLogDetail, getExecutionSubtree, listExecutionLogs } from '../../services/executionLogsApi';
 
 jest.mock('../../services/executionLogsApi');
@@ -56,7 +55,7 @@ describe('ExecutionLogsPage polling', () => {
       return Promise.resolve({ items: [makeItem(calls < 2 ? 'running' : 'success')], nextPageToken: undefined });
     }) as any);
 
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await flush();
 
     expect(screen.getByRole('status', { name: 'Status: Running' })).toBeInTheDocument();
@@ -79,7 +78,7 @@ describe('ExecutionLogsPage polling', () => {
   it('refreshes an expanded in-progress subtree on each poll tick', async () => {
     listExecutionLogsMock.mockResolvedValue({ items: [makeItem('running')], nextPageToken: undefined });
 
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await flush();
 
     // Expand the running sequence to load its subtree once.

@@ -33,7 +33,7 @@ export const navigationAreas: NavigationArea[] = [
   { id: 'monitoring', label: 'Monitor', path: '/monitoring', order: 1, phone: 'full', icon: 'monitor', group: 'main' },
   { id: 'alerts', label: 'Alerts', path: '/alerts', order: 2, phone: 'reduced', icon: 'alerts', group: 'main' },
   { id: 'authoring', label: 'Authoring', path: '/', order: 3, phone: 'desktop-only', icon: 'authoring', group: 'main' },
-  { id: 'execution-logs', label: 'Execution logs', path: '/execution-logs', order: 0, phone: 'desktop-only', icon: 'logs', group: 'settings' },
+  { id: 'execution-logs', label: 'Execution logs', path: '/execution-logs', order: 0, phone: 'reduced', icon: 'logs', group: 'settings' },
   // Feature 215: the page of the alert targets. It keeps its ID and its address, so old links still work.
   { id: 'notifications', label: 'Alert settings', path: '/notifications', order: 1, phone: 'full', icon: 'alerts', group: 'settings' },
   { id: 'execution', label: 'Execution', path: '/execution', order: 2, phone: 'hidden', icon: 'execution', group: 'settings' },
@@ -80,10 +80,10 @@ export const SETTINGS_SUB_TABS: NavigationAreaId[] = ['execution-logs', 'notific
 export const SETTINGS_FIRST: NavigationAreaId = 'execution-logs';
 
 /** The rows of the More page that open a page. */
-export const MORE_ROWS: NavigationAreaId[] = ['notifications', 'configuration', 'gamepacks', 'update'];
+export const MORE_ROWS: NavigationAreaId[] = ['execution-logs', 'notifications', 'configuration', 'gamepacks', 'update'];
 
 /** The dimmed rows of the More page (the areas that need a computer). */
-export const MORE_DESKTOP_ONLY_ROWS: NavigationAreaId[] = ['execution-logs', 'authoring'];
+export const MORE_DESKTOP_ONLY_ROWS: NavigationAreaId[] = ['authoring'];
 
 /** The desktop top tab of an area. The Settings pages and the More page belong to Settings. */
 export const mainTabOf = (area: NavigationAreaId): MainTabId => {

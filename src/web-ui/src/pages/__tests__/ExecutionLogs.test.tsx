@@ -1,6 +1,5 @@
-import React from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { ExecutionLogsPage } from '../ExecutionLogs';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderVerbose } from '../../testUtils/executionLogsTestHelpers';
 import { getExecutionSubtree, listExecutionLogs, ExecutionTreeNodeStatus } from '../../services/executionLogsApi';
 
 jest.mock('../../services/executionLogsApi');
@@ -39,7 +38,7 @@ describe('ExecutionLogsPage', () => {
   });
 
   it('loads default columns and default sort', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
 
     expect(await screen.findByText('Alpha Command')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Time' })).toBeInTheDocument();
@@ -56,7 +55,7 @@ describe('ExecutionLogsPage', () => {
   }, 15000);
 
   it('updates sorting when the Name header is clicked', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
 
     await screen.findByText('Alpha Command');
     fireEvent.click(screen.getByRole('button', { name: 'Name' }));
@@ -83,7 +82,7 @@ describe('ExecutionLogsPage', () => {
       return Promise.resolve({ items: [createListItem('id-1', 'Alpha Command', 'success')] }) as any;
     }) as any);
 
-    render(<ExecutionLogsPage />);
+    renderVerbose();
 
     fireEvent.change(screen.getByLabelText('Filter by name'), { target: { value: 'a' } });
     fireEvent.change(screen.getByLabelText('Filter by name'), { target: { value: 'bravo' } });
@@ -117,7 +116,7 @@ describe('ExecutionLogsPage', () => {
       }
     });
 
-    const { container } = render(<ExecutionLogsPage />);
+    const { container } = renderVerbose();
 
     await screen.findByText('Alpha Command');
     fireEvent.click(screen.getByRole('button', { name: 'Expand sub-elements' }));
@@ -164,7 +163,7 @@ describe('ExecutionLogsPage', () => {
       }
     });
 
-    render(<ExecutionLogsPage />);
+    renderVerbose();
 
     await screen.findByText('Alpha Command');
     fireEvent.click(screen.getByRole('button', { name: 'Expand sub-elements' }));
@@ -185,7 +184,7 @@ describe('ExecutionLogsPage', () => {
       ]
     });
 
-    render(<ExecutionLogsPage />);
+    renderVerbose();
 
     expect(await screen.findByText('Alpha Command')).toBeInTheDocument();
     expect(screen.getByText(new Date('2026-03-02T11:57:00.000Z').toLocaleString())).toBeInTheDocument();

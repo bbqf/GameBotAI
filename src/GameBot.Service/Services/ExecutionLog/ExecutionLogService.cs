@@ -1,5 +1,6 @@
 using GameBot.Domain.Logging;
 using GameBot.Service.Services;
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
 namespace GameBot.Service.Services.ExecutionLog;
@@ -93,7 +94,11 @@ internal interface IExecutionLogService {
   Task<string> LogSequenceStartAsync(string sequenceId, string sequenceName, ExecutionLogContext parentContext, CancellationToken ct = default);
   Task LogSequenceFinalizeAsync(string executionId, string sequenceId, string sequenceName, string finalStatus, string summary, ExecutionLogContext context, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default);
   Task<string> LogQueueStartAsync(string queueId, string queueName, CancellationToken ct = default);
-  Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default);
+  /// <summary>
+  /// Ends a queue run. <paramref name="runId"/> is the first root id of the run (feature 228). The log rotation can
+  /// give a newer <paramref name="executionId"/>, but the standard entry of the run keeps the first id.
+  /// </summary>
+  Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, string? runId = null, CancellationToken ct = default);
   Task<string> LogQueueRotateAsync(string currentRootId, string queueId, string queueName, CancellationToken ct = default);
 
   /// <summary>
@@ -107,17 +112,113 @@ internal interface IExecutionLogService {
   Task<ExecutionLogRetentionPolicy> GetRetentionAsync(CancellationToken ct = default);
   Task<ExecutionLogRetentionPolicy> UpdateRetentionAsync(bool enabled, int? retentionDays, int? cleanupIntervalMinutes, CancellationToken ct = default);
   Task<ExecutionLogCleanupResult> CleanupExpiredAsync(CancellationToken ct = default);
+
+  /// <summary>Feature 228: gives one page of the standard log.</summary>
+  Task<StandardLogPage> QueryStandardAsync(StandardLogQuery query, CancellationToken ct = default);
+
+  /// <summary>Feature 228: gives the execution log settings.</summary>
+  Task<ExecutionLogSettings> GetSettingsAsync(CancellationToken ct = default);
+
+  /// <summary>Feature 228: sets the verbose log on or off for the runs that start after the change.</summary>
+  Task<ExecutionLogSettings> UpdateSettingsAsync(bool verboseEnabled, CancellationToken ct = default);
 }
 
-internal sealed class ExecutionLogService : IExecutionLogService {
+internal sealed partial class ExecutionLogService : IExecutionLogService {
   private readonly IExecutionLogRepository _repository;
   private readonly IExecutionLogRetentionPolicyRepository _retentionRepository;
+  private readonly IStandardLogRepository? _standardRepository;
+  private readonly IExecutionLogSettingsRepository? _settingsRepository;
+  private readonly ILogger<ExecutionLogService>? _logger;
 
+  /// <param name="standardRepository">The standard log store. Null means that no standard log is written.</param>
+  /// <param name="settingsRepository">The settings store. Null means that the verbose log is on.</param>
   public ExecutionLogService(
     IExecutionLogRepository repository,
-    IExecutionLogRetentionPolicyRepository retentionRepository) {
+    IExecutionLogRetentionPolicyRepository retentionRepository,
+    IStandardLogRepository? standardRepository = null,
+    IExecutionLogSettingsRepository? settingsRepository = null,
+    ILogger<ExecutionLogService>? logger = null) {
     _repository = repository;
     _retentionRepository = retentionRepository;
+    _standardRepository = standardRepository;
+    _settingsRepository = settingsRepository;
+    _logger = logger;
+  }
+
+  private async Task<bool> IsVerboseAsync(CancellationToken ct) {
+    if (_settingsRepository is null) return true;
+    var settings = await _settingsRepository.GetAsync(ct).ConfigureAwait(false);
+    return settings.VerboseEnabled;
+  }
+
+  // A standard write must never stop a run or the verbose write (feature 228).
+  private async Task WriteStandardAsync(StandardLogEntry entry, CancellationToken ct) {
+    if (_standardRepository is null) return;
+    try {
+      await _standardRepository.UpsertAsync(entry, ct).ConfigureAwait(false);
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException) {
+      if (_logger is not null) Log.StandardWriteFailed(_logger, entry.Id, ex);
+    }
+  }
+
+  private async Task<StandardLogEntry?> ReadStandardAsync(string id, CancellationToken ct) {
+    if (_standardRepository is null) return null;
+    try {
+      return await _standardRepository.GetAsync(id, ct).ConfigureAwait(false);
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException) {
+      if (_logger is not null) Log.StandardWriteFailed(_logger, id, ex);
+      return null;
+    }
+  }
+
+  private static DateTimeOffset RetentionExpires(ExecutionLogRetentionPolicy retention, DateTimeOffset from)
+    => retention.Enabled ? from.AddDays(Math.Max(1, retention.RetentionDays)) : DateTimeOffset.MaxValue;
+
+  /// <summary>
+  /// Feature 228: decides whether a verbose entry with the parent of <paramref name="context"/> can be written.
+  /// A child entry needs its parent entry, so a run keeps the decision of its start. A queue root that is missing
+  /// (the setting was off when the queue run started) is written first.
+  /// </summary>
+  private async Task<bool> CanWriteVerboseChildAsync(ExecutionLogContext? context, string ownId, CancellationToken ct) {
+    var rootId = context?.RootExecutionId;
+    var parentId = string.IsNullOrWhiteSpace(context?.ParentExecutionId) ? rootId : context!.ParentExecutionId;
+    if (string.IsNullOrWhiteSpace(parentId) || string.Equals(parentId, ownId, StringComparison.Ordinal)) return true;
+
+    if (string.Equals(parentId, rootId, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(context!.OriginatingQueueId)) {
+      await EnsureQueueRootAsync(rootId!, context.OriginatingQueueId!, context.OriginatingQueueName, ct).ConfigureAwait(false);
+      return true;
+    }
+
+    return await _repository.GetAsync(parentId, ct).ConfigureAwait(false) is not null;
+  }
+
+  /// <summary>
+  /// Feature 228: writes the queue root entry with the status "running" when it does not exist. The queue root
+  /// is missing when the operator sets the verbose log during a queue run.
+  /// </summary>
+  internal async Task EnsureQueueRootAsync(string rootId, string queueId, string? queueName, CancellationToken ct) {
+    if (await _repository.GetAsync(rootId, ct).ConfigureAwait(false) is not null) return;
+    var retention = await _retentionRepository.GetAsync(ct).ConfigureAwait(false);
+    var now = DateTimeOffset.UtcNow;
+    var name = string.IsNullOrWhiteSpace(queueName) ? queueId : queueName!;
+    await _repository.AddAsync(new ExecutionLogEntry {
+      Id = rootId,
+      TimestampUtc = now,
+      ExecutionType = "queue",
+      FinalStatus = "running",
+      ObjectRef = new ExecutionObjectReference("queue", queueId, name),
+      Navigation = ExecutionNavigationBuilder.Build("queue", queueId, new ExecutionLogContext()),
+      Hierarchy = new ExecutionHierarchyContext(rootId, null, 0, null),
+      Summary = TrimSummary($"Queue '{name}' running."),
+      RetentionExpiresUtc = RetentionExpires(retention, now)
+    }, ct).ConfigureAwait(false);
+  }
+
+  private static partial class Log {
+    [LoggerMessage(EventId = 7106, Level = LogLevel.Warning, Message = "The standard log could not write the entry {Id}. The run continues.")]
+    public static partial void StandardWriteFailed(ILogger logger, string id, Exception ex);
   }
 
   public async Task LogCommandExecutionAsync(string commandId, string commandName, string finalStatus, IReadOnlyList<PrimitiveTapStepOutcome> primitiveOutcomes, string? parentExecutionId, int depth, CancellationToken ct = default)
@@ -133,6 +234,15 @@ internal sealed class ExecutionLogService : IExecutionLogService {
       ct).ConfigureAwait(false);
 
   public async Task LogCommandExecutionAsync(string commandId, string commandName, string finalStatus, IReadOnlyList<PrimitiveTapStepOutcome> primitiveOutcomes, ExecutionLogContext context, CancellationToken ct = default) {
+    // Feature 228: a command that is the child of a run is written only when the entry of its parent exists.
+    // A command with no parent is written only when the verbose log is on.
+    if (!string.IsNullOrWhiteSpace(context.ParentExecutionId)) {
+      if (await _repository.GetAsync(context.ParentExecutionId!, ct).ConfigureAwait(false) is null) return;
+    }
+    else if (!await IsVerboseAsync(ct).ConfigureAwait(false)) {
+      return;
+    }
+
     var retention = await _retentionRepository.GetAsync(ct).ConfigureAwait(false);
     var now = DateTimeOffset.UtcNow;
 
@@ -288,6 +398,7 @@ internal sealed class ExecutionLogService : IExecutionLogService {
 
   public async Task LogStepExecutionAsync(StepExecutionLogRecord record, CancellationToken ct = default) {
     ArgumentNullException.ThrowIfNull(record);
+    if (!await IsVerboseAsync(ct).ConfigureAwait(false)) return;
     var retention = await _retentionRepository.GetAsync(ct).ConfigureAwait(false);
     var now = DateTimeOffset.UtcNow;
     var outcome = record.Outcome;
@@ -381,11 +492,21 @@ internal sealed class ExecutionLogService : IExecutionLogService {
       Summary = TrimSummary(summary),
       Details = trimmedDetails,
       StepOutcomes = stepOutcomes,
-      RetentionExpiresUtc = retention.Enabled ? now.AddDays(Math.Max(1, retention.RetentionDays)) : DateTimeOffset.MaxValue,
+      RetentionExpiresUtc = RetentionExpires(retention, now),
       Origin = context.Origin
     };
 
-    await _repository.AddAsync(entry, ct).ConfigureAwait(false);
+    var writeVerbose = await IsVerboseAsync(ct).ConfigureAwait(false)
+      && await CanWriteVerboseChildAsync(context, entry.Id, ct).ConfigureAwait(false);
+    if (writeVerbose) {
+      await _repository.AddAsync(entry, ct).ConfigureAwait(false);
+    }
+
+    // Feature 228: the standard log gets one final entry. The start time is the end time.
+    var standard = StandardLogWriter.BuildSequenceFinal(
+      null, entry.Id, sequenceId, sequenceName, finalStatus, summary, context, stepOutcomes,
+      now, now, entry.RetentionExpiresUtc, writeVerbose, entry.Hierarchy.RootExecutionId);
+    await WriteStandardAsync(standard, ct).ConfigureAwait(false);
   }
 
   public async Task<string> LogSequenceStartAsync(string sequenceId, string sequenceName, CancellationToken ct = default) {
@@ -402,9 +523,16 @@ internal sealed class ExecutionLogService : IExecutionLogService {
       Navigation = ExecutionNavigationBuilder.Build("sequence", sequenceId, context),
       Hierarchy = new ExecutionHierarchyContext(id, null, 0, null),
       Summary = TrimSummary($"Sequence '{sequenceName}' running."),
-      RetentionExpiresUtc = retention.Enabled ? now.AddDays(Math.Max(1, retention.RetentionDays)) : DateTimeOffset.MaxValue
+      RetentionExpiresUtc = RetentionExpires(retention, now)
     };
-    await _repository.AddAsync(entry, ct).ConfigureAwait(false);
+    var writeVerbose = await IsVerboseAsync(ct).ConfigureAwait(false);
+    if (writeVerbose) {
+      await _repository.AddAsync(entry, ct).ConfigureAwait(false);
+    }
+
+    await WriteStandardAsync(
+      StandardLogWriter.BuildSequenceStart(id, sequenceId, sequenceName, null, now, entry.RetentionExpiresUtc, writeVerbose, id),
+      ct).ConfigureAwait(false);
     return id;
   }
 
@@ -429,10 +557,18 @@ internal sealed class ExecutionLogService : IExecutionLogService {
       Navigation = ExecutionNavigationBuilder.Build("sequence", sequenceId, context),
       Hierarchy = hierarchy,
       Summary = TrimSummary($"Sequence '{sequenceName}' running."),
-      RetentionExpiresUtc = retention.Enabled ? now.AddDays(Math.Max(1, retention.RetentionDays)) : DateTimeOffset.MaxValue,
+      RetentionExpiresUtc = RetentionExpires(retention, now),
       Origin = parentContext?.Origin
     };
-    await _repository.AddAsync(entry, ct).ConfigureAwait(false);
+    var writeVerbose = await IsVerboseAsync(ct).ConfigureAwait(false)
+      && await CanWriteVerboseChildAsync(parentContext, id, ct).ConfigureAwait(false);
+    if (writeVerbose) {
+      await _repository.AddAsync(entry, ct).ConfigureAwait(false);
+    }
+
+    await WriteStandardAsync(
+      StandardLogWriter.BuildSequenceStart(id, sequenceId, sequenceName, parentContext, now, entry.RetentionExpiresUtc, writeVerbose, hierarchy.RootExecutionId),
+      ct).ConfigureAwait(false);
     return id;
   }
 
@@ -464,7 +600,16 @@ internal sealed class ExecutionLogService : IExecutionLogService {
       Origin = existing?.Origin ?? context.Origin
     };
 
-    await _repository.UpsertAsync(entry, ct).ConfigureAwait(false);
+    // Feature 228: a verbose entry that was opened is always closed. No verbose entry is opened here.
+    if (existing is not null) {
+      await _repository.UpsertAsync(entry, ct).ConfigureAwait(false);
+    }
+
+    var start = await ReadStandardAsync(executionId, ct).ConfigureAwait(false);
+    var standard = StandardLogWriter.BuildSequenceFinal(
+      start, executionId, sequenceId, sequenceName, finalStatus, summary, context, stepOutcomes,
+      timestamp, DateTimeOffset.UtcNow, entry.RetentionExpiresUtc, existing is not null, hierarchy.RootExecutionId);
+    await WriteStandardAsync(standard, ct).ConfigureAwait(false);
   }
 
   public async Task<string> LogQueueStartAsync(string queueId, string queueName, CancellationToken ct = default) {
@@ -480,13 +625,20 @@ internal sealed class ExecutionLogService : IExecutionLogService {
       Navigation = ExecutionNavigationBuilder.Build("queue", queueId, new ExecutionLogContext()),
       Hierarchy = new ExecutionHierarchyContext(id, null, 0, null),
       Summary = TrimSummary($"Queue '{queueName}' running."),
-      RetentionExpiresUtc = retention.Enabled ? now.AddDays(Math.Max(1, retention.RetentionDays)) : DateTimeOffset.MaxValue
+      RetentionExpiresUtc = RetentionExpires(retention, now)
     };
-    await _repository.AddAsync(entry, ct).ConfigureAwait(false);
+    var writeVerbose = await IsVerboseAsync(ct).ConfigureAwait(false);
+    if (writeVerbose) {
+      await _repository.AddAsync(entry, ct).ConfigureAwait(false);
+    }
+
+    await WriteStandardAsync(
+      StandardLogWriter.BuildQueueStart(id, queueId, queueName, now, entry.RetentionExpiresUtc, writeVerbose),
+      ct).ConfigureAwait(false);
     return id;
   }
 
-  public async Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) {
+  public async Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, string? runId = null, CancellationToken ct = default) {
     var retention = await _retentionRepository.GetAsync(ct).ConfigureAwait(false);
     var existing = await _repository.GetAsync(executionId, ct).ConfigureAwait(false);
     var timestamp = existing?.TimestampUtc ?? DateTimeOffset.UtcNow;
@@ -501,9 +653,18 @@ internal sealed class ExecutionLogService : IExecutionLogService {
       Hierarchy = existing?.Hierarchy ?? new ExecutionHierarchyContext(executionId, null, 0, null),
       Summary = TrimSummary(summary),
       Details = trimmedDetails,
-      RetentionExpiresUtc = retention.Enabled ? timestamp.AddDays(Math.Max(1, retention.RetentionDays)) : DateTimeOffset.MaxValue
+      RetentionExpiresUtc = RetentionExpires(retention, timestamp)
     };
-    await _repository.UpsertAsync(entry, ct).ConfigureAwait(false);
+    // Feature 228: update an opened verbose entry. Write nothing when no entry exists.
+    if (existing is not null) {
+      await _repository.UpsertAsync(entry, ct).ConfigureAwait(false);
+    }
+
+    var standardId = string.IsNullOrWhiteSpace(runId) ? executionId : runId!;
+    var start = await ReadStandardAsync(standardId, ct).ConfigureAwait(false);
+    await WriteStandardAsync(
+      StandardLogWriter.BuildQueueFinal(start, standardId, queueId, queueName, finalStatus, summary, timestamp, DateTimeOffset.UtcNow, entry.RetentionExpiresUtc, existing is not null),
+      ct).ConfigureAwait(false);
   }
 
   public async Task<string> LogQueueRotateAsync(string currentRootId, string queueId, string queueName, CancellationToken ct = default) {
@@ -512,6 +673,35 @@ internal sealed class ExecutionLogService : IExecutionLogService {
     var continuationId = Guid.NewGuid().ToString("N");
     var existing = await _repository.GetAsync(currentRootId, ct).ConfigureAwait(false);
     var closedTimestamp = existing?.TimestampUtc ?? now;
+
+    // Feature 228: with the verbose log off, close the old segment and open no new segment.
+    // The caller keeps the new id. A later sequence start writes the root with EnsureQueueRootAsync.
+    if (!await IsVerboseAsync(ct).ConfigureAwait(false)) {
+      if (existing is not null) {
+        var closingOff = existing.Details.Take(9).ToList();
+        closingOff.Add(new ExecutionDetailItem(
+          "rotation",
+          "Log rotation: this run segment was closed after 24 hours. The verbose log is off, so no new segment was opened.",
+          null,
+          "normal"));
+        await _repository.UpsertAsync(new ExecutionLogEntry {
+          Id = currentRootId,
+          TimestampUtc = closedTimestamp,
+          ExecutionType = "queue",
+          FinalStatus = "success",
+          ObjectRef = existing.ObjectRef,
+          Navigation = existing.Navigation,
+          Hierarchy = existing.Hierarchy,
+          Summary = TrimSummary($"Queue '{queueName}' log rotated after 24h; the verbose log is off, so no new segment was opened."),
+          Details = closingOff,
+          StepOutcomes = existing.StepOutcomes,
+          RetentionExpiresUtc = RetentionExpires(retention, closedTimestamp),
+          RotatedFromExecutionId = existing.RotatedFromExecutionId
+        }, ct).ConfigureAwait(false);
+      }
+
+      return continuationId;
+    }
 
     // The closing marker is appended last so it reads as the final entry of the segment being left
     // behind. Capped at 9 prior details so the marker itself can never be dropped by trimming.
@@ -567,6 +757,8 @@ internal sealed class ExecutionLogService : IExecutionLogService {
   }
 
   public async Task LogQueueDeviceFaultAsync(string rootExecutionId, string queueId, string queueName, string reason, CancellationToken ct = default) {
+    if (!await IsVerboseAsync(ct).ConfigureAwait(false)) return;
+    await EnsureQueueRootAsync(rootExecutionId, queueId, queueName, ct).ConfigureAwait(false);
     var retention = await _retentionRepository.GetAsync(ct).ConfigureAwait(false);
     var now = DateTimeOffset.UtcNow;
     var context = new ExecutionLogContext {
@@ -854,8 +1046,32 @@ internal sealed class ExecutionLogService : IExecutionLogService {
     var policy = await _retentionRepository.GetAsync(ct).ConfigureAwait(false);
     if (!policy.Enabled) return ExecutionLogCleanupResult.None;
     var retention = TimeSpan.FromDays(Math.Max(1, policy.RetentionDays));
-    return await _repository.DeleteExpiredAsync(DateTimeOffset.UtcNow, retention, ct).ConfigureAwait(false);
+    var now = DateTimeOffset.UtcNow;
+    var verbose = await _repository.DeleteExpiredAsync(now, retention, ct).ConfigureAwait(false);
+    if (_standardRepository is null) return verbose;
+
+    var standard = await _standardRepository.DeleteExpiredAsync(now, retention, ct).ConfigureAwait(false);
+    return new ExecutionLogCleanupResult(
+      verbose.DeletedEntries + standard.DeletedEntries,
+      verbose.DeletedStrayFiles + standard.DeletedStrayFiles,
+      verbose.FailedDeletes + standard.FailedDeletes,
+      verbose.FirstError ?? standard.FirstError);
   }
+
+  public Task<StandardLogPage> QueryStandardAsync(StandardLogQuery query, CancellationToken ct = default)
+    => _standardRepository is null
+      ? Task.FromResult(new StandardLogPage(Array.Empty<StandardLogEntry>(), null))
+      : _standardRepository.QueryAsync(query ?? new StandardLogQuery(), ct);
+
+  public async Task<ExecutionLogSettings> GetSettingsAsync(CancellationToken ct = default)
+    => _settingsRepository is null
+      ? new ExecutionLogSettings { VerboseEnabled = true }
+      : await _settingsRepository.GetAsync(ct).ConfigureAwait(false);
+
+  public async Task<ExecutionLogSettings> UpdateSettingsAsync(bool verboseEnabled, CancellationToken ct = default)
+    => _settingsRepository is null
+      ? new ExecutionLogSettings { VerboseEnabled = true }
+      : await _settingsRepository.SaveAsync(verboseEnabled, ct).ConfigureAwait(false);
 
   internal static ExecutionLogDetailProjection BuildDetailProjection(ExecutionLogEntry entry) {
     var summary = string.IsNullOrWhiteSpace(entry.Summary) ? "Execution completed." : entry.Summary;

@@ -63,6 +63,7 @@ public sealed partial class QueueMonitorServiceTests {
 
   private sealed class FakeExecutionLog : IExecutionLogService {
     public List<ExecutionLogEntry> Entries { get; } = new();
+    public List<StandardLogEntry> StandardEntries { get; } = new();
     public Task<ExecutionLogPage> QueryAsync(ExecutionLogQuery query, CancellationToken ct = default)
       => Task.FromResult(new ExecutionLogPage(Entries, null));
 
@@ -76,13 +77,19 @@ public sealed partial class QueueMonitorServiceTests {
     public Task<string> LogSequenceStartAsync(string sequenceId, string sequenceName, ExecutionLogContext parentContext, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid().ToString("N"));
     public Task LogSequenceFinalizeAsync(string executionId, string sequenceId, string sequenceName, string finalStatus, string summary, ExecutionLogContext context, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) => Task.CompletedTask;
     public Task<string> LogQueueStartAsync(string queueId, string queueName, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid().ToString("N"));
-    public Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) => Task.CompletedTask;
+    public Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, string? runId = null, CancellationToken ct = default) => Task.CompletedTask;
     public Task<string> LogQueueRotateAsync(string currentRootId, string queueId, string queueName, CancellationToken ct = default) => Task.FromResult(Guid.NewGuid().ToString("N"));
     public Task LogQueueDeviceFaultAsync(string rootExecutionId, string queueId, string queueName, string reason, CancellationToken ct = default) => Task.CompletedTask;
     public Task<ExecutionSubtreeProjection?> GetSubtreeAsync(string executionId, CancellationToken ct = default) => Task.FromResult<ExecutionSubtreeProjection?>(null);
     public Task<ExecutionLogEntry?> GetAsync(string id, CancellationToken ct = default) => Task.FromResult<ExecutionLogEntry?>(null);
     public Task<ExecutionLogRetentionPolicy> GetRetentionAsync(CancellationToken ct = default) => Task.FromResult(new ExecutionLogRetentionPolicy());
     public Task<ExecutionLogRetentionPolicy> UpdateRetentionAsync(bool enabled, int? retentionDays, int? cleanupIntervalMinutes, CancellationToken ct = default) => Task.FromResult(new ExecutionLogRetentionPolicy());
+    public Task<StandardLogPage> QueryStandardAsync(StandardLogQuery query, CancellationToken ct = default)
+      => Task.FromResult(new StandardLogPage(
+        StandardEntries.Where(e => e.Kind == query.Kind && e.QueueId == query.QueueId).OrderByDescending(e => e.StartedAtUtc).ToList(),
+        null));
+    public Task<ExecutionLogSettings> GetSettingsAsync(CancellationToken ct = default) => Task.FromResult(new ExecutionLogSettings { VerboseEnabled = true });
+    public Task<ExecutionLogSettings> UpdateSettingsAsync(bool verboseEnabled, CancellationToken ct = default) => Task.FromResult(new ExecutionLogSettings { VerboseEnabled = verboseEnabled });
     public Task<ExecutionLogCleanupResult> CleanupExpiredAsync(CancellationToken ct = default) => Task.FromResult(ExecutionLogCleanupResult.None);
   }
 
@@ -447,6 +454,28 @@ public sealed partial class QueueMonitorServiceTests {
     snap.LastOutcome.Should().NotBeNull();
     snap.LastOutcome!.Status.Should().Be("success");
     snap.LastOutcome.Summary.Should().Contain("completed full run");
+  }
+
+  // Feature 228: the standard log gives the last outcome, also when the verbose log is off.
+  [Fact]
+  public async Task LastOutcomeComesFromTheNewestFinishedStandardQueueEntry() {
+    var h = new Harness();
+    h.AddQueue();
+    h.Log.StandardEntries.Add(new StandardLogEntry {
+      Id = "run-new", Kind = StandardLogKinds.Queue, QueueId = "q1", QueueName = "Q1",
+      StartedAtUtc = Now.AddMinutes(-1), Result = StandardLogResults.Running
+    });
+    h.Log.StandardEntries.Add(new StandardLogEntry {
+      Id = "run-old", Kind = StandardLogKinds.Queue, QueueId = "q1", QueueName = "Q1",
+      StartedAtUtc = Now.AddHours(-2), EndedAtUtc = Now.AddHours(-1), Result = StandardLogResults.Failure,
+      Message = "Queue 'Q1' failed."
+    });
+
+    var snap = await h.Service.BuildAsync("q1");
+
+    snap.LastOutcome.Should().NotBeNull();
+    snap.LastOutcome!.Status.Should().Be("failure");
+    snap.LastOutcome.Summary.Should().Be("Queue 'Q1' failed.");
   }
 
   [Fact]

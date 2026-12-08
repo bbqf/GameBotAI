@@ -200,3 +200,42 @@
   }
   .update-page .ui-footer-bar__right { flex: 1 1 auto; justify-content: flex-end; }
 }
+
+/* ---- Standard log and verbose log setting (feature 228) ---- */
+.execution-logs-verbose-toggle { display: inline-flex; align-items: center; gap: var(--gb-space-2); min-height: 44px; cursor: pointer; }
+.execution-logs-verbose-hint { margin-bottom: var(--gb-space-2); }
+.execution-logs-row--focus { background: var(--gb-color-surface-muted, rgba(127, 127, 127, 0.15)); outline: 2px solid var(--gb-color-accent, currentColor); outline-offset: -2px; }
+
+.standard-log-group { margin-top: var(--gb-space-4); }
+.standard-log-group__header { margin: 0 0 var(--gb-space-2); font-size: 1rem; }
+.standard-log-details-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--gb-color-accent, inherit);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.standard-log-more { margin-top: var(--gb-space-3); }
+
+.standard-log-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gb-space-2); }
+.standard-log-card {
+  min-height: 44px;
+  padding: var(--gb-space-3);
+  border: 1px solid var(--gb-color-border);
+  border-radius: var(--gb-radius-md);
+  background: var(--gb-color-surface);
+  overflow-wrap: anywhere;
+}
+.standard-log-card__line { display: flex; align-items: center; justify-content: space-between; gap: var(--gb-space-2); }
+.standard-log-card__name { font-weight: 600; min-width: 0; }
+.standard-log-card__meta { display: flex; flex-wrap: wrap; gap: var(--gb-space-3); color: var(--gb-color-muted); margin-top: var(--gb-space-1); }
+.standard-log-card__message { margin-top: var(--gb-space-1); }
+
+/* The phone layout: the filter bar wraps to more lines and has no sideways scroll. */
+.execution-logs-view--phone .ui-filter-bar.execution-logs-filter-bar { flex-wrap: wrap; }
+.execution-logs-view--phone .ui-filter-bar.execution-logs-filter-bar input,
+.execution-logs-view--phone .ui-filter-bar.execution-logs-filter-bar select,
+.execution-logs-view--phone .ui-filter-bar.execution-logs-filter-bar input[type="text"] { width: 100%; min-height: 44px; }
+.execution-logs-view--phone .ui-filter-bar.execution-logs-filter-bar .execution-logs-filter-bar__end { margin-inline-start: 0; width: 100%; }

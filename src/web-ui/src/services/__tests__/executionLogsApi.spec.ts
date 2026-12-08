@@ -1,12 +1,20 @@
-import { getJson } from '../../lib/api';
-import { getExecutionLogDetail, listExecutionLogs } from '../executionLogsApi';
+import { getJson, putJson } from '../../lib/api';
+import {
+  getExecutionLogDetail,
+  getExecutionLogSettings,
+  listExecutionLogs,
+  listStandardLogs,
+  setExecutionLogSettings
+} from '../executionLogsApi';
 
 jest.mock('../../lib/api', () => ({
   getJson: jest.fn(),
+  putJson: jest.fn(),
 }));
 
 describe('executionLogsApi', () => {
   const getJsonMock = getJson as jest.MockedFunction<typeof getJson>;
+  const putJsonMock = putJson as jest.MockedFunction<typeof putJson>;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -57,5 +65,40 @@ describe('executionLogsApi', () => {
     expect(result.stepOutcomes[0]?.detailAttributes?.referenceImageId).toBe('mail_icon');
     expect(result.stepOutcomes[0]?.detailAttributes?.exitCondition).toBe('timeout_elapsed');
     expect(result.stepOutcomes[0]?.detailAttributes?.matchedImageId).toBe('mail_icon_b');
+  });
+  it('lists the standard log with the filter and cursor parameters', async () => {
+    getJsonMock.mockResolvedValueOnce({
+      items: [{ id: 's-1', startedAtUtc: '2026-12-08T10:00:00Z', result: 'success', goalReached: false, hasVerboseEntry: false }],
+      nextCursor: '50'
+    } as any);
+
+    const result = await listStandardLogs({ filterObjectName: 'farm', filterStatus: 'failure', origin: 'step-through', pageSize: 50, cursor: '50' });
+
+    expect(getJsonMock).toHaveBeenCalledWith('/api/execution-logs/standard?filterObjectName=farm&filterStatus=failure&pageSize=50&cursor=50&origin=step-through');
+    expect(result.items).toHaveLength(1);
+    expect(result.nextCursor).toBe('50');
+  });
+
+  it('lists the standard log with no query string when no parameter is set', async () => {
+    getJsonMock.mockResolvedValueOnce({ items: [], nextCursor: null } as any);
+
+    const result = await listStandardLogs();
+
+    expect(getJsonMock).toHaveBeenCalledWith('/api/execution-logs/standard');
+    expect(result.items).toEqual([]);
+    expect(result.nextCursor).toBeNull();
+  });
+
+  it('reads and sets the verbose log setting', async () => {
+    getJsonMock.mockResolvedValueOnce({ verboseEnabled: false, updatedAtUtc: null } as any);
+    putJsonMock.mockResolvedValueOnce({ verboseEnabled: true, updatedAtUtc: '2026-12-08T10:00:00Z' } as any);
+
+    const read = await getExecutionLogSettings();
+    const written = await setExecutionLogSettings(true);
+
+    expect(getJsonMock).toHaveBeenCalledWith('/api/execution-logs/settings');
+    expect(putJsonMock).toHaveBeenCalledWith('/api/execution-logs/settings', { verboseEnabled: true });
+    expect(read.verboseEnabled).toBe(false);
+    expect(written.verboseEnabled).toBe(true);
   });
 });

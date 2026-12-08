@@ -232,3 +232,35 @@ internal sealed class ExecutionLogRetentionPolicyPatchDto {
   public int? RetentionDays { get; init; }
   public int? CleanupIntervalMinutes { get; init; }
 }
+
+/// <summary>One entry of the standard log in the API (feature 228).</summary>
+internal sealed class StandardLogEntryDto {
+  public required string Id { get; init; }
+  public string? QueueId { get; init; }
+  public string? QueueName { get; init; }
+  public string? SequenceId { get; init; }
+  public string? SequenceName { get; init; }
+  public DateTimeOffset StartedAtUtc { get; init; }
+  public DateTimeOffset? EndedAtUtc { get; init; }
+  public required string Result { get; init; }
+  public bool GoalReached { get; init; }
+  public string? Message { get; init; }
+  public string? Origin { get; init; }
+  public bool HasVerboseEntry { get; init; }
+  public string? VerboseRootId { get; init; }
+}
+
+internal sealed class StandardLogListResponseDto {
+  public required IReadOnlyList<StandardLogEntryDto> Items { get; init; }
+  public string? NextCursor { get; init; }
+}
+
+internal sealed class ExecutionLogSettingsDto {
+  public bool VerboseEnabled { get; init; }
+  public DateTimeOffset? UpdatedAtUtc { get; init; }
+}
+
+internal sealed class ExecutionLogSettingsPatchDto {
+  /// <summary>Null gives the status 400.</summary>
+  public bool? VerboseEnabled { get; init; }
+}

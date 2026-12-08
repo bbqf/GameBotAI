@@ -1,6 +1,5 @@
-import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { ExecutionLogsPage } from '../ExecutionLogs';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderVerbose } from '../../testUtils/executionLogsTestHelpers';
 import { getExecutionSubtree, listExecutionLogs } from '../../services/executionLogsApi';
 
 jest.mock('../../services/executionLogsApi');
@@ -87,7 +86,7 @@ describe('ExecutionLogsPage grid', () => {
   // --- US1: single full-width grid replaces the split list/detail layout ---
 
   it('renders a single grid with the seven columns and no separate detail panel', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('My Sequence');
 
     const headers = screen.getAllByRole('columnheader');
@@ -103,7 +102,7 @@ describe('ExecutionLogsPage grid', () => {
   });
 
   it('shows top-level type, status and summary in the result column', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('My Sequence');
 
     const row = rowOf('My Sequence');
@@ -115,7 +114,7 @@ describe('ExecutionLogsPage grid', () => {
   // --- US2: expandable commands and multi-level independent expansion ---
 
   it('expands a command step to a second level only after the step is expanded', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('My Sequence');
 
     expand('My Sequence');
@@ -129,7 +128,7 @@ describe('ExecutionLogsPage grid', () => {
   });
 
   it('makes a stand-alone command expandable and a leaf tap non-expandable', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('Standalone Cmd');
 
     expand('Standalone Cmd');
@@ -139,7 +138,7 @@ describe('ExecutionLogsPage grid', () => {
   });
 
   it('expands multiple top-level rows independently', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('My Sequence');
 
     expand('My Sequence');
@@ -158,7 +157,7 @@ describe('ExecutionLogsPage grid', () => {
   });
 
   it('shows the execution timestamp on a sequence/command sub-element row', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('My Sequence');
 
     expand('My Sequence');
@@ -178,7 +177,7 @@ describe('ExecutionLogsPage grid', () => {
   // --- US3: "Open in sequence" buttons removed ---
 
   it('renders no "Open in sequence" buttons anywhere', async () => {
-    render(<ExecutionLogsPage />);
+    renderVerbose();
     await screen.findByText('My Sequence');
 
     expand('My Sequence');

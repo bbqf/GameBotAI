@@ -20,6 +20,21 @@ internal sealed class ExecutionLogContext {
   public string? OriginatingQueueId { get; init; }
 
   /// <summary>
+  /// The name of the queue of <see cref="OriginatingQueueId"/> at the time of the run (feature 228).
+  /// The standard log keeps it, so a later rename does not change an old entry.
+  /// </summary>
+  public string? OriginatingQueueName { get; init; }
+
+  /// <summary>
+  /// On a sequence finalize: true when a user stopped the run (feature 228). The standard log then shows
+  /// the result "cancelled".
+  /// </summary>
+  public bool Stopped { get; init; }
+
+  /// <summary>On a sequence finalize: true when the run reached its goal (feature 228).</summary>
+  public bool GoalReached { get; init; }
+
+  /// <summary>
   /// When set, this firing was produced by a self-reschedule action; carries the originating
   /// action's entry id for attribution in the execution log (feature 065, FR-014).
   /// </summary>
