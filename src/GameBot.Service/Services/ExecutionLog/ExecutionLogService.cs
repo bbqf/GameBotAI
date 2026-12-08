@@ -152,12 +152,17 @@ internal sealed partial class ExecutionLogService : IExecutionLogService {
   }
 
   // A standard write must never stop a run or the verbose write (feature 228).
+  // The write does not use the run's token. A start writes the verbose entry first. If a cancel
+  // stopped the standard write after that, the start would not return its id. Then the caller
+  // cannot close the verbose entry, and it stays "running". The write is small, so it is safe to
+  // let it finish.
   private async Task WriteStandardAsync(StandardLogEntry entry, CancellationToken ct) {
+    _ = ct;
     if (_standardRepository is null) return;
     try {
-      await _standardRepository.UpsertAsync(entry, ct).ConfigureAwait(false);
+      await _standardRepository.UpsertAsync(entry, CancellationToken.None).ConfigureAwait(false);
     }
-    catch (Exception ex) when (ex is not OperationCanceledException) {
+    catch (Exception ex) {
       if (_logger is not null) Log.StandardWriteFailed(_logger, entry.Id, ex);
     }
   }
