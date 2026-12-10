@@ -67,8 +67,12 @@ internal sealed class ConfigApplier : IConfigApplier {
     // 0 is meaningful here too: it turns the daily retry off, so this one is not clamped up.
     _appConfig.QueueDailyRetryMaxAttempts = Math.Max(0, GetInt(snapshot, "GAMEBOT_QUEUE_DAILY_RETRY_MAX_ATTEMPTS", 3));
 
+    // Feature 229: the idle time before a capture loop pauses. 0 is meaningful: it turns the pause off.
+    _appConfig.CaptureIdleStopSeconds = AppConfig.NormalizeCaptureIdleStopSeconds(GetNullableInt(snapshot, "GAMEBOT_CAPTURE_IDLE_STOP_SECONDS"));
+
     // Propagate capture interval to active background capture loops
     _captureService?.UpdateCaptureInterval(_appConfig.CaptureIntervalMs);
+    _captureService?.UpdateIdleStopSeconds(_appConfig.CaptureIdleStopSeconds);
 
     // Apply Trigger worker options (OptionsMonitor will observe cache changes)
     var opts = new GameBot.Service.Hosted.TriggerWorkerOptions();

@@ -149,7 +149,7 @@ public sealed class SmartSchedulingRunIntegrationTests {
   }
 
   private static bool IsRescheduleDetail(ExecutionDetailItem d) =>
-    d.Attributes != null && d.Attributes.TryGetValue("stepType", out var type) && type as string == "reschedule-self";
+    d.Attributes != null && d.Attributes.TryGetValue("stepType", out var type) && GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Of(type) == "reschedule-self";
 
   private static async Task<List<ExecutionLogEntry>> WaitForRunsAsync(IServiceProvider services, string sequenceId, int count, int timeoutMs = 30000) {
     var sw = Stopwatch.StartNew();
@@ -235,7 +235,7 @@ public sealed class SmartSchedulingRunIntegrationTests {
 
       var run = (await WaitForRunsAsync(services, "seq-b", 1)).Should().ContainSingle().Subject;
       var detail = RescheduleDetail(run);
-      detail.Attributes!["message"].Should().Be(
+      GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Plain(detail.Attributes!["message"]).Should().Be(
         $"rescheduled this sequence (option Timer, {U(T0.AddMinutes(2))}); applies to the current run only");
       detail.Attributes.Keys.Should().NotContain(new[] {
         "requestedFireAt", "bookedFireAt", "smartSchedulingTarget", "smartSchedulingTargetKind", "smartSchedulingWindowMinutes" });
@@ -362,7 +362,7 @@ public sealed class SmartSchedulingRunIntegrationTests {
       flaky.Mode = FlakyMode.Pass;
 
       var run = (await WaitForRunsAsync(services, "seq-b", 1)).Should().ContainSingle().Subject;
-      RescheduleDetail(run).Attributes!["actionOutcome"].Should().Be("scheduled");
+      GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Plain(RescheduleDetail(run).Attributes!["actionOutcome"]).Should().Be("scheduled");
       engine.IsRunning(queueId).Should().BeTrue();
     }
     finally {

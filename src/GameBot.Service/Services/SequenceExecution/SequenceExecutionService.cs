@@ -190,6 +190,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     // for the rest of time. Those orphans are indistinguishable from a sequence still going, so a
     // queue could look busy while nothing was happening. Close the entry on the way out instead.
     var opened = new OpenSequenceEntry();
+    // Feature 229 (FR-008): the capture loop of the session stays active for the full run, also during a step
+    // that reads no frame, such as a long delay. A dry run uses no session, so it opens no lease.
+    using var captureLease = AcquireCaptureLease(sessionId, dryRun);
     try {
       return await ExecuteCoreAsync(sequenceId, sessionId, parentContext, scope, opened, dryRun, ct).ConfigureAwait(false);
     }
@@ -197,6 +200,19 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
       await FinalizeAbandonedAsync(opened, ex).ConfigureAwait(false);
       throw;
     }
+  }
+
+  /// <summary>
+  /// Opens the capture activity lease of a sequence run (feature 229). Returns null for a dry run, when the service
+  /// has no capture service, or when no session is known.
+  /// </summary>
+  internal IDisposable? AcquireCaptureLease(string? sessionId, bool dryRun) {
+    if (dryRun || _captureService is null) return null;
+    if (!SessionResolver.TryResolve(_sessionManager, sessionId, "sequence", out var resolved, out _) || string.IsNullOrWhiteSpace(resolved)) {
+      return null;
+    }
+
+    return _captureService.AcquireActivity(resolved);
   }
 
   /// <summary>Carries the in-progress log entry out of the core run so an abort can still close it.</summary>

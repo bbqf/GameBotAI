@@ -55,7 +55,7 @@
 
 ## R-004: Garbage collector mode
 
-**Decision**: Set `<ServerGarbageCollector>false</ServerGarbageCollector>` and `<ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>` in `src/GameBot.Service/GameBot.Service.csproj`.
+**Decision**: Set `<ServerGarbageCollection>false</ServerGarbageCollection>` and `<ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>` in `src/GameBot.Service/GameBot.Service.csproj`.
 
 **Rationale**:
 

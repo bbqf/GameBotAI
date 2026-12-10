@@ -2,7 +2,7 @@
 
 **Feature Branch**: `229-reduce-idle-memory`
 **Created**: 2026-12-10
-**Status**: Draft
+**Status**: Implemented
 **Input**: User description: "I want to reduce the RAM footprint of the service. It's eating 4GB of RAM while idling. Check for the memory consumption, try to find out what's in RAM but unneeded, like the execution logs, maybe, etc. Think of some options and ask me what I think makes sense."
 
 ## Background: measured state (2026-12-10)

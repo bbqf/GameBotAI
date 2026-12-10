@@ -31,6 +31,8 @@ public sealed class BackgroundScreenCaptureService : IDisposable {
   private readonly int _transportCheckTimeoutMs;
   // Feature 197: the longest time of a stale repeat run (before the effective limit is applied).
   private readonly int _frameMaxAgeMs;
+  // Feature 229: the idle time before a loop pauses. 0 means that the loops never pause.
+  private volatile int _idleStopMs;
   private bool _disposed;
 
   /// <summary>
@@ -42,13 +44,17 @@ public sealed class BackgroundScreenCaptureService : IDisposable {
   /// <param name="tracker">Optional. Receives the capture data of each loop (feature 106).</param>
   /// <param name="livenessOptions">Optional. Gives the time limit of one capture (feature 106).</param>
   /// <param name="gate">Optional. The capture gate of the service (feature 121). A private gate is used when null.</param>
+  /// <param name="captureIdleStopSeconds">
+  /// Optional. The idle time in seconds before a loop pauses (feature 229). 0 (the default) means that the loops never pause.
+  /// </param>
   public BackgroundScreenCaptureService(
       Func<string, IAdbScreenCaptureProvider> captureProviderFactory,
       int captureIntervalMs,
       ILogger<BackgroundScreenCaptureService> logger,
       IDeviceLivenessTracker? tracker = null,
       DeviceLivenessOptions? livenessOptions = null,
-      DeviceCaptureGate? gate = null) {
+      DeviceCaptureGate? gate = null,
+      int captureIdleStopSeconds = 0) {
     _captureProviderFactory = captureProviderFactory ?? throw new ArgumentNullException(nameof(captureProviderFactory));
     _captureIntervalMs = Math.Max(50, captureIntervalMs);
     _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -59,7 +65,17 @@ public sealed class BackgroundScreenCaptureService : IDisposable {
     _transportCheckTimeoutMs = normalized.TransportCheckTimeoutMs;
     _frameMaxAgeMs = normalized.FrameMaxAgeMs;
     _gate = gate ?? new DeviceCaptureGate();
+    _idleStopMs = ToIdleStopMs(captureIdleStopSeconds);
   }
+
+  /// <summary>
+  /// Test hook (feature 229). Sets the idle time in milliseconds before a loop pauses, for loops that start after the call.
+  /// </summary>
+  internal int IdleStopMsForTests {
+    set => _idleStopMs = Math.Max(0, value);
+  }
+
+  private static int ToIdleStopMs(int seconds) => seconds <= 0 ? 0 : (int)Math.Min(int.MaxValue, seconds * 1000L);
 
   /// <summary>Starts a background capture loop for the given session and device.</summary>
   public void StartCapture(string sessionId, string deviceSerial) {
@@ -77,7 +93,7 @@ public sealed class BackgroundScreenCaptureService : IDisposable {
     _gate.Clear(deviceSerial);
     var provider = _captureProviderFactory(deviceSerial);
     var loop = new SessionCaptureLoop(sessionId, deviceSerial, provider, _captureIntervalMs, _logger, _tracker, _captureTimeoutMs,
-      _gate, _suspectCheckIntervalMs, _transportCheckTimeoutMs, _frameMaxAgeMs);
+      _gate, _suspectCheckIntervalMs, _transportCheckTimeoutMs, _frameMaxAgeMs, _idleStopMs);
     _loops[sessionId] = loop;
     // Before the loop starts, so that the first capture finds a running loop in the tracker.
     _tracker?.LoopStarted(sessionId);
@@ -95,10 +111,69 @@ public sealed class BackgroundScreenCaptureService : IDisposable {
     }
   }
 
-  /// <summary>Returns the latest cached frame for a session, or null if unavailable.</summary>
+  /// <summary>
+  /// Returns the latest cached frame for a session, or null if unavailable. Feature 229: the call is a frame request.
+  /// It resets the idle time of the loop. When the loop is paused, the call starts it again and returns null,
+  /// because a paused loop keeps no frame.
+  /// </summary>
   public CachedFrame? GetCachedFrame(string sessionId) {
     if (string.IsNullOrWhiteSpace(sessionId)) return null;
-    return _loops.TryGetValue(sessionId, out var loop) ? loop.CurrentFrame : null;
+    if (!_loops.TryGetValue(sessionId, out var loop)) return null;
+    loop.Touch();
+    return loop.CurrentFrame;
+  }
+
+  /// <summary>
+  /// Keeps the capture loop of a session active until the lease is disposed (feature 229). A sequence run or an open
+  /// step-through holds a lease, so the loop does not pause during a step that reads no frame, such as a long delay.
+  /// When the loop is paused, the call starts it again. Returns an empty lease when the session has no loop.
+  /// </summary>
+  /// <param name="sessionId">The session of the loop.</param>
+  /// <returns>The lease. Dispose it at the end of the activity. A second dispose has no effect.</returns>
+  public IDisposable AcquireActivity(string sessionId) {
+    if (string.IsNullOrWhiteSpace(sessionId) || !_loops.TryGetValue(sessionId, out var loop)) return EmptyLease.Instance;
+    loop.AddLease();
+    return new ActivityLease(loop);
+  }
+
+  /// <summary>Returns the number of loops that capture now and the number of loops that are paused (feature 229).</summary>
+  public (int Active, int Paused) CaptureLoopCounts {
+    get {
+      var active = 0;
+      var paused = 0;
+      foreach (var loop in _loops.Values) {
+        if (loop.IsPaused) paused++;
+        else active++;
+      }
+
+      return (active, paused);
+    }
+  }
+
+  /// <summary>
+  /// Updates the idle time before a loop pauses (feature 229). The value applies to all active and future loops.
+  /// 0 or a negative value turns off the pause.
+  /// </summary>
+  public void UpdateIdleStopSeconds(int seconds) {
+    var ms = ToIdleStopMs(seconds);
+    _idleStopMs = ms;
+    foreach (var loop in _loops.Values) {
+      loop.UpdateIdleStop(ms);
+    }
+  }
+
+  private sealed class ActivityLease : IDisposable {
+    private SessionCaptureLoop? _loop;
+
+    public ActivityLease(SessionCaptureLoop loop) => _loop = loop;
+
+    public void Dispose() => Interlocked.Exchange(ref _loop, null)?.RemoveLease();
+  }
+
+  private sealed class EmptyLease : IDisposable {
+    public static readonly EmptyLease Instance = new();
+
+    public void Dispose() { }
   }
 
   /// <summary>Returns capture metrics for a session, or null if no loop exists.</summary>
@@ -182,6 +257,13 @@ internal sealed class SessionCaptureLoop : IDisposable {
   // that the loop kept as a new frame. Only the loop task reads and writes it.
   private bool _lastCaptureFailed;
 
+  // Feature 229: the idle pause. The loop pauses when no lease is open and no frame request came for _idleStopMs.
+  private long _lastRequestTicks = Environment.TickCount64;
+  private int _activityLeases;
+  private int _paused;
+  private volatile int _idleStopMs;
+  private readonly SemaphoreSlim _wake = new(0, 1);
+
   // Rolling FPS: circular buffer of last 10 capture durations
   private const int RollingWindowSize = 10;
   private readonly long[] _captureDurationsMs = new long[RollingWindowSize];
@@ -208,7 +290,9 @@ internal sealed class SessionCaptureLoop : IDisposable {
       DeviceCaptureGate? gate = null,
       int suspectCheckIntervalMs = 60000,
       int transportCheckTimeoutMs = 5000,
-      int frameMaxAgeMs = 5000) {
+      int frameMaxAgeMs = 5000,
+      int idleStopMs = 0) {
+    _idleStopMs = Math.Max(0, idleStopMs);
     _sessionId = sessionId;
     _frameMaxAgeMs = Math.Max(1, frameMaxAgeMs);
     _deviceSerial = deviceSerial;
@@ -241,10 +325,88 @@ internal sealed class SessionCaptureLoop : IDisposable {
   public void Dispose() {
     Stop();
     _cts.Dispose();
+    _wake.Dispose();
   }
 
   /// <summary>Updates the capture interval for this loop. Takes effect on the next iteration.</summary>
   public void UpdateInterval(int intervalMs) => _intervalMs = Math.Max(50, intervalMs);
+
+  /// <summary>True while the loop is paused because of idle time (feature 229).</summary>
+  public bool IsPaused => Volatile.Read(ref _paused) == 1;
+
+  /// <summary>Updates the idle time before a pause (feature 229). 0 turns off the pause.</summary>
+  public void UpdateIdleStop(int idleStopMs) {
+    _idleStopMs = Math.Max(0, idleStopMs);
+    if (_idleStopMs == 0) Wake();
+  }
+
+  /// <summary>Records a frame request (feature 229). The idle time starts again, and a paused loop starts again.</summary>
+  public void Touch() {
+    Interlocked.Exchange(ref _lastRequestTicks, Environment.TickCount64);
+    Wake();
+  }
+
+  /// <summary>Opens an activity lease (feature 229). The loop does not pause while a lease is open.</summary>
+  public void AddLease() {
+    Interlocked.Increment(ref _activityLeases);
+    Touch();
+  }
+
+  /// <summary>Closes an activity lease (feature 229). The idle time starts at the end of the activity.</summary>
+  public void RemoveLease() {
+    Interlocked.Exchange(ref _lastRequestTicks, Environment.TickCount64);
+    Interlocked.Decrement(ref _activityLeases);
+  }
+
+  // Releases the wait of a paused loop one time. A loop that does not wait ignores the call.
+  private void Wake() {
+    if (Volatile.Read(ref _paused) != 1) return;
+    try {
+      if (_wake.CurrentCount == 0) _wake.Release();
+    }
+    catch (SemaphoreFullException) {
+      // Another call released the wait already.
+    }
+    catch (ObjectDisposedException) {
+      // The loop stopped.
+    }
+  }
+
+  private bool IdleTimeExpired() {
+    var idleStopMs = _idleStopMs;
+    if (idleStopMs <= 0 || Volatile.Read(ref _activityLeases) > 0) return false;
+    return Environment.TickCount64 - Interlocked.Read(ref _lastRequestTicks) >= idleStopMs;
+  }
+
+  // Pauses the loop until a frame request or a lease comes (feature 229). Releases the frame first, so the
+  // first frame after the pause is always new. Returns false when the loop must stop.
+  private async Task<bool> PauseUntilNeededAsync(CancellationToken ct) {
+    var idleSeconds = _idleStopMs / 1000;
+    var lastFrame = Interlocked.Exchange(ref _currentFrame, null);
+    lastFrame?.Bitmap.Dispose();
+    Volatile.Write(ref _paused, 1);
+    _tracker?.LoopStopped(_sessionId);
+    BackgroundCaptureLog.LoopPaused(_logger, _sessionId, idleSeconds);
+    try {
+      // A request between the idle check and the set of _paused found no waiting loop. Check again.
+      while (IdleTimeExpired()) {
+        await _wake.WaitAsync(ct).ConfigureAwait(false);
+      }
+    }
+    catch (OperationCanceledException) {
+      return false;
+    }
+    catch (ObjectDisposedException) {
+      return false;
+    }
+    finally {
+      Volatile.Write(ref _paused, 0);
+    }
+
+    _tracker?.LoopStarted(_sessionId);
+    BackgroundCaptureLog.LoopResumed(_logger, _sessionId);
+    return !ct.IsCancellationRequested;
+  }
 
   public CaptureMetrics GetMetrics() {
     double? fps;
@@ -257,6 +419,11 @@ internal sealed class SessionCaptureLoop : IDisposable {
 
   private async Task RunLoopAsync(CancellationToken ct) {
     while (!ct.IsCancellationRequested) {
+      // Feature 229: with no frame request and no lease for the idle time, the loop pauses and captures nothing.
+      if (IdleTimeExpired() && !await PauseUntilNeededAsync(ct).ConfigureAwait(false)) {
+        break;
+      }
+
       // Feature 121 (FR-013): at most one unfinished capture for each device. While another capture
       // is unfinished, or the device is Suspect, this loop starts no screencap process.
       if (!_gate.TryBegin(_deviceSerial)) {
@@ -424,4 +591,10 @@ internal static partial class BackgroundCaptureLog {
 
   [LoggerMessage(EventId = 5006, Level = LogLevel.Information, Message = "Background capture for session {SessionId}: the screencap process of device {DeviceSerial} ended. Captures start again.")]
   public static partial void SuspectCleared(ILogger logger, string sessionId, string deviceSerial);
+
+  [LoggerMessage(EventId = 5007, Level = LogLevel.Information, Message = "Background capture loop paused for session {SessionId} after {IdleSeconds} s with no frame request.")]
+  public static partial void LoopPaused(ILogger logger, string sessionId, int idleSeconds);
+
+  [LoggerMessage(EventId = 5008, Level = LogLevel.Information, Message = "Background capture loop resumed for session {SessionId}.")]
+  public static partial void LoopResumed(ILogger logger, string sessionId);
 }

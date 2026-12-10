@@ -177,11 +177,11 @@ public sealed class SelfRescheduleCancelDispatchIntegrationTests {
     var page = await log.QueryAsync(new GameBot.Domain.Logging.ExecutionLogQuery { ObjectType = "sequence", PageSize = 50 }).ConfigureAwait(false);
     var items = page.Items.Where(e => e.ObjectRef.ObjectId == "seq-cancel-log")
       .SelectMany(e => e.Details)
-      .Where(d => d.Attributes != null && d.Attributes.TryGetValue("option", out var o) && o as string == "Cancel")
+      .Where(d => d.Attributes != null && d.Attributes.TryGetValue("option", out var o) && GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Of(o) == "Cancel")
       .ToList();
     items.Should().ContainSingle();
-    items[0].Attributes!["actionOutcome"].Should().Be("cancelled");
-    items[0].Attributes!["removed"].Should().Be(true);
+    GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Plain(items[0].Attributes!["actionOutcome"]).Should().Be("cancelled");
+    GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Plain(items[0].Attributes!["removed"]).Should().Be(true);
   }
 
   // Feature 200 (issue #414): the stored subtree gives each Cancel step that ran the status success.

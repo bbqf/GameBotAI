@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- The service uses much less memory when it is idle. Before this change, an installed service with 100,000 execution logs used about 4.4 GB of private memory after 2 days with no work.
+  - **Change**: the execution log store keeps only a small summary of each log in memory (about 350 bytes) and reads the full log from disk when the page, a subtree, or a detail needs it. The standard log store does not copy its full list on each write. The service uses the workstation garbage collector.
+  - **Change**: the background screen capture of a session pauses after 60 s with no frame request and no sequence run. A sequence run, an open step-through, or a frame request starts it again. The first frame after a pause has a short delay. The setting `GAMEBOT_CAPTURE_IDLE_STOP_SECONDS` sets the idle time (default 60, 0 turns the pause off).
+  - **Added**: `GET /api/metrics/memory` gives the memory use of the service, the number of log items in memory, and the number of active and paused capture loops. It needs a login. `/health` does not show these values.
+  - **Not changed**: the log API, the filters, the sort, the web UI, the retention, and the log files on disk.
+  - **Version**: the patch version is now 1.13.2.
+
 ### Added
 - The execution log has two levels (#461). The standard log is always on. It has one entry for each sequence run, with the start time, the end time, the result, and the last error message of a failed run. The Execution logs page shows the runs in one group for each queue. The phone shows the standard log too.
   - **Changed on purpose**: the verbose log is the earlier execution log. It is off by default. The checkbox "Verbose log" on the Execution logs page turns it on or off for new runs. The desktop has the tabs Standard and Verbose.

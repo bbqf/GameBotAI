@@ -81,7 +81,7 @@ src/GameBot.Emulator/Session/
 └── BackgroundScreenCaptureService.cs      # changed: Touch, AcquireActivity, pause and resume, counts
 
 src/GameBot.Service/
-├── GameBot.Service.csproj                 # changed: ServerGarbageCollector false, ConcurrentGarbageCollection true
+├── GameBot.Service.csproj                 # changed: ServerGarbageCollection false, ConcurrentGarbageCollection true
 ├── GameBotServiceSetup.cs                 # changed: register the stats interfaces, pass the idle setting
 ├── Endpoints/MetricsEndpoints.cs          # changed: GET /api/metrics/memory
 ├── Services/SequenceExecution/

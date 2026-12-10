@@ -72,6 +72,42 @@ public sealed class ExecutionLogRepositoryHierarchyTests {
     subtree.Should().BeEmpty();
   }
 
+  [Fact]
+  public async Task GetSubtreeReadsAllChildFilesInTimeOrder() {
+    // Feature 229: the subtree reads the files of all entries of the root, with parallel reads.
+    var storageRoot = CreateTempStorageRoot();
+    using var repository = new FileExecutionLogRepository(storageRoot);
+    var now = DateTimeOffset.UtcNow;
+    await repository.AddAsync(CreateRoot("root-big", now, "Big Sequence", "success")).ConfigureAwait(false);
+    for (var i = 1; i <= 300; i++) {
+      await repository.AddAsync(CreateChild($"child-{i:D3}", now.AddMilliseconds(i), $"Command {i}", "root-big", i)).ConfigureAwait(false);
+    }
+    await repository.AddAsync(CreateRoot("other-root", now, "Other", "success")).ConfigureAwait(false);
+
+    var subtree = await repository.GetSubtreeAsync("root-big").ConfigureAwait(false);
+
+    subtree.Should().HaveCount(301);
+    subtree[0].Id.Should().Be("root-big");
+    subtree.Skip(1).Select(e => e.Id).Should().Equal(Enumerable.Range(1, 300).Select(i => $"child-{i:D3}"));
+    subtree.Should().OnlyContain(e => e.Summary == "Summary");
+  }
+
+  [Fact]
+  public async Task GetSubtreeSkipsADeletedChildFile() {
+    var storageRoot = CreateTempStorageRoot();
+    using var repository = new FileExecutionLogRepository(storageRoot);
+    var now = DateTimeOffset.UtcNow;
+    await repository.AddAsync(CreateRoot("root-1", now, "Sequence A", "success")).ConfigureAwait(false);
+    await repository.AddAsync(CreateChild("child-1", now.AddSeconds(1), "Command One", "root-1", 1)).ConfigureAwait(false);
+    await repository.AddAsync(CreateChild("child-2", now.AddSeconds(2), "Command Two", "root-1", 2)).ConfigureAwait(false);
+    _ = await repository.GetSubtreeAsync("root-1").ConfigureAwait(false);
+
+    File.Delete(Path.Combine(storageRoot, "execution-logs", "child-1.json"));
+    var subtree = await repository.GetSubtreeAsync("root-1").ConfigureAwait(false);
+
+    subtree.Select(e => e.Id).Should().Equal("root-1", "child-2");
+  }
+
   private static ExecutionLogEntry CreateRoot(string id, DateTimeOffset timestampUtc, string objectName, string status)
     => new() {
       Id = id,

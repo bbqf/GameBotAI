@@ -1,21 +1,32 @@
 using System.Globalization;
-using System.Collections.Immutable;
 using System.Text.Json;
 
 namespace GameBot.Domain.Logging;
 
-public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDisposable {
+/// <summary>
+/// Keeps the execution log in one file for each entry: <c>&lt;storageRoot&gt;/execution-logs/&lt;Id&gt;.json</c>.
+/// Feature 229: the store keeps only a small summary of each entry in memory. It reads the full entry
+/// from its file when a caller needs the details.
+/// </summary>
+public sealed class FileExecutionLogRepository : IExecutionLogRepository, IExecutionLogStoreStats, IDisposable {
+  private const int MaxParallelFileReads = 8;
+  private const int FileReadAttempts = 3;
+  private static readonly TimeSpan FileReadRetryDelay = TimeSpan.FromMilliseconds(20);
+
   private readonly string _dir;
   private readonly SemaphoreSlim _mutex = new(1, 1);
-  private ImmutableArray<ExecutionLogEntry> _entries = ImmutableArray<ExecutionLogEntry>.Empty;
-  private bool _entriesLoaded;
+  // All reads and writes of _summaries and _pool occur while the store holds _mutex.
+  private readonly Dictionary<string, ExecutionLogSummary> _summaries = new(StringComparer.OrdinalIgnoreCase);
+  private readonly Dictionary<string, string> _pool = new(StringComparer.Ordinal);
+  private volatile bool _entriesLoaded;
+  private volatile int _summaryCount;
   private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
     WriteIndented = true
   };
 
   /// <summary>
-  /// Test hook. Runs inside the remove step of DeleteExpiredAsync, after the read of the list
-  /// and before the set of the new list.
+  /// Test hook. Runs inside the remove step of DeleteExpiredAsync, after the delete of the expired files
+  /// and before the remove of their summaries.
   /// </summary>
   internal Func<Task>? RemoveStepHookForTests { get; set; }
 
@@ -27,41 +38,27 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
     Directory.CreateDirectory(_dir);
   }
 
+  /// <inheritdoc />
+  public int SummaryCount => _entriesLoaded ? _summaryCount : 0;
+
   public async Task AddAsync(ExecutionLogEntry entry, CancellationToken ct = default) {
     ArgumentNullException.ThrowIfNull(entry);
-    var path = Path.Combine(_dir, entry.Id + ".json");
-    await _mutex.WaitAsync(ct).ConfigureAwait(false);
-    try {
-      await WriteEntryFileAsync(path, entry, ct).ConfigureAwait(false);
-      if (_entriesLoaded) {
-        _entries = _entries.Add(entry);
-      }
-    }
-    finally {
-      _mutex.Release();
-    }
+    await WriteAndSetAsync(entry, ct).ConfigureAwait(false);
   }
 
   public async Task UpsertAsync(ExecutionLogEntry entry, CancellationToken ct = default) {
     ArgumentNullException.ThrowIfNull(entry);
+    await WriteAndSetAsync(entry, ct).ConfigureAwait(false);
+  }
+
+  // Writes the file. When the store is loaded, sets the summary of the entry. The dictionary is not copied.
+  private async Task WriteAndSetAsync(ExecutionLogEntry entry, CancellationToken ct) {
     var path = Path.Combine(_dir, entry.Id + ".json");
     await _mutex.WaitAsync(ct).ConfigureAwait(false);
     try {
       await WriteEntryFileAsync(path, entry, ct).ConfigureAwait(false);
       if (_entriesLoaded) {
-        var replaced = false;
-        var builder = ImmutableArray.CreateBuilder<ExecutionLogEntry>(_entries.Length);
-        foreach (var existing in _entries) {
-          if (!replaced && string.Equals(existing.Id, entry.Id, StringComparison.Ordinal)) {
-            builder.Add(entry);
-            replaced = true;
-          }
-          else {
-            builder.Add(existing);
-          }
-        }
-        if (!replaced) builder.Add(entry);
-        _entries = builder.ToImmutable();
+        SetSummary(ExecutionLogSummary.From(entry));
       }
     }
     finally {
@@ -72,24 +69,28 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
   public async Task<IReadOnlyList<ExecutionLogEntry>> GetSubtreeAsync(string rootId, CancellationToken ct = default) {
     if (string.IsNullOrWhiteSpace(rootId)) return Array.Empty<ExecutionLogEntry>();
     await EnsureEntriesLoadedAsync(ct).ConfigureAwait(false);
-    return _entries
-      .Where(e => string.Equals(e.Hierarchy.RootExecutionId, rootId, StringComparison.Ordinal))
-      .ToList();
+
+    string[] ids;
+    await _mutex.WaitAsync(ct).ConfigureAwait(false);
+    try {
+      ids = _summaries.Values
+        .Where(s => string.Equals(s.RootExecutionId, rootId, StringComparison.Ordinal))
+        .OrderBy(s => s.TimestampUtc)
+        .ThenBy(s => s.Id, StringComparer.Ordinal)
+        .Select(s => s.Id)
+        .ToArray();
+    }
+    finally {
+      _mutex.Release();
+    }
+
+    return await ReadEntriesAsync(ids, ct).ConfigureAwait(false);
   }
 
   public async Task<ExecutionLogEntry?> GetAsync(string id, CancellationToken ct = default) {
     if (string.IsNullOrWhiteSpace(id)) return null;
-    var path = Path.Combine(_dir, id + ".json");
-    if (!File.Exists(path)) return null;
-    try {
-      using var fs = File.OpenRead(path);
-      return await JsonSerializer.DeserializeAsync<ExecutionLogEntry>(fs, JsonOptions, ct).ConfigureAwait(false);
-    }
-    catch (JsonException) {
-      // A file left behind by an interrupted write (e.g. the process was killed between
-      // File.Create and SerializeAsync completing) is indistinguishable from "not found" here.
-      return null;
-    }
+    var (entry, _) = await ReadEntryFileAsync(id, ct).ConfigureAwait(false);
+    return entry;
   }
 
   public async Task<ExecutionLogPage> QueryAsync(ExecutionLogQuery query, CancellationToken ct = default) {
@@ -97,30 +98,64 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
     var pageSize = Math.Clamp(query.PageSize <= 0 ? 50 : query.PageSize, 1, 200);
     await EnsureEntriesLoadedAsync(ct).ConfigureAwait(false);
 
-    var entries = new List<ExecutionLogEntry>();
-    foreach (var item in _entries) {
-      ct.ThrowIfCancellationRequested();
-      if (query.FromUtc.HasValue && item.TimestampUtc < query.FromUtc.Value) continue;
-      if (query.ToUtc.HasValue && item.TimestampUtc > query.ToUtc.Value) continue;
-      if (query.RootsOnly && !string.IsNullOrWhiteSpace(item.Hierarchy.ParentExecutionId)) continue;
-      if (!string.IsNullOrWhiteSpace(query.FinalStatus) && !string.Equals(item.FinalStatus, query.FinalStatus, StringComparison.OrdinalIgnoreCase)) continue;
-      if (!string.IsNullOrWhiteSpace(query.ObjectType) && !string.Equals(item.ObjectRef.ObjectType, query.ObjectType, StringComparison.OrdinalIgnoreCase)) continue;
-      if (!string.IsNullOrWhiteSpace(query.ObjectId) && !string.Equals(item.ObjectRef.ObjectId, query.ObjectId, StringComparison.OrdinalIgnoreCase)) continue;
-      if (!string.IsNullOrWhiteSpace(query.Origin) && !string.Equals(item.Origin, query.Origin, StringComparison.OrdinalIgnoreCase)) continue;
-      if (!string.IsNullOrWhiteSpace(query.FilterStatus) && !ContainsIgnoreCase(item.FinalStatus, query.FilterStatus)) continue;
-      if (!string.IsNullOrWhiteSpace(query.FilterObjectName) && !ContainsIgnoreCase(item.ObjectRef.DisplayNameSnapshot, query.FilterObjectName)) continue;
-      if (!string.IsNullOrWhiteSpace(query.FilterTimestamp) && !ContainsIgnoreCase(FormatTimestampSearchText(item.TimestampUtc), query.FilterTimestamp)) continue;
-      entries.Add(item);
+    var startIndex = 0;
+    var pageToken = string.IsNullOrWhiteSpace(query.PageToken) ? query.Cursor : query.PageToken;
+    if (!string.IsNullOrWhiteSpace(pageToken)
+        && int.TryParse(pageToken, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+        && parsed >= 0) {
+      startIndex = parsed;
     }
 
+    string[] pageIds;
+    string? nextCursor;
+    await _mutex.WaitAsync(ct).ConfigureAwait(false);
+    try {
+      var matches = new List<ExecutionLogSummary>();
+      foreach (var item in _summaries.Values) {
+        ct.ThrowIfCancellationRequested();
+        if (Matches(item, query)) matches.Add(item);
+      }
+
+      var ordered = Order(matches, query).ToList();
+      if (startIndex >= ordered.Count) {
+        return new ExecutionLogPage(Array.Empty<ExecutionLogEntry>(), null);
+      }
+
+      pageIds = ordered.Skip(startIndex).Take(pageSize).Select(s => s.Id).ToArray();
+      var nextIndex = startIndex + pageIds.Length;
+      nextCursor = nextIndex < ordered.Count ? nextIndex.ToString(CultureInfo.InvariantCulture) : null;
+    }
+    finally {
+      _mutex.Release();
+    }
+
+    var items = await ReadEntriesAsync(pageIds, ct).ConfigureAwait(false);
+    return new ExecutionLogPage(items, nextCursor);
+  }
+
+  private static bool Matches(ExecutionLogSummary item, ExecutionLogQuery query) {
+    if (query.FromUtc.HasValue && item.TimestampUtc < query.FromUtc.Value) return false;
+    if (query.ToUtc.HasValue && item.TimestampUtc > query.ToUtc.Value) return false;
+    if (query.RootsOnly && !string.IsNullOrWhiteSpace(item.ParentExecutionId)) return false;
+    if (!string.IsNullOrWhiteSpace(query.FinalStatus) && !string.Equals(item.FinalStatus, query.FinalStatus, StringComparison.OrdinalIgnoreCase)) return false;
+    if (!string.IsNullOrWhiteSpace(query.ObjectType) && !string.Equals(item.ObjectType, query.ObjectType, StringComparison.OrdinalIgnoreCase)) return false;
+    if (!string.IsNullOrWhiteSpace(query.ObjectId) && !string.Equals(item.ObjectId, query.ObjectId, StringComparison.OrdinalIgnoreCase)) return false;
+    if (!string.IsNullOrWhiteSpace(query.Origin) && !string.Equals(item.Origin, query.Origin, StringComparison.OrdinalIgnoreCase)) return false;
+    if (!string.IsNullOrWhiteSpace(query.FilterStatus) && !ContainsIgnoreCase(item.FinalStatus, query.FilterStatus)) return false;
+    if (!string.IsNullOrWhiteSpace(query.FilterObjectName) && !ContainsIgnoreCase(item.DisplayNameSnapshot, query.FilterObjectName)) return false;
+    if (!string.IsNullOrWhiteSpace(query.FilterTimestamp) && !ContainsIgnoreCase(FormatTimestampSearchText(item.TimestampUtc), query.FilterTimestamp)) return false;
+    return true;
+  }
+
+  private static IOrderedEnumerable<ExecutionLogSummary> Order(List<ExecutionLogSummary> entries, ExecutionLogQuery query) {
     var sortBy = (query.SortBy ?? string.Empty).Trim().ToUpperInvariant();
     var direction = (query.SortDirection ?? string.Empty).Trim().ToUpperInvariant();
     var ascending = string.Equals(direction, "ASC", StringComparison.Ordinal);
 
-    var ordered = sortBy switch {
+    return sortBy switch {
       "OBJECTNAME" => ascending
-        ? entries.OrderBy(e => e.ObjectRef.DisplayNameSnapshot, StringComparer.OrdinalIgnoreCase).ThenByDescending(e => e.TimestampUtc).ThenByDescending(e => e.Id)
-        : entries.OrderByDescending(e => e.ObjectRef.DisplayNameSnapshot, StringComparer.OrdinalIgnoreCase).ThenByDescending(e => e.TimestampUtc).ThenByDescending(e => e.Id),
+        ? entries.OrderBy(e => e.DisplayNameSnapshot, StringComparer.OrdinalIgnoreCase).ThenByDescending(e => e.TimestampUtc).ThenByDescending(e => e.Id)
+        : entries.OrderByDescending(e => e.DisplayNameSnapshot, StringComparer.OrdinalIgnoreCase).ThenByDescending(e => e.TimestampUtc).ThenByDescending(e => e.Id),
       "STATUS" => ascending
         ? entries.OrderBy(e => e.FinalStatus, StringComparer.OrdinalIgnoreCase).ThenByDescending(e => e.TimestampUtc).ThenByDescending(e => e.Id)
         : entries.OrderByDescending(e => e.FinalStatus, StringComparer.OrdinalIgnoreCase).ThenByDescending(e => e.TimestampUtc).ThenByDescending(e => e.Id),
@@ -128,26 +163,84 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
         ? entries.OrderBy(e => e.TimestampUtc).ThenByDescending(e => e.Id)
         : entries.OrderByDescending(e => e.TimestampUtc).ThenByDescending(e => e.Id)
     };
+  }
 
-    var startIndex = 0;
-    var pageToken = string.IsNullOrWhiteSpace(query.PageToken) ? query.Cursor : query.PageToken;
-    if (!string.IsNullOrWhiteSpace(pageToken)) {
-      if (int.TryParse(pageToken, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) && parsed >= 0) {
-        startIndex = parsed;
+  // Reads the full entries of the ids, at most MaxParallelFileReads at the same time, and keeps the order of
+  // the ids. A missing or damaged file removes its summary and is not in the result.
+  private async Task<IReadOnlyList<ExecutionLogEntry>> ReadEntriesAsync(string[] ids, CancellationToken ct) {
+    if (ids.Length == 0) return Array.Empty<ExecutionLogEntry>();
+    var results = new ExecutionLogEntry?[ids.Length];
+    var gone = new System.Collections.Concurrent.ConcurrentBag<string>();
+    await Parallel.ForEachAsync(
+      Enumerable.Range(0, ids.Length),
+      new ParallelOptions { MaxDegreeOfParallelism = MaxParallelFileReads, CancellationToken = ct },
+      async (index, token) => {
+        var (entry, isGone) = await ReadEntryFileAsync(ids[index], token).ConfigureAwait(false);
+        results[index] = entry;
+        if (isGone) gone.Add(ids[index]);
+      }).ConfigureAwait(false);
+
+    if (!gone.IsEmpty) {
+      await RemoveSummariesAsync(gone, ct).ConfigureAwait(false);
+    }
+
+    var list = new List<ExecutionLogEntry>(ids.Length);
+    foreach (var entry in results) {
+      if (entry is not null) list.Add(entry);
+    }
+
+    return list;
+  }
+
+  private async Task RemoveSummariesAsync(IEnumerable<string> ids, CancellationToken ct) {
+    await _mutex.WaitAsync(ct).ConfigureAwait(false);
+    try {
+      foreach (var id in ids) {
+        // A write after the failed read can make a new valid file. Keep the summary when the file is valid now.
+        var path = Path.Combine(_dir, id + ".json");
+        try {
+          if (!File.Exists(path) || await TryReadSummaryAsync(path, ct).ConfigureAwait(false) is null) {
+            _summaries.Remove(id);
+          }
+        }
+        catch (IOException) {
+          // The file is locked. Keep the summary. The next read tries again.
+        }
+      }
+      _summaryCount = _summaries.Count;
+    }
+    finally {
+      _mutex.Release();
+    }
+  }
+
+  // Reads one entry file. IsGone is true when the file does not exist or is damaged. A file that another
+  // process holds for a short time (a write that moves a new file into place) is read again.
+  private async Task<(ExecutionLogEntry? Entry, bool IsGone)> ReadEntryFileAsync(string id, CancellationToken ct) {
+    var path = Path.Combine(_dir, id + ".json");
+    for (var attempt = 1; ; attempt++) {
+      if (!File.Exists(path)) return (null, true);
+      try {
+        using var fs = File.OpenRead(path);
+        var entry = await JsonSerializer.DeserializeAsync<ExecutionLogEntry>(fs, JsonOptions, ct).ConfigureAwait(false);
+        return (entry, entry is null);
+      }
+      catch (JsonException) {
+        // A file left behind by an interrupted write (e.g. the process was killed between
+        // File.Create and SerializeAsync completing) is indistinguishable from "not found" here.
+        return (null, true);
+      }
+      catch (FileNotFoundException) {
+        return (null, true);
+      }
+      catch (IOException) when (attempt < FileReadAttempts) {
+        await Task.Delay(FileReadRetryDelay, ct).ConfigureAwait(false);
+      }
+      catch (IOException) {
+        // The file stays locked. Keep the summary, so the next request can read it.
+        return (null, false);
       }
     }
-
-    var orderedList = ordered.ToList();
-
-    if (startIndex >= orderedList.Count) {
-      return new ExecutionLogPage(Array.Empty<ExecutionLogEntry>(), null);
-    }
-
-    var items = orderedList.Skip(startIndex).Take(pageSize).ToList();
-    var nextIndex = startIndex + items.Count;
-    var nextCursor = nextIndex < orderedList.Count ? nextIndex.ToString(CultureInfo.InvariantCulture) : null;
-
-    return new ExecutionLogPage(items, nextCursor);
   }
 
   public async Task<ExecutionLogCleanupResult> DeleteExpiredAsync(DateTimeOffset nowUtc, TimeSpan retention, CancellationToken ct = default) {
@@ -158,35 +251,32 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
     await EnsureEntriesLoadedAsync(ct).ConfigureAwait(false);
 
     // Hold the write lock for the full remove step. Without the lock, an AddAsync or UpsertAsync
-    // between the read of the list and the set of the new list is lost from the list (feature 198).
+    // during the remove step can be lost from the summaries (feature 198).
     await _mutex.WaitAsync(ct).ConfigureAwait(false);
     try {
       var counters = new CleanupCounters();
-      var current = _entries;
-      var remaining = ImmutableArray.CreateBuilder<ExecutionLogEntry>(current.Length);
-      var entryIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-      foreach (var entry in current) {
+      var removed = new List<string>();
+      foreach (var summary in _summaries.Values) {
         ct.ThrowIfCancellationRequested();
-        entryIds.Add(entry.Id);
         // The age comes from the timestamp and the current period. The stored RetentionExpiresUtc is not used.
-        var expired = !string.Equals(entry.FinalStatus, "running", StringComparison.OrdinalIgnoreCase)
-          && entry.TimestampUtc + retention <= nowUtc;
-        if (expired && TryDelete(Path.Combine(_dir, entry.Id + ".json"), counters)) {
+        var expired = !string.Equals(summary.FinalStatus, "running", StringComparison.OrdinalIgnoreCase)
+          && summary.TimestampUtc + retention <= nowUtc;
+        if (expired && TryDelete(Path.Combine(_dir, summary.Id + ".json"), counters)) {
           counters.DeletedEntries++;
-        }
-        else {
-          remaining.Add(entry);
+          removed.Add(summary.Id);
         }
       }
-
-      DeleteStrayFiles(nowUtc, retention, entryIds, counters, ct);
 
       if (RemoveStepHookForTests is { } hook) {
         await hook().ConfigureAwait(false);
       }
 
-      _entries = remaining.ToImmutable();
+      foreach (var id in removed) {
+        _summaries.Remove(id);
+      }
+      _summaryCount = _summaries.Count;
 
+      DeleteStrayFiles(nowUtc, retention, counters, ct);
       return counters.ToResult();
     }
     finally {
@@ -207,14 +297,14 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
     }
   }
 
-  // Deletes old .tmp files and old .json files that are not an entry in the list (broken files).
-  private void DeleteStrayFiles(DateTimeOffset nowUtc, TimeSpan retention, HashSet<string> entryIds, CleanupCounters counters, CancellationToken ct) {
+  // Deletes old .tmp files and old .json files that have no summary (broken files). The caller holds _mutex.
+  private void DeleteStrayFiles(DateTimeOffset nowUtc, TimeSpan retention, CleanupCounters counters, CancellationToken ct) {
     var candidates = Directory.EnumerateFiles(_dir)
       .Where(f => {
         var ext = Path.GetExtension(f);
         if (string.Equals(ext, ".tmp", StringComparison.OrdinalIgnoreCase)) return true;
         return string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase)
-          && !entryIds.Contains(Path.GetFileNameWithoutExtension(f));
+          && !_summaries.ContainsKey(Path.GetFileNameWithoutExtension(f));
       })
       .ToList();
     foreach (var file in candidates) {
@@ -240,24 +330,29 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
 
     await _mutex.WaitAsync(ct).ConfigureAwait(false);
     try {
-      var closed = 0;
-      var current = _entries;
-      var updated = ImmutableArray.CreateBuilder<ExecutionLogEntry>(current.Length);
-      foreach (var entry in current) {
-        ct.ThrowIfCancellationRequested();
-        if (ExecutionLogAbandonedRun.IsAbandoned(entry, processStartUtc)) {
-          var closedEntry = ExecutionLogAbandonedRun.Close(entry);
-          await WriteEntryFileAsync(Path.Combine(_dir, entry.Id + ".json"), closedEntry, ct).ConfigureAwait(false);
-          updated.Add(closedEntry);
-          closed++;
-        }
-        else {
-          updated.Add(entry);
-        }
-      }
+      var candidates = _summaries.Values
+        .Where(s => string.Equals(s.FinalStatus, "running", StringComparison.OrdinalIgnoreCase)
+          && s.TimestampUtc < processStartUtc)
+        .Select(s => s.Id)
+        .ToList();
 
-      if (closed > 0) {
-        _entries = updated.ToImmutable();
+      var closed = 0;
+      foreach (var id in candidates) {
+        ct.ThrowIfCancellationRequested();
+        var (entry, isGone) = await ReadEntryFileAsync(id, ct).ConfigureAwait(false);
+        if (entry is null) {
+          if (isGone) {
+            _summaries.Remove(id);
+            _summaryCount = _summaries.Count;
+          }
+          continue;
+        }
+
+        if (!ExecutionLogAbandonedRun.IsAbandoned(entry, processStartUtc)) continue;
+        var closedEntry = ExecutionLogAbandonedRun.Close(entry);
+        await WriteEntryFileAsync(Path.Combine(_dir, id + ".json"), closedEntry, ct).ConfigureAwait(false);
+        SetSummary(ExecutionLogSummary.From(closedEntry));
+        closed++;
       }
 
       return closed;
@@ -269,6 +364,39 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
 
   public void Dispose() {
     _mutex.Dispose();
+  }
+
+  // Sets the summary with pooled strings, so equal values use one string instance. The caller holds _mutex.
+  private void SetSummary(ExecutionLogSummary summary) {
+    var pooled = summary with {
+      FinalStatus = Pool(summary.FinalStatus),
+      ObjectType = Pool(summary.ObjectType),
+      ObjectId = Pool(summary.ObjectId),
+      DisplayNameSnapshot = Pool(summary.DisplayNameSnapshot),
+      RootExecutionId = ShareId(summary.RootExecutionId, summary.Id),
+      ParentExecutionId = summary.ParentExecutionId is null ? null : ShareId(summary.ParentExecutionId, summary.Id),
+      Origin = summary.Origin is null ? null : Pool(summary.Origin)
+    };
+    _summaries[pooled.Id] = pooled;
+    _summaryCount = _summaries.Count;
+  }
+
+  // Uses the id string of the entry itself or of the referenced entry, when it is in memory. The ids are not
+  // put into the pool, because the pool keeps its strings for all time and the ids change with each run.
+  private string ShareId(string referencedId, string ownId) {
+    if (string.Equals(referencedId, ownId, StringComparison.Ordinal)) return ownId;
+    return _summaries.TryGetValue(referencedId, out var referenced)
+      && string.Equals(referenced.Id, referencedId, StringComparison.Ordinal)
+      ? referenced.Id
+      : referencedId;
+  }
+
+  // Keeps one instance of each value. Use it only for values with a small number of different values:
+  // status, object type, object id, object name, and origin.
+  private string Pool(string value) {
+    if (_pool.TryGetValue(value, out var existing)) return existing;
+    _pool[value] = value;
+    return value;
   }
 
   // Writes to a sibling temp file and moves it into place, so a process killed mid-write
@@ -293,6 +421,22 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
     return $"{local:O} {local:G} {local:g}";
   }
 
+  // Reads the summary part of one file. Returns null for a damaged or incomplete file.
+  private static async Task<ExecutionLogSummary?> TryReadSummaryAsync(string file, CancellationToken ct) {
+    try {
+      using var fs = File.OpenRead(file);
+      var item = await JsonSerializer.DeserializeAsync<ExecutionLogSummaryFile>(fs, JsonOptions, ct).ConfigureAwait(false);
+      return item?.ToSummary();
+    }
+    catch (JsonException) {
+      // One file left behind by an interrupted write must not take the whole log list down.
+      return null;
+    }
+    catch (FileNotFoundException) {
+      return null;
+    }
+  }
+
   private async Task EnsureEntriesLoadedAsync(CancellationToken ct) {
     if (_entriesLoaded) {
       return;
@@ -304,25 +448,14 @@ public sealed class FileExecutionLogRepository : IExecutionLogRepository, IDispo
         return;
       }
 
-      var loaded = ImmutableArray.CreateBuilder<ExecutionLogEntry>();
       foreach (var file in Directory.EnumerateFiles(_dir, "*.json")) {
         ct.ThrowIfCancellationRequested();
-        ExecutionLogEntry? item;
-        try {
-          using var fs = File.OpenRead(file);
-          item = await JsonSerializer.DeserializeAsync<ExecutionLogEntry>(fs, JsonOptions, ct).ConfigureAwait(false);
-        }
-        catch (JsonException) {
-          // One file left behind by an interrupted write (e.g. the process was killed between
-          // File.Create and SerializeAsync completing) must not take the whole log list down.
-          continue;
-        }
-        if (item is not null) {
-          loaded.Add(item);
+        var summary = await TryReadSummaryAsync(file, ct).ConfigureAwait(false);
+        if (summary is not null) {
+          SetSummary(summary);
         }
       }
 
-      _entries = loaded.ToImmutable();
       _entriesLoaded = true;
     }
     finally {

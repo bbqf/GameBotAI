@@ -323,6 +323,8 @@ internal sealed class ConfigSnapshotService : IConfigSnapshotService, IDisposabl
       ["GAMEBOT_PORT"] = installerPort,
       ["GAMEBOT_LOOP_MAX_ITERATIONS"] = 1000,
       ["GAMEBOT_CAPTURE_INTERVAL_MS"] = 500,
+      // Feature 229: the idle time before a capture loop pauses. 0 turns the pause off.
+      ["GAMEBOT_CAPTURE_IDLE_STOP_SECONDS"] = 60,
       ["GAMEBOT_TAP_RETRY_COUNT"] = 3,
       ["GAMEBOT_TAP_RETRY_PROGRESSION"] = 1.0,
       ["GAMEBOT_TAP_JITTER_RADIUS_PX"] = 5,

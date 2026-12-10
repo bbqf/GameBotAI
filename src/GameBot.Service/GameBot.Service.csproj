@@ -5,6 +5,11 @@
     <Nullable>enable</Nullable>
     <!-- Suppress CA1308: normalization uses ToLowerInvariant intentionally for stable HTTP tokens/type strings -->
     <NoWarn>$(NoWarn);CA1308</NoWarn>
+    <!-- Feature 229 (research R-004): the workstation garbage collector uses less idle memory than the
+         server collector of the Web SDK, and it gives memory back to the operating system faster.
+         The service has a small number of requests, so the throughput of the server collector is not necessary. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\GameBot.Domain\GameBot.Domain.csproj" />
