@@ -75,9 +75,9 @@ public sealed class SelfRescheduleStandaloneIntegrationTests {
     var rescheduleDetail = entry.Details.FirstOrDefault(d =>
       d.Attributes != null
       && d.Attributes.TryGetValue("stepType", out var st)
-      && st as string == "reschedule-self");
+      && GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Of(st) == "reschedule-self");
     rescheduleDetail.Should().NotBeNull();
-    (rescheduleDetail!.Attributes!["actionOutcome"] as string).Should().Be("noop");
+    GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Of(rescheduleDetail!.Attributes!["actionOutcome"]).Should().Be("noop");
     rescheduleDetail.Message.Should().Contain("no originating queue");
   }
 }

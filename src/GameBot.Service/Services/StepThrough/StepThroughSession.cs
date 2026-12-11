@@ -49,6 +49,14 @@ internal sealed class StepThroughSession {
   /// <summary>The id of the queue that this step-through paused. Null when it paused no queue (FR-012b).</summary>
   public string? PausedQueueId { get; set; }
 
+  /// <summary>
+  /// Feature 229: the activity lease that keeps the capture loop of the game session active while the
+  /// step-through is open. <c>EndAsync</c> disposes it one time. It is a field, so the end can clear it atomically.
+  /// </summary>
+#pragma warning disable CA1051 // Visible instance field: Interlocked.Exchange needs a field.
+  public IDisposable? CaptureLease;
+#pragma warning restore CA1051
+
   public DateTimeOffset LeaseExpiresAt { get; set; }
 
   public bool Ended { get; set; }

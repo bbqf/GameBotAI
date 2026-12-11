@@ -170,16 +170,17 @@ public sealed class SelfRescheduleRunIntegrationTests {
     var decisionDetail = firings
       .SelectMany(f => f.Details)
       .FirstOrDefault(d => d.Attributes != null
-        && d.Attributes.TryGetValue("stepType", out var st) && st as string == "reschedule-self");
+        && d.Attributes.TryGetValue("stepType", out var st) && GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Of(st) == "reschedule-self");
     decisionDetail.Should().NotBeNull();
-    (decisionDetail!.Attributes!["actionOutcome"] as string).Should().Be("scheduled");
-    (decisionDetail.Attributes!["option"] as string).Should().Be("OncePerRun");
-    decisionDetail.Attributes!["currentRunOnly"].Should().Be(true);
+    GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Of(decisionDetail!.Attributes!["actionOutcome"]).Should().Be("scheduled");
+    GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Of(decisionDetail.Attributes!["option"]).Should().Be("OncePerRun");
+    GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Plain(decisionDetail.Attributes!["currentRunOnly"]).Should().Be(true);
 
     // The rescheduled firing is tagged as self-reschedule-originated for attribution (FR-014).
     var taggedFiring = firings.FirstOrDefault(f =>
       f.Details.Any(d => d.Attributes != null
-        && d.Attributes.TryGetValue("selfRescheduleOrigin", out var origin) && origin is true));
+        && d.Attributes.TryGetValue("selfRescheduleOrigin", out var origin)
+        && GameBot.IntegrationTests.ExecutionLogs.LogAttributeText.Plain(origin) is true));
     taggedFiring.Should().NotBeNull();
   }
 

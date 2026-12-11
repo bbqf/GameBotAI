@@ -5,6 +5,7 @@ using GameBot.Service;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace GameBot.Service.Endpoints;
 
@@ -62,6 +63,65 @@ internal static class MetricsEndpoints {
     })
     .WithName("GetProcessMetrics");
 
+    // Feature 229 (FR-011): the memory use of the service. The access gate protects the /api/metrics group.
+    group.MapGet("/memory", (HttpContext ctx) => Results.Ok(ReadMemoryMetrics(ctx.RequestServices)))
+    .WithName("GetMemoryMetrics")
+    .WithSummary("Gets the memory use of the service.")
+    .WithDescription("Gives the private memory, the working set, the managed heap size, the garbage collector mode, "
+      + "the number of log items in memory, and the number of active and paused capture loops. "
+      + "The call does not start a garbage collection and does not load the logs.");
+
     return app;
   }
+
+  internal static MemoryMetricsResponse ReadMemoryMetrics(IServiceProvider services) {
+    long privateBytes;
+    long workingSet;
+    using (var process = System.Diagnostics.Process.GetCurrentProcess()) {
+      privateBytes = process.PrivateMemorySize64;
+      workingSet = process.WorkingSet64;
+    }
+
+    var executionStats = services.GetService<GameBot.Domain.Logging.IExecutionLogRepository>() as GameBot.Domain.Logging.IExecutionLogStoreStats;
+    var standardStats = services.GetService<GameBot.Domain.Logging.IStandardLogRepository>() as GameBot.Domain.Logging.IStandardLogStoreStats;
+    var (active, paused) = CaptureLoopCounts(services);
+
+    return new MemoryMetricsResponse(
+      privateBytes,
+      workingSet,
+      GC.GetGCMemoryInfo().HeapSizeBytes,
+      System.Runtime.GCSettings.IsServerGC ? "server" : "workstation",
+      executionStats?.SummaryCount ?? 0,
+      standardStats?.EntryCount ?? 0,
+      active,
+      paused,
+      DateTimeOffset.UtcNow);
+  }
+
+  private static (int Active, int Paused) CaptureLoopCounts(IServiceProvider services) {
+    if (!OperatingSystem.IsWindows()) return (0, 0);
+    var capture = services.GetService<GameBot.Emulator.Session.BackgroundScreenCaptureService>();
+    return capture?.CaptureLoopCounts ?? (0, 0);
+  }
 }
+
+/// <summary>The response of <c>GET /api/metrics/memory</c> (feature 229).</summary>
+/// <param name="PrivateMemoryBytes">The private memory of the service process.</param>
+/// <param name="WorkingSetBytes">The working set of the service process.</param>
+/// <param name="ManagedHeapBytes">The managed heap size after the last garbage collection.</param>
+/// <param name="GcMode"><c>workstation</c> or <c>server</c>.</param>
+/// <param name="ExecutionLogSummaryCount">The number of execution log summaries in memory.</param>
+/// <param name="StandardLogEntryCount">The number of standard log entries in memory.</param>
+/// <param name="ActiveCaptureLoops">The number of capture loops that capture now.</param>
+/// <param name="PausedCaptureLoops">The number of capture loops that are paused because of idle time.</param>
+/// <param name="CapturedAtUtc">The time of the measurement.</param>
+internal sealed record MemoryMetricsResponse(
+  long PrivateMemoryBytes,
+  long WorkingSetBytes,
+  long ManagedHeapBytes,
+  string GcMode,
+  int ExecutionLogSummaryCount,
+  int StandardLogEntryCount,
+  int ActiveCaptureLoops,
+  int PausedCaptureLoops,
+  DateTimeOffset CapturedAtUtc);

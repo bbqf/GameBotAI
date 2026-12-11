@@ -96,7 +96,10 @@ internal sealed class QueueMonitorService : IQueueMonitorService {
     var nothingScheduled = current is null && upcoming.Count == 0;
 
     return new QueueMonitorSnapshot(
-      queueId, name, Running: true, CycleExecution: cycling, RunStartedAt: handle.RunStartedAt,
+      // The run sets RunStartedAt after it binds its session. Before that, the handle has the default value,
+      // which is not a start time. The monitor then sends null.
+      queueId, name, Running: true, CycleExecution: cycling,
+      RunStartedAt: handle.RunStartedAt == default ? null : handle.RunStartedAt,
       Current: current, Upcoming: upcoming, NothingScheduled: nothingScheduled, LastOutcome: null,
       // Feature 079 (FR-018): the device this run holds, taken from its own handle so concurrent runs
       // never report one another's emulator. Falls back to the queue's bound serial for a handle

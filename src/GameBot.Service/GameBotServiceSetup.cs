@@ -466,9 +466,15 @@ internal static class GameBotServiceSetup {
     var charDelay = GameBot.Domain.Config.AppConfig.NormalizeTextInputCharDelayMs(
       int.TryParse(charDelayEnv, out var cdParsed) ? cdParsed : null);
 
+    // Feature 229: the idle time before a capture loop pauses (default 60 s, 0 turns off the pause).
+    var idleStopEnv = Environment.GetEnvironmentVariable("GAMEBOT_CAPTURE_IDLE_STOP_SECONDS");
+    var idleStop = GameBot.Domain.Config.AppConfig.NormalizeCaptureIdleStopSeconds(
+      int.TryParse(idleStopEnv, out var isParsed) ? isParsed : null);
+
     return new GameBot.Domain.Config.AppConfig {
       LoopMaxIterations = loopMax,
       CaptureIntervalMs = captureInterval,
+      CaptureIdleStopSeconds = idleStop,
       TapRetryCount = retryCount,
       TapRetryProgression = retryProgression,
       TapJitterRadiusPx = tapJitterRadius,
@@ -577,7 +583,9 @@ internal static class GameBotServiceSetup {
         var service = new GameBot.Emulator.Session.BackgroundScreenCaptureService(
           factory, appConfig.CaptureIntervalMs, sp.GetRequiredService<ILogger<GameBot.Emulator.Session.BackgroundScreenCaptureService>>(),
           sp.GetRequiredService<GameBot.Domain.Sessions.IDeviceLivenessTracker>(), livenessOptions,
-          sp.GetRequiredService<GameBot.Emulator.DeviceCaptureGate>());
+          sp.GetRequiredService<GameBot.Emulator.DeviceCaptureGate>(),
+          // Feature 229: a loop pauses after this idle time with no frame request and no sequence run.
+          appConfig.CaptureIdleStopSeconds);
         // Feature 166 (FR-013): each removal of a session (a stop or the idle sweep) stops its capture loop.
         GameBot.Emulator.Session.SessionCaptureCleanup.Attach(sp.GetRequiredService<ISessionManager>(), service);
         return service;

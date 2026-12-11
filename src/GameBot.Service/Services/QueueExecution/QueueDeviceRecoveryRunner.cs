@@ -43,6 +43,8 @@ internal sealed class QueueDeviceRecoveryRunner {
   private readonly ILogger _logger;
   private readonly TimeSpan _probePoll;
   private readonly TimeSpan _livePoll;
+  // Feature 229: the wait for "live" keeps the capture loop active. A paused loop gives "unknown", never "live".
+  private readonly GameBot.Emulator.Session.BackgroundScreenCaptureService? _captureService;
 
   public QueueDeviceRecoveryRunner(
     IDeviceRecoveryCoordinator coordinator,
@@ -51,8 +53,9 @@ internal sealed class QueueDeviceRecoveryRunner {
     ISessionLivenessService liveness,
     INotificationDispatcher? notifications = null,
     TimeProvider? time = null,
-    ILogger<QueueDeviceRecoveryRunner>? logger = null)
-    : this(coordinator, probe, sessions, liveness, notifications, time, (ILogger?)logger, null, null) {
+    ILogger<QueueDeviceRecoveryRunner>? logger = null,
+    GameBot.Emulator.Session.BackgroundScreenCaptureService? captureService = null)
+    : this(coordinator, probe, sessions, liveness, notifications, time, (ILogger?)logger, null, null, captureService) {
   }
 
   /// <summary>Test seam: the poll intervals can be short.</summary>
@@ -65,7 +68,9 @@ internal sealed class QueueDeviceRecoveryRunner {
     TimeProvider? time,
     ILogger? logger,
     TimeSpan? probePoll,
-    TimeSpan? livePoll) {
+    TimeSpan? livePoll,
+    GameBot.Emulator.Session.BackgroundScreenCaptureService? captureService = null) {
+    _captureService = captureService;
     _coordinator = coordinator;
     _probe = probe;
     _sessions = sessions;
@@ -167,13 +172,27 @@ internal sealed class QueueDeviceRecoveryRunner {
 
   private async Task<bool> WaitForLiveAsync(QueueRunHandle handle, TimeSpan limit, CancellationToken ct) {
     var deadline = _time.GetUtcNow() + limit;
-    while (true) {
-      var sessionId = handle.SessionId;
-      var session = sessionId is null ? null : _sessions.GetSession(sessionId);
-      if (session is not null && _liveness.Evaluate(session).State == DeviceLivenessStates.Live) return true;
-      var remaining = deadline - _time.GetUtcNow();
-      if (remaining <= TimeSpan.Zero) return false;
-      await Task.Delay(remaining < _livePoll ? remaining : _livePoll, _time, ct).ConfigureAwait(false);
+    IDisposable? captureLease = null;
+    string? leaseSessionId = null;
+    try {
+      while (true) {
+        var sessionId = handle.SessionId;
+        // The session can change during a recovery. The capture lease follows the current session.
+        if (_captureService is not null && !string.Equals(sessionId, leaseSessionId, StringComparison.Ordinal)) {
+          captureLease?.Dispose();
+          captureLease = sessionId is null ? null : _captureService.AcquireActivity(sessionId);
+          leaseSessionId = sessionId;
+        }
+
+        var session = sessionId is null ? null : _sessions.GetSession(sessionId);
+        if (session is not null && _liveness.Evaluate(session).State == DeviceLivenessStates.Live) return true;
+        var remaining = deadline - _time.GetUtcNow();
+        if (remaining <= TimeSpan.Zero) return false;
+        await Task.Delay(remaining < _livePoll ? remaining : _livePoll, _time, ct).ConfigureAwait(false);
+      }
+    }
+    finally {
+      captureLease?.Dispose();
     }
   }
 

@@ -37,6 +37,8 @@ internal sealed class StepThroughService : IStepThroughService {
   private readonly TimeProvider _time;
   private readonly IDeviceContextAccessor? _deviceContext;
   private readonly ILogger<StepThroughService>? _logger;
+  // Feature 229: an open step-through keeps the capture loop of its game session active.
+  private readonly GameBot.Emulator.Session.BackgroundScreenCaptureService? _captureService;
 
   private readonly ConcurrentDictionary<string, StepThroughSession> _byId = new(StringComparer.Ordinal);
   private readonly ConcurrentDictionary<string, string> _byGameSession = new(StringComparer.Ordinal);
@@ -50,7 +52,9 @@ internal sealed class StepThroughService : IStepThroughService {
       SequenceRunner runner,
       TimeProvider time,
       IDeviceContextAccessor? deviceContext = null,
-      ILogger<StepThroughService>? logger = null) {
+      ILogger<StepThroughService>? logger = null,
+      GameBot.Emulator.Session.BackgroundScreenCaptureService? captureService = null) {
+    _captureService = captureService;
     _sequences = sequences;
     _sessions = sessions;
     _wiring = wiring;
@@ -115,6 +119,9 @@ internal sealed class StepThroughService : IStepThroughService {
       return Fail(StepThroughErrorCodes.SessionInUse, $"Another step-through already uses the game session '{session.GameSessionId}'. End it first.");
     }
 
+    // Feature 229 (FR-008): the capture loop does not pause between two steps while the step-through is open.
+    // EndAsync releases the lease. The lease sweep ends an expired step-through through EndAsync too.
+    session.CaptureLease = _captureService?.AcquireActivity(session.GameSessionId);
     _byId[session.Id] = session;
     lock (session.Gate) {
       return StepThroughResult<StepThroughStateDto>.Ok(BuildState(session, null));
@@ -411,6 +418,7 @@ internal sealed class StepThroughService : IStepThroughService {
     }
 
     if (pausedQueueId is not null) _guard.Resume(pausedQueueId);
+    Interlocked.Exchange(ref session.CaptureLease, null)?.Dispose();
     _byGameSession.TryRemove(new KeyValuePair<string, string>(session.GameSessionId, session.Id));
   }
 

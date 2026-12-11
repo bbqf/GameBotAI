@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 
@@ -6,16 +5,20 @@ namespace GameBot.Domain.Logging;
 
 /// <summary>
 /// Keeps the standard log in one file for each entry: <c>&lt;storageRoot&gt;/standard-logs/&lt;Id&gt;.json</c>.
-/// The list is loaded one time and kept in memory.
+/// The store loads the entries one time and keeps them in memory, in a dictionary with the key Id.
+/// Feature 229: a write sets one item. It does not copy the full list. An entry has no details, so
+/// its size is small.
 /// </summary>
-public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposable {
+public sealed class FileStandardLogRepository : IStandardLogRepository, IStandardLogStoreStats, IDisposable {
   /// <summary>The message of an entry that was still running when the service stopped.</summary>
   public const string AbandonedMessage = "The service stopped before the run ended.";
 
   private readonly string _dir;
   private readonly SemaphoreSlim _mutex = new(1, 1);
-  private ImmutableArray<StandardLogEntry> _entries = ImmutableArray<StandardLogEntry>.Empty;
-  private bool _entriesLoaded;
+  // All reads and writes of _entries occur while the store holds _mutex.
+  private readonly Dictionary<string, StandardLogEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
+  private volatile bool _entriesLoaded;
+  private volatile int _entryCount;
   private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) {
     WriteIndented = true
   };
@@ -28,26 +31,17 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposa
     Directory.CreateDirectory(_dir);
   }
 
+  /// <inheritdoc />
+  public int EntryCount => _entriesLoaded ? _entryCount : 0;
+
   public async Task UpsertAsync(StandardLogEntry entry, CancellationToken ct = default) {
     ArgumentNullException.ThrowIfNull(entry);
     await EnsureEntriesLoadedAsync(ct).ConfigureAwait(false);
     await _mutex.WaitAsync(ct).ConfigureAwait(false);
     try {
       await WriteEntryFileAsync(Path.Combine(_dir, entry.Id + ".json"), entry, ct).ConfigureAwait(false);
-      var builder = ImmutableArray.CreateBuilder<StandardLogEntry>(_entries.Length + 1);
-      var replaced = false;
-      foreach (var existing in _entries) {
-        if (!replaced && string.Equals(existing.Id, entry.Id, StringComparison.Ordinal)) {
-          builder.Add(entry);
-          replaced = true;
-        }
-        else {
-          builder.Add(existing);
-        }
-      }
-
-      if (!replaced) builder.Add(entry);
-      _entries = builder.ToImmutable();
+      _entries[entry.Id] = entry;
+      _entryCount = _entries.Count;
     }
     finally {
       _mutex.Release();
@@ -57,11 +51,13 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposa
   public async Task<StandardLogEntry?> GetAsync(string id, CancellationToken ct = default) {
     if (string.IsNullOrWhiteSpace(id)) return null;
     await EnsureEntriesLoadedAsync(ct).ConfigureAwait(false);
-    foreach (var entry in _entries) {
-      if (string.Equals(entry.Id, id, StringComparison.Ordinal)) return entry;
+    await _mutex.WaitAsync(ct).ConfigureAwait(false);
+    try {
+      return _entries.TryGetValue(id, out var entry) && string.Equals(entry.Id, id, StringComparison.Ordinal) ? entry : null;
     }
-
-    return null;
+    finally {
+      _mutex.Release();
+    }
   }
 
   public async Task<StandardLogPage> QueryAsync(StandardLogQuery query, CancellationToken ct = default) {
@@ -71,17 +67,23 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposa
 
     var kind = string.IsNullOrWhiteSpace(query.Kind) ? StandardLogKinds.Sequence : query.Kind;
     var matches = new List<StandardLogEntry>();
-    foreach (var item in _entries) {
-      ct.ThrowIfCancellationRequested();
-      if (!string.Equals(item.Kind, kind, StringComparison.OrdinalIgnoreCase)) continue;
-      if (!string.IsNullOrWhiteSpace(query.QueueId) && !string.Equals(item.QueueId, query.QueueId, StringComparison.Ordinal)) continue;
-      if (!string.IsNullOrWhiteSpace(query.Origin) && !string.Equals(item.Origin, query.Origin, StringComparison.OrdinalIgnoreCase)) continue;
-      if (!string.IsNullOrWhiteSpace(query.FilterObjectName)
-          && !ContainsIgnoreCase(item.SequenceName, query.FilterObjectName)
-          && !ContainsIgnoreCase(item.QueueName, query.FilterObjectName)) continue;
-      if (!string.IsNullOrWhiteSpace(query.FilterStatus) && !MatchesStatus(item, query.FilterStatus)) continue;
-      if (!string.IsNullOrWhiteSpace(query.FilterTimestamp) && !ContainsIgnoreCase(FormatTimestampSearchText(item.StartedAtUtc), query.FilterTimestamp)) continue;
-      matches.Add(item);
+    await _mutex.WaitAsync(ct).ConfigureAwait(false);
+    try {
+      foreach (var item in _entries.Values) {
+        ct.ThrowIfCancellationRequested();
+        if (!string.Equals(item.Kind, kind, StringComparison.OrdinalIgnoreCase)) continue;
+        if (!string.IsNullOrWhiteSpace(query.QueueId) && !string.Equals(item.QueueId, query.QueueId, StringComparison.Ordinal)) continue;
+        if (!string.IsNullOrWhiteSpace(query.Origin) && !string.Equals(item.Origin, query.Origin, StringComparison.OrdinalIgnoreCase)) continue;
+        if (!string.IsNullOrWhiteSpace(query.FilterObjectName)
+            && !ContainsIgnoreCase(item.SequenceName, query.FilterObjectName)
+            && !ContainsIgnoreCase(item.QueueName, query.FilterObjectName)) continue;
+        if (!string.IsNullOrWhiteSpace(query.FilterStatus) && !MatchesStatus(item, query.FilterStatus)) continue;
+        if (!string.IsNullOrWhiteSpace(query.FilterTimestamp) && !ContainsIgnoreCase(FormatTimestampSearchText(item.StartedAtUtc), query.FilterTimestamp)) continue;
+        matches.Add(item);
+      }
+    }
+    finally {
+      _mutex.Release();
     }
 
     var ordered = matches
@@ -115,23 +117,23 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposa
     await _mutex.WaitAsync(ct).ConfigureAwait(false);
     try {
       var counters = new CleanupCounters();
-      var remaining = ImmutableArray.CreateBuilder<StandardLogEntry>(_entries.Length);
-      var entryIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-      foreach (var entry in _entries) {
+      var removed = new List<string>();
+      foreach (var entry in _entries.Values) {
         ct.ThrowIfCancellationRequested();
-        entryIds.Add(entry.Id);
         var expired = !string.Equals(entry.Result, StandardLogResults.Running, StringComparison.OrdinalIgnoreCase)
           && entry.StartedAtUtc + retention <= nowUtc;
         if (expired && TryDelete(Path.Combine(_dir, entry.Id + ".json"), counters)) {
           counters.DeletedEntries++;
-        }
-        else {
-          remaining.Add(entry);
+          removed.Add(entry.Id);
         }
       }
 
-      DeleteStrayFiles(nowUtc, retention, entryIds, counters, ct);
-      _entries = remaining.ToImmutable();
+      foreach (var id in removed) {
+        _entries.Remove(id);
+      }
+      _entryCount = _entries.Count;
+
+      DeleteStrayFiles(nowUtc, retention, counters, ct);
       return counters.ToResult();
     }
     finally {
@@ -144,39 +146,32 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposa
     await _mutex.WaitAsync(ct).ConfigureAwait(false);
     try {
       var closed = 0;
-      var updated = ImmutableArray.CreateBuilder<StandardLogEntry>(_entries.Length);
-      foreach (var entry in _entries) {
+      var candidates = _entries.Values
+        .Where(entry => string.Equals(entry.Result, StandardLogResults.Running, StringComparison.OrdinalIgnoreCase)
+          && entry.StartedAtUtc < processStartUtc)
+        .ToList();
+      foreach (var entry in candidates) {
         ct.ThrowIfCancellationRequested();
-        if (string.Equals(entry.Result, StandardLogResults.Running, StringComparison.OrdinalIgnoreCase)
-            && entry.StartedAtUtc < processStartUtc) {
-          var closedEntry = new StandardLogEntry {
-            Id = entry.Id,
-            Kind = entry.Kind,
-            QueueId = entry.QueueId,
-            QueueName = entry.QueueName,
-            SequenceId = entry.SequenceId,
-            SequenceName = entry.SequenceName,
-            StartedAtUtc = entry.StartedAtUtc,
-            EndedAtUtc = entry.StartedAtUtc,
-            Result = StandardLogResults.Failure,
-            GoalReached = false,
-            Message = AbandonedMessage,
-            Origin = entry.Origin,
-            HasVerboseEntry = entry.HasVerboseEntry,
-            VerboseRootId = entry.VerboseRootId,
-            RetentionExpiresUtc = entry.RetentionExpiresUtc
-          };
-          await WriteEntryFileAsync(Path.Combine(_dir, entry.Id + ".json"), closedEntry, ct).ConfigureAwait(false);
-          updated.Add(closedEntry);
-          closed++;
-        }
-        else {
-          updated.Add(entry);
-        }
-      }
-
-      if (closed > 0) {
-        _entries = updated.ToImmutable();
+        var closedEntry = new StandardLogEntry {
+          Id = entry.Id,
+          Kind = entry.Kind,
+          QueueId = entry.QueueId,
+          QueueName = entry.QueueName,
+          SequenceId = entry.SequenceId,
+          SequenceName = entry.SequenceName,
+          StartedAtUtc = entry.StartedAtUtc,
+          EndedAtUtc = entry.StartedAtUtc,
+          Result = StandardLogResults.Failure,
+          GoalReached = false,
+          Message = AbandonedMessage,
+          Origin = entry.Origin,
+          HasVerboseEntry = entry.HasVerboseEntry,
+          VerboseRootId = entry.VerboseRootId,
+          RetentionExpiresUtc = entry.RetentionExpiresUtc
+        };
+        await WriteEntryFileAsync(Path.Combine(_dir, entry.Id + ".json"), closedEntry, ct).ConfigureAwait(false);
+        _entries[entry.Id] = closedEntry;
+        closed++;
       }
 
       return closed;
@@ -212,14 +207,14 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposa
     }
   }
 
-  // Deletes old .tmp files and old .json files that are not an entry in the list (broken files).
-  private void DeleteStrayFiles(DateTimeOffset nowUtc, TimeSpan retention, HashSet<string> entryIds, CleanupCounters counters, CancellationToken ct) {
+  // Deletes old .tmp files and old .json files that are not an entry in the list (broken files). The caller holds _mutex.
+  private void DeleteStrayFiles(DateTimeOffset nowUtc, TimeSpan retention, CleanupCounters counters, CancellationToken ct) {
     var candidates = Directory.EnumerateFiles(_dir)
       .Where(f => {
         var ext = Path.GetExtension(f);
         if (string.Equals(ext, ".tmp", StringComparison.OrdinalIgnoreCase)) return true;
         return string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase)
-          && !entryIds.Contains(Path.GetFileNameWithoutExtension(f));
+          && !_entries.ContainsKey(Path.GetFileNameWithoutExtension(f));
       })
       .ToList();
     foreach (var file in candidates) {
@@ -266,7 +261,6 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposa
     try {
       if (_entriesLoaded) return;
 
-      var loaded = ImmutableArray.CreateBuilder<StandardLogEntry>();
       foreach (var file in Directory.EnumerateFiles(_dir, "*.json")) {
         ct.ThrowIfCancellationRequested();
         StandardLogEntry? item;
@@ -280,11 +274,11 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IDisposa
         }
 
         if (item is not null && !string.IsNullOrWhiteSpace(item.Id)) {
-          loaded.Add(item);
+          _entries[item.Id] = item;
         }
       }
 
-      _entries = loaded.ToImmutable();
+      _entryCount = _entries.Count;
       _entriesLoaded = true;
     }
     finally {

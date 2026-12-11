@@ -64,7 +64,7 @@ public sealed partial class QueueExecutionServiceTests {
       public QueueRunHandle Handle { get; }
       public int Rebinds;
 
-      public Setup(int maxAttempts = 2, string id = "q1", string serial = "emu-1") {
+      public Setup(int maxAttempts = 2, string id = "q1", string serial = "emu-1", GameBot.Emulator.Session.BackgroundScreenCaptureService? capture = null) {
         Queue = new ExecutionQueue {
           Id = id, Name = "Q-" + id, EmulatorSerial = serial, EmulatorInstanceName = "LDPlayer-1",
           DeviceRecovery = new QueueDeviceRecovery { Action = "reboot-instance", AfterMs = 60000, MaxAttempts = maxAttempts, CooldownMs = 0 }
@@ -72,7 +72,7 @@ public sealed partial class QueueExecutionServiceTests {
         Handle = new QueueRunHandle { QueueId = id, Cts = new CancellationTokenSource() };
         Handle.SessionId = Sessions.CreateSession("queue:" + id, serial).Id;
         Runner = new QueueDeviceRecoveryRunner(Coordinator, Probe, Sessions, Liveness, Alerts, TimeProvider.System,
-          NullLogger.Instance, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10));
+          NullLogger.Instance, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(10), capture);
         // The episode is open and old enough, as the watch leaves it.
         Handle.Liveness.Observe(FakeSessionLivenessService.NotLive(DeviceLivenessReasons.CaptureStalled), T0);
       }
@@ -105,6 +105,49 @@ public sealed partial class QueueExecutionServiceTests {
       snapshot.Attempts.Should().Be(1);
       snapshot.RecoveryRunning.Should().BeFalse();
       s.Alerts.Sent.Should().BeEmpty("no failure alert after a success");
+    }
+
+    [Fact]
+    public async Task TheWaitForLiveKeepsTheCaptureLoopActive() {
+      // Feature 229: a paused loop gives "unknown", never "live". The wait holds a capture lease.
+      using var capture = new GameBot.Emulator.Session.BackgroundScreenCaptureService(
+        _ => new PngProvider(), 20, NullLogger<GameBot.Emulator.Session.BackgroundScreenCaptureService>.Instance) { IdleStopMsForTests = 50 };
+      var s = new Setup(capture: capture);
+      s.Begin().Should().BeTrue();
+      s.Liveness.SetNotLive(DeviceLivenessReasons.CaptureStalled);
+      var pausedDuringWait = 0;
+      Func<ExecutionQueue, QueueRunHandle, Task> rebind = async (q, h) => {
+        h.SessionId = s.Sessions.CreateSession("queue:" + q.Id, q.EmulatorSerial).Id;
+        capture.StartCapture(h.SessionId, q.EmulatorSerial!);
+        _ = Task.Run(async () => {
+          for (var i = 0; i < 20; i++) {
+            await Task.Delay(10);
+            pausedDuringWait = Math.Max(pausedDuringWait, capture.CaptureLoopCounts.Paused);
+          }
+        });
+        await Task.CompletedTask;
+      };
+
+      var ok = await s.Runner.RunAttemptAsync(s.Queue, s.Handle, rebind, s.Queue.EmulatorInstanceName, s.Queue.DeviceRecovery!.MaxAttempts, CancellationToken.None);
+
+      ok.Should().BeFalse("the fake liveness never reads live");
+      pausedDuringWait.Should().Be(0, "the wait holds a lease");
+      var sw = System.Diagnostics.Stopwatch.StartNew();
+      while (capture.CaptureLoopCounts.Paused == 0 && sw.ElapsedMilliseconds < 3000) await Task.Delay(10);
+      capture.CaptureLoopCounts.Paused.Should().Be(1, "the lease ends with the wait");
+    }
+
+    private sealed class PngProvider : GameBot.Emulator.Session.IAdbScreenCaptureProvider {
+      private static readonly byte[] Png = Create();
+
+      public Task<byte[]?> CaptureScreenshotPngAsync(CancellationToken ct) => Task.FromResult<byte[]?>(Png);
+
+      private static byte[] Create() {
+        using var bmp = new System.Drawing.Bitmap(2, 2);
+        using var ms = new System.IO.MemoryStream();
+        bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+        return ms.ToArray();
+      }
     }
 
     [Fact]

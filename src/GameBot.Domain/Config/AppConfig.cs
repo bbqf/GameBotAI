@@ -25,6 +25,24 @@ public sealed class AppConfig {
   /// </summary>
   public int CaptureIntervalMs { get; set; } = 500;
 
+  /// <summary>The default of <see cref="CaptureIdleStopSeconds"/> (feature 229).</summary>
+  public const int DefaultCaptureIdleStopSeconds = 60;
+
+  /// <summary>
+  /// The idle time in seconds before the background capture of a session pauses (feature 229).
+  /// The capture pauses when no sequence runs on the session and no request asks for a frame
+  /// for this time. Maps to <c>GAMEBOT_CAPTURE_IDLE_STOP_SECONDS</c>. Default 60. The value 0 turns off the pause.
+  /// </summary>
+  public int CaptureIdleStopSeconds { get; set; } = DefaultCaptureIdleStopSeconds;
+
+  /// <summary>
+  /// Reads a value of <c>GAMEBOT_CAPTURE_IDLE_STOP_SECONDS</c> (feature 229). Null or a negative value gives
+  /// the default 60. The value 0 is kept, because it turns off the pause.
+  /// </summary>
+  /// <param name="value">The value from the configuration, or null when it is absent or not a number.</param>
+  public static int NormalizeCaptureIdleStopSeconds(int? value) =>
+    value is { } v && v >= 0 ? v : DefaultCaptureIdleStopSeconds;
+
   /// <summary>
   /// Maximum number of retry cycles for primitive tap image detection.
   /// <c>0</c> = single detection check with no retries; negative values fall back to default 3.

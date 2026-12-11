@@ -191,7 +191,8 @@ internal sealed class StepThroughServiceRig {
 
   public StepThroughService Service { get; }
 
-  public StepThroughServiceRig() {
+  /// <param name="captureService">Optional. The capture service that gets the activity lease (feature 229).</param>
+  public StepThroughServiceRig(GameBot.Emulator.Session.BackgroundScreenCaptureService? captureService = null) {
     Sessions.Add(GameSessionId, Serial);
     Guard = new StepThroughSessionGuard(Runs, Claims, Time);
     Service = new StepThroughService(
@@ -201,7 +202,8 @@ internal sealed class StepThroughServiceRig {
       Log,
       Guard,
       new SequenceRunner(Sequences),
-      Time);
+      Time,
+      captureService: captureService);
   }
 
   public static SequenceStep Cmd(int order, string id)
