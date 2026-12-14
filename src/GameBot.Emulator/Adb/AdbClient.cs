@@ -29,8 +29,23 @@ public sealed class AdbClient : IAdbSessionClient {
   public Task<(int ExitCode, string StdOut, string StdErr)> ExecAsync(string arguments, CancellationToken ct = default) {
     var args = string.IsNullOrWhiteSpace(_serial) ? arguments : $"-s {_serial} {arguments}";
     var psi = NewStartInfo();
-    psi.Arguments = args;
+    AddSerialAndWords(psi, arguments);
     return ExecProcessAsync(psi, args, ct);
+  }
+
+  /// <summary>
+  /// Puts <c>-s</c> and the serial, then each word of <paramref name="arguments"/>, as separate items in
+  /// <see cref="ProcessStartInfo.ArgumentList"/> (feature 230). Thus a serial from a request stays one argument
+  /// and cannot add other adb arguments. The words of <paramref name="arguments"/> must not contain quotes.
+  /// </summary>
+  private void AddSerialAndWords(ProcessStartInfo psi, string arguments) {
+    if (!string.IsNullOrWhiteSpace(_serial)) {
+      psi.ArgumentList.Add("-s");
+      psi.ArgumentList.Add(_serial);
+    }
+    foreach (var word in (arguments ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) {
+      psi.ArgumentList.Add(word);
+    }
   }
 
   /// <summary>
@@ -51,6 +66,65 @@ public sealed class AdbClient : IAdbSessionClient {
     psi.ArgumentList.Add("shell");
     psi.ArgumentList.Add("input text " + AdbTextEncoder.QuoteForDeviceShell(chunk));
     return ExecProcessAsync(psi, string.Join(' ', psi.ArgumentList), ct);
+  }
+
+  /// <summary>
+  /// Runs adb with each argument as one item of <see cref="ProcessStartInfo.ArgumentList"/> (feature 230).
+  /// Thus a file path or a package name with spaces or quotes stays one argument.
+  /// </summary>
+  /// <param name="arguments">The adb arguments, with no <c>-s</c>. The method adds <c>-s</c> when the client has a serial.</param>
+  /// <param name="ct">Cancels the command and kills the adb process.</param>
+  /// <returns>The exit code, the standard output, and the standard error.</returns>
+  public Task<(int ExitCode, string StdOut, string StdErr)> ExecArgumentsAsync(IReadOnlyList<string> arguments, CancellationToken ct = default) {
+    ArgumentNullException.ThrowIfNull(arguments);
+    var psi = NewStartInfo();
+    if (!string.IsNullOrWhiteSpace(_serial)) {
+      psi.ArgumentList.Add("-s");
+      psi.ArgumentList.Add(_serial);
+    }
+    foreach (var argument in arguments) psi.ArgumentList.Add(argument);
+    return ExecProcessAsync(psi, string.Join(' ', psi.ArgumentList), ct);
+  }
+
+  /// <summary>
+  /// Installs one package file (<c>install -r</c>) or a split set (<c>install-multiple -r</c>) (feature 230).
+  /// The method never uses <c>-d</c>, thus Android refuses an older version.
+  /// </summary>
+  /// <param name="files">The local paths of the package files. One file, or a base file and its splits.</param>
+  /// <param name="installerPackage">The installer package for <c>-i</c>, or null for no <c>-i</c>.</param>
+  /// <param name="ct">Cancels the install and kills the adb process.</param>
+  /// <returns>The exit code and the outputs. <c>AdbInstallOutputParser</c> reads them.</returns>
+  /// <exception cref="ArgumentException">The file list is empty.</exception>
+  public Task<(int ExitCode, string StdOut, string StdErr)> InstallPackagesAsync(IReadOnlyList<string> files, string? installerPackage, CancellationToken ct = default) {
+    ArgumentNullException.ThrowIfNull(files);
+    if (files.Count == 0) throw new ArgumentException("No package file.", nameof(files));
+    var args = new List<string> { files.Count == 1 ? "install" : "install-multiple", "-r" };
+    if (!string.IsNullOrWhiteSpace(installerPackage)) {
+      args.Add("-i");
+      args.Add(installerPackage);
+    }
+    args.AddRange(files);
+    return ExecArgumentsAsync(args, ct);
+  }
+
+  /// <summary>Copies a local file to the device with <c>adb push</c> (feature 230).</summary>
+  /// <param name="localPath">The local file.</param>
+  /// <param name="devicePath">The full path on the device.</param>
+  /// <param name="ct">Cancels the copy and kills the adb process.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> PushFileAsync(string localPath, string devicePath, CancellationToken ct = default) {
+    ArgumentException.ThrowIfNullOrWhiteSpace(localPath);
+    ArgumentException.ThrowIfNullOrWhiteSpace(devicePath);
+    return ExecArgumentsAsync(["push", localPath, devicePath], ct);
+  }
+
+  /// <summary>Runs <c>adb shell</c> with the given arguments (feature 230).</summary>
+  /// <param name="arguments">The shell command and its arguments.</param>
+  /// <param name="ct">Cancels the command and kills the adb process.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> ShellAsync(IReadOnlyList<string> arguments, CancellationToken ct = default) {
+    ArgumentNullException.ThrowIfNull(arguments);
+    var args = new List<string>(arguments.Count + 1) { "shell" };
+    args.AddRange(arguments);
+    return ExecArgumentsAsync(args, ct);
   }
 
   private ProcessStartInfo NewStartInfo() => new() {
@@ -198,12 +272,12 @@ public sealed class AdbClient : IAdbSessionClient {
     Log.ScreencapStart(_logger, cmdArgs);
     var psi = new ProcessStartInfo {
       FileName = _adb,
-      Arguments = cmdArgs,
       RedirectStandardOutput = true,
       RedirectStandardError = true,
       UseShellExecute = false,
       CreateNoWindow = true,
     };
+    AddSerialAndWords(psi, "exec-out screencap -p");
     using var proc = new Process { StartInfo = psi };
     if (!proc.Start()) throw new InvalidOperationException("Failed to start adb process");
     // Feature 106 (research R-004): register the kill before the first read. On Windows the output

@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace GameBot.Domain.Gamepacks.Signing;
 
-/// <summary>The hashes of a gamepack: the manifest and each sequence, command, image, and seed template.</summary>
+/// <summary>The hashes of a gamepack: the manifest and each sequence, command, image, seed template, and game entry.</summary>
 /// <param name="ManifestSha256">The manifest hash.</param>
 /// <param name="Files">The file entries, sorted by type and lower case name.</param>
 public sealed record GamepackHashes(string ManifestSha256, IReadOnlyList<SignedFileEntry> Files);
@@ -40,6 +40,9 @@ public static class GamepackContentHasher {
 
       // A file without seeds adds no entry here, so its hash does not change (feature 150, FR-017).
       AddList(files, root, "seedTemplates", GamepackObjectTypes.SeedTemplate, "name");
+
+      // Feature 230: the trusted certificate fingerprints of the games. A file without the member adds no entry.
+      AddList(files, root, "games", GamepackObjectTypes.Game, "packageName");
       return new GamepackHashes(manifestHash, SignatureFile.Sort(files));
     }
   }

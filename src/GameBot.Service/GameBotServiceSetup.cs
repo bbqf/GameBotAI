@@ -75,6 +75,8 @@ internal static class GameBotServiceSetup {
     RegisterTriggerAndImageServices(builder, storageRoot);
     RegisterHostedServices(builder);
     builder.Services.AddUpdateServices(builder.Configuration, storageRoot);
+    // Feature 230: the game install in the emulator.
+    GameBot.Service.Services.GameInstall.GameInstallRegistration.AddGameInstall(builder.Services, storageRoot);
     ConfigureWebHostUrls(builder, storageRoot);
 
     return storageRoot;

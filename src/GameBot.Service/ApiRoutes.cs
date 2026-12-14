@@ -48,4 +48,12 @@ internal static class ApiRoutes {
   internal const string AuthoringBackup = Base + "/authoring/backup";
   internal const string AuthoringRestoreDryRun = Base + "/authoring/restore/dry-run";
   internal const string AuthoringRestoreApply = Base + "/authoring/restore/apply";
+  // Feature 230: game install.
+  internal const string Installs = Base + "/installs";
+  internal const string InstallRuns = Installs + "/runs";
+  internal const string InstallEmulators = Installs + "/emulators";
+  internal const string InstallStatus = Installs + "/status";
+  internal const string InstallSources = Installs + "/sources";
+  internal const string PackageFiles = Installs + "/package-files";
+  internal const string TrustedGameCertificates = Installs + "/trusted-certificates";
 }

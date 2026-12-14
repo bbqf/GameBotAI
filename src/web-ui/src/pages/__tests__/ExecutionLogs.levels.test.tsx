@@ -85,6 +85,30 @@ describe('ExecutionLogsPage levels', () => {
     expect(await screen.findByText('No runs found for the current filters.')).toBeInTheDocument();
   });
 
+  it('lists the game installs with the Kind filter and shows the risk acceptance text', async () => {
+    render(<ExecutionLogsPage />);
+    await screen.findByText('No runs found for the current filters.');
+    expect(listStandardLogsMock).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'sequence' }));
+
+    listStandardLogsMock.mockResolvedValue({
+      items: [standardEntry({
+        id: 'install-1', kind: 'install', queueId: null, queueName: null, sequenceId: null, sequenceName: null,
+        message: 'Puzzles on emulator-5554 (apkPure): installed 7.0.315; risk accepted by anna, check missing'
+      })],
+      nextCursor: null
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Kind' }), { target: { value: 'install' } });
+
+    await waitFor(() => expect(listStandardLogsMock).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'install' })));
+    expect(await screen.findByText(/risk accepted by anna/)).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Kind' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Install' })).toBeInTheDocument();
+
+    listStandardLogsMock.mockResolvedValue({ items: [], nextCursor: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('No game installs found for the current filters.')).toBeInTheDocument();
+  });
+
   it('loads more runs with the cursor', async () => {
     listStandardLogsMock
       .mockResolvedValueOnce({ items: [standardEntry({ id: 'a', sequenceName: 'First run' })], nextCursor: '1' })

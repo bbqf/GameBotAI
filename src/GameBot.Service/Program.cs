@@ -134,6 +134,8 @@ app.MapAlertEventEndpoints();
 app.MapQuizEndpoints();
 // Gamepack install, list, and rollback (feature 143)
 app.MapGamepackEndpoints();
+// Game install in the emulator (feature 230)
+app.MapGameInstallEndpoints();
 // Queue settings export and import by name (feature 145)
 app.MapQueueSettingsEndpoints();
 app.MapVersionEndpoints();

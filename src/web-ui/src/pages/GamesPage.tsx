@@ -7,6 +7,7 @@ import { useDeleteFlow } from '../components/authoring/useDeleteFlow';
 import { DeleteReferences } from '../components/authoring/DeleteReferences';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
 import { useResetSignal } from '../hooks/useResetSignal';
+import { openAppPath } from '../lib/reload';
 
 type GameFormValue = {
   name: string;
@@ -207,7 +208,13 @@ export const GamesPage: React.FC<GamesPageProps> = ({ initialCreate, initialEdit
           onRowClick={(g) => void openEdit(g.id)}
           menuLabel={(g) => `More actions for ${g.name}`}
           rowActions={(g) => ({
-            visible: [{ id: 'edit', label: 'Edit', ariaLabel: `Edit ${g.name}`, icon: 'edit', onSelect: () => void openEdit(g.id) }],
+            visible: [
+              { id: 'edit', label: 'Edit', ariaLabel: `Edit ${g.name}`, icon: 'edit', onSelect: () => void openEdit(g.id) },
+              // Feature 230: open the Game install page with this game. It needs the Android package name.
+              g.packageName?.trim()
+                ? { id: 'install', label: 'Install', ariaLabel: `Install ${g.name}`, icon: 'download', onSelect: () => openAppPath(`/game-install?gameId=${encodeURIComponent(g.id)}`) }
+                : { id: 'install', label: 'Set the package name of the game first.', ariaLabel: `Install ${g.name}`, icon: 'download', disabled: true, onSelect: () => undefined }
+            ],
             menu: [{ id: 'delete', label: 'Delete', ariaLabel: `Delete ${g.name}`, icon: 'delete', tone: 'danger', onSelect: () => del.open({ id: g.id, name: g.name }) }],
           })}
           state={listState}

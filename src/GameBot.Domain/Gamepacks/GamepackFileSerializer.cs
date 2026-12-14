@@ -64,8 +64,9 @@ public static class GamepackFileSerializer {
       CheckImageMembers(root, problems);
       var images = ReadList<GamepackImage>(root, "images", GamepackObjectTypes.Image, ManifestOptions, problems, state);
       var seeds = ReadList<QueueTemplateDoc>(root, "seedTemplates", GamepackObjectTypes.SeedTemplate, SettingsDocumentJson.Options, problems, state);
+      var games = ReadList<GamepackGameEntry>(root, "games", GamepackObjectTypes.Game, ManifestOptions, problems, state).Select(NormalizeGame).ToList();
       return new GamepackParseResult {
-        File = new GamepackFile { Manifest = manifest, Sequences = sequences, Commands = commands, Images = images, SeedTemplates = seeds },
+        File = new GamepackFile { Manifest = manifest, Sequences = sequences, Commands = commands, Images = images, SeedTemplates = seeds, Games = games },
         Problems = problems,
         InvalidType = state.InvalidType
       };
@@ -87,8 +88,22 @@ public static class GamepackFileSerializer {
       root["seedTemplates"] = new JsonArray(file.SeedTemplates.Select(t => JsonSerializer.SerializeToNode(t, SettingsDocumentJson.Options)).ToArray());
     }
 
+    // Feature 230: written only when it has items, so a file without games stays the same.
+    if (file.Games.Count > 0) {
+      root["games"] = new JsonArray(file.Games.Select(g => JsonSerializer.SerializeToNode(g, ManifestOptions)).ToArray());
+    }
+
     return root.ToJsonString(WriteOptions);
   }
+
+  // A valid fingerprint gets its normal form (32 uppercase hex pairs with ':'). An invalid value stays, so that the
+  // validation can name it.
+  private static GamepackGameEntry NormalizeGame(GamepackGameEntry entry) => new() {
+    PackageName = entry.PackageName?.Trim(),
+    TrustedCertificateSha256 = (entry.TrustedCertificateSha256 ?? Array.Empty<string>())
+      .Select(v => Installs.AndroidPackageRules.NormalizeSha256(v) ?? v)
+      .ToList()
+  };
 
   private static GamepackManifest? ReadManifest(JsonElement root, List<GamepackProblem> problems) {
     if (!root.TryGetProperty("manifest", out var element) || element.ValueKind == JsonValueKind.Null) {

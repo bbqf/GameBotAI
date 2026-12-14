@@ -84,8 +84,12 @@ public sealed class BackgroundCaptureScreenSourceTests : IDisposable {
     _sessions.AddSession("sess-1", "game-1", "device-1", SessionStatus.Running);
     captureService.StartCapture("sess-1", "device-1");
     await Task.Delay(200);
+    // Stop the loop first. Else a capture of the loop (every 50 ms) can come between the count and the check.
+    captureService.StopCapture("sess-1");
+    await Task.Delay(200);
 
-    var source = new BackgroundCaptureScreenSource(captureService, _sessions); var callsBefore = callTracker.CallCount;
+    var source = new BackgroundCaptureScreenSource(captureService, _sessions);
+    var callsBefore = callTracker.CallCount;
     _ = source.GetLatestScreenshot();
     // Getting screenshot should NOT trigger another ADB call
     callTracker.CallCount.Should().Be(callsBefore);

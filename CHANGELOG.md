@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- GameBot can install a game on the LDPlayer emulators. The new page "Game install" (Settings on the desktop, More on the phone) is a wizard: select the game and one or more emulators, then click **Install the game**. The Games page has an **Install** action on each game with a package name. An emulator that is not running starts first.
+  - **Google Play** (the main path): GameBot opens the Play Store page of the game and taps Install. When no Google account is signed in, the wizard shows the live emulator screen and waits until you sign in. After the install, the game updates itself from Google Play. GameBot keeps no Google credentials. When the Play Store is not in English and GameBot cannot find the button, the install stops with a clear message.
+  - **Install without Google**: GameBot gets the newest game file from APKPure. It compares the signing certificate of the file with the trusted fingerprints of the game. When the fingerprint is missing or different, the wizard shows a warning and installs only when you accept the risk. A game installed this way does not update itself. Use the **Update** action.
+  - **Advanced** (closed by default): install `.apk`, `.apkm`, or `.xapk` files from the package folder of the service computer (new setting `GAMEBOT_PACKAGES_DIR`, default `<data>\packages`), or from a saved HTTPS source.
+  - **Gamepacks**: the gamepack file has the new optional member `games` (the trusted certificate fingerprints of a game), and the catalog index has the new optional member `gamePackages`. A fingerprint is trusted when the gamepack has a valid signature or came from the catalog. A removal of a gamepack removes its fingerprints.
+  - **Execution logs**: the standard log has the new kind `install`, with the filter "Install". `GET /api/execution-logs/standard` has the query parameter `kind`.
+  - **Changed**: the Settings sub-tab bar has 7 tabs. In a narrow desktop window (769 px), the bar scrolls and the page does not scroll sideways.
+  - **Not changed**: GameBot never removes a game or its data. A queue cannot start on an emulator during an install. There is no automatic install and no background update check.
+  - **Version**: the patch version is now 1.13.3.
+
 ### Changed
 - The service uses much less memory when it is idle. Before this change, an installed service with 100,000 execution logs used about 4.4 GB of private memory after 2 days with no work.
   - **Change**: the execution log store keeps only a small summary of each log in memory (about 350 bytes) and reads the full log from disk when the page, a subtree, or a detail needs it. The standard log store does not copy its full list on each write. The service uses the workstation garbage collector.

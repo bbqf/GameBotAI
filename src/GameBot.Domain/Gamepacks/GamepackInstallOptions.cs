@@ -8,4 +8,8 @@ namespace GameBot.Domain.Gamepacks;
 /// True to install the same version again (feature 178). It has an effect only when the gamepack is installed with the same
 /// version as the file. The install then writes a reinstall point and lists the overwritten objects.
 /// </param>
-public sealed record GamepackInstallOptions(bool DryRun = false, bool TakeOver = false, string? SignatureText = null, bool Force = false);
+/// <param name="Origin">
+/// Where the file came from (feature 230): <c>catalog</c> for the catalog install, null or <c>file</c> for the other
+/// paths. The trusted game fingerprints record it.
+/// </param>
+public sealed record GamepackInstallOptions(bool DryRun = false, bool TakeOver = false, string? SignatureText = null, bool Force = false, string? Origin = null);

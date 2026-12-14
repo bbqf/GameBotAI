@@ -43,4 +43,16 @@ public static class LdInstanceMapper {
     index = (port - BasePort) / 2;
     return true;
   }
+
+  /// <summary>
+  /// Gives the ADB serial of an LDPlayer instance (feature 230): <c>emulator-&lt;5554 + 2 * index&gt;</c>.
+  /// </summary>
+  /// <param name="index">The instance index, from 0 to 255.</param>
+  /// <returns>The serial, for example <c>emulator-5558</c> for the index 2.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">The index is less than 0 or more than 255.</exception>
+  public static string SerialForIndex(int index) {
+    ArgumentOutOfRangeException.ThrowIfNegative(index);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(index, MaxIndex);
+    return Prefix + (BasePort + 2 * index).ToString(CultureInfo.InvariantCulture);
+  }
 }

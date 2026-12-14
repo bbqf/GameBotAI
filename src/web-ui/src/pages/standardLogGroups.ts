@@ -57,6 +57,10 @@ export const groupHeaderText = (group: StandardLogGroup): string => {
   return group.failed > 0 ? `${group.title} · ${runs} · ${group.failed} failed` : `${group.title} · ${runs}`;
 };
 
+/** The name of a row: the sequence name, or the label 'Install' for a game install (feature 230). */
+export const standardNameText = (entry: StandardLogEntryDto): string =>
+  entry.kind === 'install' ? 'Install' : (entry.sequenceName ?? '');
+
 /** The status chip of a run. */
 export const standardResultChip = (entry: StandardLogEntryDto): ChipView => {
   switch (entry.result) {
@@ -70,6 +74,8 @@ export const standardResultChip = (entry: StandardLogEntryDto): ChipView => {
 
 /** The message of a run. A failed run with no message shows "No error message". */
 export const standardMessageText = (entry: StandardLogEntryDto): string => {
+  // Feature 230: the message of an install has the game, the emulator, the result, and a risk acceptance. It always shows.
+  if (entry.kind === 'install') return entry.message?.trim() ? entry.message : (entry.result === 'failure' ? NO_ERROR_MESSAGE : '');
   if (entry.result === 'failure') return entry.message?.trim() ? entry.message : NO_ERROR_MESSAGE;
   if (entry.result === 'cancelled') return entry.message?.trim() ? entry.message : '';
   return '';

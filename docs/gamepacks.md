@@ -50,6 +50,7 @@ version as the owner of each object. This page tells how to use the three routes
   backup puts the old list back.
 - An unknown member in an image entry is an error. The dry run names the image and the member, and the install is refused.
 - `seedTemplates` is optional. A file without it installs as before. See the section "Seed templates".
+- `games` is optional (feature 230). See the section "Trusted game certificates".
 - A request has at most 100 MB. A larger request gets a 413 problem response, and nothing changes.
 
 ## Routes
@@ -346,6 +347,8 @@ The index is at `<location>/index.json`. A file location in the index is relativ
 }
 ```
 
+A gamepack entry can have the optional member `gamePackages` (feature 230): a list of the Android package names of the games that the gamepack has data for, for example `"gamePackages": ["com.global.ztmslg"]`. The game install wizard uses it to offer the gamepack before an install without Google. The platform drops a value that is not a valid package name, and ignores a list of more than 20 values.
+
 `formatVersion` must be 1. `changelog`, `signature`, and `sha256` are optional. The platform skips a version entry that has an invalid version, an invalid hash, or a file location that is absolute, has "..", has a backslash, or leaves the catalog. For a duplicate name and version, the first entry wins.
 
 ### Routes
@@ -463,6 +466,44 @@ Use the option `force` to install the same name and version again. The install w
 - An install of a different version, and the removal of the record, delete the reinstall point.
 - `dryRun=true` with `force` gives the same result and the same `overwritten` list. It changes no object and makes no reinstall point.
 - A failed forced install changes no object. The error is the same as for a normal install.
+
+## Trusted game certificates
+
+Feature 230. A gamepack can tell the game install wizard which signing certificate the real game has. The wizard uses it when it
+installs a game without Google (from APKPure) or from the Advanced sources, so a changed game file does not install with no
+warning.
+
+```json
+"games": [
+  { "packageName": "com.global.ztmslg", "trustedCertificateSha256": ["AA:BB:...:FF"] }
+]
+```
+
+- `packageName` is an Android package name. One package name can be in the list one time only.
+- `trustedCertificateSha256` has 1 to 10 SHA-256 fingerprints of 32 hex pairs. Upper case, lower case, colons, and no colons
+  are accepted. The service keeps the form `AA:BB:...`.
+- A value that is not valid gives a `structure` problem, and the install is refused.
+- The member is part of the content hash, so a signature covers it.
+
+### The trust rule
+
+The install stores the fingerprints in `<data root>/config/trusted-game-certificates.json`, with the gamepack name and the
+origin (`catalog` or `file`). A rollback, a new version, and a removal of the gamepack change or remove its entries. A
+fingerprint is trusted only when its gamepack has a valid signature, or when the gamepack came from the configured catalog.
+A gamepack that the user imported from a file with no valid signature gives no trust. Then the wizard shows the risk warning
+("no trusted fingerprint").
+
+### Get the fingerprint (maintainer, one time)
+
+1. On a test emulator with a Google account, install the game with the wizard (Google Play).
+2. Put the same version of the game in the package folder, and do a local install from Advanced. Copy the SHA-256 and SHA-1
+   values from "Details" of the result.
+3. Compare the SHA-256 value with the certificate fingerprints of the game on APKMirror, when the page shows them. Compare
+   the SHA-1 value with the certificate block of the Exodus Privacy report of the game.
+4. When the values agree, add them to the `games` member of the gamepack.
+5. Sign the gamepack (see "Signed gamepacks"), and publish it in the catalog with `gamePackages` on the entry (see "Remote
+   catalog").
+
 ## Seed templates
 
 A seed template is a starting queue template that a gamepack gives to a new user. The file member `seedTemplates` is a list of
@@ -506,5 +547,6 @@ signature that fails for such a file.
 `<data root>/gamepack-catalog.json` holds the catalog location, the allow insecure flag, and the token.
 `<data root>/gamepacks/registry.json` holds the installed gamepacks and the owner records. `<data root>/gamepacks/previous/<name>.json`
 holds the kept previous version of each gamepack (the name is in lower case). `<data root>/gamepacks/reinstall/<name>.json` holds the reinstall point of a forced install (the section "Force install"). `<data root>/gamepacks/takeover-backups/<id>.json`
-holds the old content of the user objects that one install replaced (the section "Take-over"). The service writes each file to a temporary
+holds the old content of the user objects that one install replaced (the section "Take-over"). `<data root>/config/trusted-game-certificates.json`
+holds the trusted game fingerprints of the installed gamepacks (the section "Trusted game certificates"). The service writes each file to a temporary
 file first and then replaces the old file.

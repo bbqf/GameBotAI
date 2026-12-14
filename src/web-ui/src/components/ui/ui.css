@@ -1021,6 +1021,14 @@ tr.ui-list__row.ui-list__row--selected {
   padding: 0 var(--gb-space-5);
   border-bottom: 1px solid var(--gb-color-border);
   background: var(--gb-color-surface);
+  /* A narrow desktop window (769 px) cannot show all Settings tabs. The bar scrolls, not the page. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.ui-subtabs::-webkit-scrollbar {
+  display: none;
 }
 
 .ui-subtabs__list {

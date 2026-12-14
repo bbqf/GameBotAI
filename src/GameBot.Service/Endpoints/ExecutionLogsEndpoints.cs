@@ -56,6 +56,7 @@ internal static class ExecutionLogsEndpoints {
       }).WithName("ListExecutionLogs");
 
     group.MapGet("/standard", async (
+      string? kind,
       string? filterObjectName,
       string? filterStatus,
       string? filterTimestamp,
@@ -64,8 +65,15 @@ internal static class ExecutionLogsEndpoints {
       string? cursor,
       IExecutionLogService svc,
       CancellationToken ct) => {
+        // Feature 230: the page shows the sequence runs or the game installs. The queue entries stay hidden.
+        var listKind = string.IsNullOrWhiteSpace(kind) ? StandardLogKinds.Sequence : kind.Trim();
+        if (!string.Equals(listKind, StandardLogKinds.Sequence, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(listKind, StandardLogKinds.Install, StringComparison.OrdinalIgnoreCase)) {
+          return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "validation_error",
+            detail: "The kind must be 'sequence' or 'install'.");
+        }
         var page = await svc.QueryStandardAsync(new StandardLogQuery {
-          Kind = StandardLogKinds.Sequence,
+          Kind = listKind,
           FilterObjectName = filterObjectName,
           FilterStatus = filterStatus,
           FilterTimestamp = filterTimestamp,
@@ -80,7 +88,7 @@ internal static class ExecutionLogsEndpoints {
         });
       })
       .WithName("ListStandardLogs")
-      .WithSummary("Lists the standard log. Each item is one sequence run, with its queue, start time, end time, result, and last error message. The newest run is first.");
+      .WithSummary("Lists the standard log. With kind 'sequence' (the default), each item is one sequence run, with its queue, start time, end time, result, and last error message. With kind 'install', each item is one game install on one emulator. The newest item is first.");
 
     group.MapGet("/settings", async (IExecutionLogService svc, CancellationToken ct) => {
       var settings = await svc.GetSettingsAsync(ct).ConfigureAwait(false);
@@ -164,6 +172,7 @@ internal static class ExecutionLogsEndpoints {
   private static StandardLogEntryDto ToStandardDto(StandardLogEntry entry)
     => new() {
       Id = entry.Id,
+      Kind = entry.Kind,
       QueueId = entry.QueueId,
       QueueName = entry.QueueName,
       SequenceId = entry.SequenceId,

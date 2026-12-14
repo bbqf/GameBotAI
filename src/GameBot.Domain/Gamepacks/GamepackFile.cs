@@ -24,6 +24,24 @@ public sealed class GamepackFile {
   /// has the same name. A file without this member is valid.
   /// </summary>
   public IReadOnlyList<QueueTemplateDoc> SeedTemplates { get; init; } = Array.Empty<QueueTemplateDoc>();
+
+  /// <summary>
+  /// The games and their trusted certificate fingerprints (feature 230). A file without this member is valid. The game
+  /// install uses the fingerprints to check a downloaded file.
+  /// </summary>
+  public IReadOnlyList<GamepackGameEntry> Games { get; init; } = Array.Empty<GamepackGameEntry>();
+}
+
+/// <summary>One game of a gamepack and the SHA-256 fingerprints of its signing certificate (feature 230).</summary>
+public sealed class GamepackGameEntry {
+  /// <summary>The largest number of fingerprints for one game.</summary>
+  public const int MaxFingerprints = 10;
+
+  /// <summary>The Android package name of the game.</summary>
+  public string? PackageName { get; init; }
+
+  /// <summary>The fingerprints: 32 hex pairs each. The parser gives the normal form when a value is valid.</summary>
+  public IReadOnlyList<string> TrustedCertificateSha256 { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>The manifest of a gamepack file.</summary>

@@ -176,10 +176,10 @@ Status vocabulary:
 | 140 | Phone UI Queue Activity and Navigation | Implemented (real-phone check pending) |
 | 141 | Emulator Monitoring | Implemented (real-emulator check pending) |
 | 142 | Quiz Answer Service for Sequences | Implemented (real-emulator check pending) |
-| 143 | Gamepack Install | Implemented |
+| 143 | Gamepack Install | Implemented (iterated by 230: the optional file member `games`) |
 | 145 | Export and Import Queue Settings by Name | Implemented |
 | 146 | Gamepack Signature Verify | Implemented |
-| 147 | Gamepack Remote Catalog | Implemented (quickstart walk pending) |
+| 147 | Gamepack Remote Catalog | Implemented (iterated by 230: the optional index member `gamePackages`; quickstart walk pending) |
 | 148 | Managed Gamepack Update | Implemented (quickstart walk pending) |
 | 149 | Gamepack Take-over of User Objects | Implemented (quickstart walk pending) |
 | 150 | Gamepack Seed Queue Templates | Implemented (quickstart walk pending) |
@@ -248,6 +248,7 @@ Status vocabulary:
 | 227 | Remove all white space from the OCR text in hh:mm:ss-lenient | Implemented |
 | 228 | Standard and verbose execution logs: an always-on standard log, and a verbose log that a checkbox turns on | Implemented |
 | 229 | Reduce the idle memory: log summaries in memory, workstation garbage collector, capture pause after idle time | Implemented |
+| 230 | Game install in the emulator: Google Play wizard with the sign-in wait, install without Google (APKPure) with a certificate check and a risk override, Advanced (package folder, saved sources) | Implemented (the manual checks on a test emulator are pending) |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

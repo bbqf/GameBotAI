@@ -11,7 +11,7 @@ describe('MorePage', () => {
   it('shows 5 buttons in order, each with an icon and a chevron', () => {
     render(<MorePage onOpen={jest.fn()} />);
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Execution logs', 'Alert settings', 'Configuration', 'Gamepacks', 'Update']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Execution logs', 'Alert settings', 'Configuration', 'Gamepacks', 'Game install', 'Update']);
     buttons.forEach((b) => expect(b.querySelectorAll('svg')).toHaveLength(2));
   });
 

@@ -52,7 +52,8 @@ internal static class GamepackServiceCollectionExtensions {
       sp.GetRequiredService<GamepackValidator>(),
       sp.GetRequiredService<GamepackApplier>(),
       sp.GetService<ILogger<GamepackService>>(),
-      sp.GetRequiredService<GamepackSignatureChecker>()));
+      sp.GetRequiredService<GamepackSignatureChecker>(),
+      sp.GetService<GameBot.Domain.Installs.ITrustedGameCertificateStore>()));
     services.AddGamepackCatalog(dataRoot);
     return services.AddManagedGamepackUpdate(dataRoot);
   }

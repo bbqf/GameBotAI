@@ -94,6 +94,7 @@ public readonly record struct CatalogVersion : IComparable<CatalogVersion> {
 /// <param name="File">The relative location of the gamepack file.</param>
 /// <param name="Signature">The relative location of the detached signature file, or null.</param>
 /// <param name="Sha256">The SHA-256 of the gamepack file in hex, or null.</param>
+/// <param name="GamePackages">The Android package names of the games of the gamepack (feature 230). Empty when the index has none.</param>
 public sealed record CatalogEntry(
     string Name,
     string Version,
@@ -101,4 +102,5 @@ public sealed record CatalogEntry(
     string Changelog,
     string File,
     string? Signature,
-    string? Sha256);
+    string? Sha256,
+    IReadOnlyList<string>? GamePackages = null);

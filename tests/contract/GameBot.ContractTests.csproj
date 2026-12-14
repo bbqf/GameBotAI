@@ -38,6 +38,8 @@
     <!-- Feature 148: the managed update fakes are shared with the unit tests. -->
     <Compile Include="..\unit\Gamepacks\Managed\FakeManagedQueueControl.cs" Link="Gamepacks\Managed\FakeManagedQueueControl.cs" />
     <Compile Include="..\unit\Gamepacks\Managed\ManagedTestRig.cs" Link="Gamepacks\Managed\ManagedTestRig.cs" />
+    <!-- Feature 230: the game install fakes are shared with the unit tests. -->
+    <Compile Include="..\unit\GameInstall\GameInstallTestKit.cs" Link="GameInstall\GameInstallTestKit.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GameBot.Service\GameBot.Service.csproj" />

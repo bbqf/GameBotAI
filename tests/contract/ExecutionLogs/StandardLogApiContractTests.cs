@@ -134,6 +134,48 @@ public sealed class StandardLogApiContractTests : IDisposable {
   }
 
   [Fact]
+  public async Task KindInstallListsOnlyTheInstallsAndTheNameFilterReadsTheMessage() {
+    var now = DateTimeOffset.UtcNow;
+    Seed(Entry("seq", now.AddMinutes(-1)));
+    Seed(new StandardLogEntry {
+      Id = "install-1",
+      Kind = StandardLogKinds.Install,
+      StartedAtUtc = now,
+      EndedAtUtc = now.AddSeconds(42),
+      Result = StandardLogResults.Success,
+      Message = "Puzzles on emulator-5554 (apkPure): installed 7.0.315; risk accepted by anna, check missing"
+    });
+    using var app = new WebApplicationFactory<Program>();
+    var client = Client(app);
+
+    var response = await client.GetAsync(new Uri("/api/execution-logs/standard?kind=install&filterObjectName=puzzles", UriKind.Relative)).ConfigureAwait(false);
+
+    response.StatusCode.Should().Be(HttpStatusCode.OK);
+    using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+    var items = doc.RootElement.GetProperty("items");
+    items.GetArrayLength().Should().Be(1);
+    items[0].GetProperty("kind").GetString().Should().Be("install");
+    items[0].GetProperty("message").GetString().Should().Contain("risk accepted by anna");
+
+    var sequences = await client.GetAsync(new Uri("/api/execution-logs/standard", UriKind.Relative)).ConfigureAwait(false);
+    using var seqDoc = JsonDocument.Parse(await sequences.Content.ReadAsStringAsync().ConfigureAwait(false));
+    seqDoc.RootElement.GetProperty("items")[0].GetProperty("kind").GetString().Should().Be("sequence");
+    seqDoc.RootElement.GetProperty("items").GetArrayLength().Should().Be(1);
+  }
+
+  [Theory]
+  [InlineData("queue")]
+  [InlineData("other")]
+  public async Task AnUnknownKindGives400(string kind) {
+    using var app = new WebApplicationFactory<Program>();
+    var client = Client(app);
+
+    var response = await client.GetAsync(new Uri("/api/execution-logs/standard?kind=" + kind, UriKind.Relative)).ConfigureAwait(false);
+
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+  }
+
+  [Fact]
   public async Task ListGives401WithNoToken() {
     using var app = new WebApplicationFactory<Program>();
     var client = Client(app, signedIn: false);

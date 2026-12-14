@@ -69,6 +69,14 @@ export const apiPatch = (path: string, body: unknown) => {
   });
 };
 
+export const apiPut = (path: string, body: unknown) => {
+  return tracked(buildUrl(path), {
+    method: 'PUT',
+    headers: buildHeaders(),
+    body: JSON.stringify(body)
+  });
+};
+
 export const apiDelete = (path: string) => {
   return tracked(buildUrl(path), {
     method: 'DELETE',

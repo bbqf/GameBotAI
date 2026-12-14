@@ -51,10 +51,11 @@ public static class GamepackCatalogIndexParser {
         continue;
       }
 
+      var gamePackages = ReadGamePackages(pack);
       foreach (var entry in versions.EnumerateArray()) {
         var parsed = ParseVersion(name!, entry);
         if (parsed is not null && seen.Add(parsed.Name + "\n" + parsed.ParsedVersion)) {
-          result.Add(parsed);
+          result.Add(parsed with { GamePackages = gamePackages });
         }
       }
     }
@@ -90,6 +91,23 @@ public static class GamepackCatalogIndexParser {
     }
 
     return new CatalogEntry(name, version!, parsedVersion, ReadString(entry, "changelog") ?? string.Empty, file!, signature, sha);
+  }
+
+  /// <summary>The largest number of values of the member <c>gamePackages</c> (feature 230).</summary>
+  public const int MaxGamePackages = 20;
+
+  // Feature 230: the optional member gamePackages. A bad value is not used. A list of more than 20 values is not used.
+  private static List<string> ReadGamePackages(JsonElement pack) {
+    if (!pack.TryGetProperty("gamePackages", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() > MaxGamePackages) {
+      return [];
+    }
+
+    return list.EnumerateArray()
+      .Where(v => v.ValueKind == JsonValueKind.String)
+      .Select(v => v.GetString()!.Trim())
+      .Where(Installs.AndroidPackageRules.IsSafePackageName)
+      .Distinct(StringComparer.Ordinal)
+      .ToList();
   }
 
   private static bool HasValue(JsonElement element, string property) =>

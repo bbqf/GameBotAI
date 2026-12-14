@@ -328,6 +328,8 @@ internal sealed class ConfigSnapshotService : IConfigSnapshotService, IDisposabl
       ["GAMEBOT_TAP_RETRY_COUNT"] = 3,
       ["GAMEBOT_TAP_RETRY_PROGRESSION"] = 1.0,
       ["GAMEBOT_TAP_JITTER_RADIUS_PX"] = 5,
+      // Feature 230: the package folder of the game install (Advanced).
+      ["GAMEBOT_PACKAGES_DIR"] = Path.Combine(_storageRoot, "packages"),
 
       // ASP.NET Core configuration env keys and their documented defaults/effective values
       ["Service__Storage__Root"] = _storageRoot,
