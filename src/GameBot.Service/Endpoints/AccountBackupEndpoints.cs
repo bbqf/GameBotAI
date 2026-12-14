@@ -1,5 +1,6 @@
 using GameBot.Domain.AccountBackups;
 using GameBot.Service.Services.AccountBackups;
+using Microsoft.AspNetCore.Mvc;
 
 namespace GameBot.Service.Endpoints;
 
@@ -102,8 +103,9 @@ internal static class AccountBackupEndpoints {
       return Results.File(stream, "application/zip", AccountBackupArchive.FileName(backup));
     }).WithName("DownloadAccountBackup").WithTags(Tag);
 
-    app.MapPost(ApiRoutes.AccountBackups + "/import", async (HttpRequest request, IAccountBackupStore store, IAccountDataDeclarationStore declarations,
-        AccountBackupOptions options, AccountBackupService service, TimeProvider? time, CancellationToken ct) => {
+    app.MapPost(ApiRoutes.AccountBackups + "/import", async (HttpRequest request, [FromServices] IAccountBackupStore store,
+        [FromServices] IAccountDataDeclarationStore declarations, [FromServices] AccountBackupOptions options,
+        [FromServices] AccountBackupService service, [FromServices] TimeProvider? time, CancellationToken ct) => {
       if (request.ContentLength > AccountBackupArchive.MaxBytes + (1024 * 1024)) {
         return await ImportError(service, AccountErrorCodes.InvalidBackupFile, "The file is larger than 50 MB.").ConfigureAwait(false);
       }

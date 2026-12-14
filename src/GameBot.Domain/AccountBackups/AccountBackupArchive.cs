@@ -114,11 +114,15 @@ public static class AccountBackupArchive {
 
         if (declarations.GetEffective(meta.PackageName) is null) return Error(AccountErrorCodes.GameNotSupported, "No declaration for " + meta.PackageName + ".");
 
-        var filesFolder = Path.Combine(folder, "files");
+        var filesFolder = Path.GetFullPath(Path.Combine(folder, "files"));
         foreach (var file in meta.Files) {
           var entry = zip.GetEntry("files/" + file.Location + "/" + file.Path);
           if (entry is null) return Error(AccountErrorCodes.InvalidBackupFile, $"The file {file.Location}:{file.Path} is missing.");
-          var local = Path.Combine(filesFolder, file.Location, file.Path.Replace('/', Path.DirectorySeparatorChar));
+          // The path rules refuse "..", but each target path must also stay in the import folder (zip slip).
+          var local = Path.GetFullPath(Path.Combine(filesFolder, file.Location, file.Path.Replace('/', Path.DirectorySeparatorChar)));
+          if (!local.StartsWith(filesFolder + Path.DirectorySeparatorChar, StringComparison.Ordinal)) {
+            return Error(AccountErrorCodes.InvalidBackupPath, $"The path {file.Location}:{file.Path} is not valid.");
+          }
           Directory.CreateDirectory(Path.GetDirectoryName(local)!);
           using (var source = entry.Open())
           using (var target = File.Create(local)) {
