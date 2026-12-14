@@ -102,7 +102,8 @@ public static class GamepackFileSerializer {
     PackageName = entry.PackageName?.Trim(),
     TrustedCertificateSha256 = (entry.TrustedCertificateSha256 ?? Array.Empty<string>())
       .Select(v => Installs.AndroidPackageRules.NormalizeSha256(v) ?? v)
-      .ToList()
+      .ToList(),
+    AccountData = entry.AccountData
   };
 
   private static GamepackManifest? ReadManifest(JsonElement root, List<GamepackProblem> problems) {

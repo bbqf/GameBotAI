@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueuesPage } from '../../../pages/QueuesPage';
 import { PhoneQueuesView } from '../PhoneQueuesView';
 import { filterQueues } from '../queueFilter';
@@ -80,9 +80,9 @@ describe('QueuesPage filter bar', () => {
     render(<QueuesPage />);
     const table = await screen.findByRole('table', { name: 'Queues table' });
     fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'paused' } });
-    expect(rowNames(table)).toEqual(['Arena loop', 'Guild check-in']);
+    await waitFor(() => expect(rowNames(table)).toEqual(['Arena loop', 'Guild check-in']));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter by name' }), { target: { value: 'guild' } });
-    expect(rowNames(table)).toEqual(['Guild check-in']);
+    await waitFor(() => expect(rowNames(table)).toEqual(['Guild check-in']));
   });
 
   it('shows an empty state when no queue agrees with the filters', async () => {

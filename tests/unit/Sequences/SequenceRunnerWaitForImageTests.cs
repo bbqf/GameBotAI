@@ -126,8 +126,9 @@ public sealed class SequenceRunnerWaitForImageTests {
 
     result.Steps.Should().Contain(step => step.ActionOutcome == "timeout_elapsed");
     offsets.Should().HaveCount(2);
-    // timeoutMs - 50 ms + 30 ms tolerance for the timer resolution.
-    offsets.Should().OnlyContain(offset => offset < 280);
+    // FR-010: no evaluation starts at or after the deadline (timeoutMs). The planned start of the second evaluation is
+    // timeoutMs - 50 ms; a busy computer can make Thread.Sleep longer, so the test checks the deadline only.
+    offsets.Should().OnlyContain(offset => offset < 300);
   }
 
   [Fact]

@@ -42,6 +42,31 @@ public sealed class GamepackGameEntry {
 
   /// <summary>The fingerprints: 32 hex pairs each. The parser gives the normal form when a value is valid.</summary>
   public IReadOnlyList<string> TrustedCertificateSha256 { get; init; } = Array.Empty<string>();
+
+  /// <summary>
+  /// The account files of the game for the account backups (feature 231). Null when the member is absent. A file without
+  /// this member is valid and stays the same.
+  /// </summary>
+  [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+  public GamepackAccountData? AccountData { get; init; }
+}
+
+/// <summary>The member <c>accountData</c> of a gamepack game entry (feature 231).</summary>
+public sealed class GamepackAccountData {
+  /// <summary>The declared paths.</summary>
+  public IReadOnlyList<GamepackAccountDataPath>? Paths { get; init; }
+}
+
+/// <summary>One path of <see cref="GamepackAccountData"/>.</summary>
+public sealed class GamepackAccountDataPath {
+  /// <summary><c>private</c> or <c>shared</c>.</summary>
+  public string? Location { get; init; }
+
+  /// <summary>The relative path.</summary>
+  public string? Path { get; init; }
+
+  /// <summary>True when a missing file does not stop a backup.</summary>
+  public bool Optional { get; init; }
 }
 
 /// <summary>The manifest of a gamepack file.</summary>

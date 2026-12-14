@@ -77,6 +77,8 @@ internal static class GameBotServiceSetup {
     builder.Services.AddUpdateServices(builder.Configuration, storageRoot);
     // Feature 230: the game install in the emulator.
     GameBot.Service.Services.GameInstall.GameInstallRegistration.AddGameInstall(builder.Services, storageRoot);
+    // Feature 231: the backup and restore of game accounts.
+    GameBot.Service.Services.AccountBackups.AccountBackupRegistration.AddAccountBackups(builder.Services, storageRoot);
     ConfigureWebHostUrls(builder, storageRoot);
 
     return storageRoot;

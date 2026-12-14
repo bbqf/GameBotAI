@@ -348,13 +348,37 @@ public sealed class GamepackValidator {
         problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"The file has two game entries for '{game.PackageName}'."));
       }
 
+      CheckAccountData(game, problems);
+
+      // Feature 231: an entry with only account data can have no fingerprints.
       var values = game.TrustedCertificateSha256 ?? Array.Empty<string>();
+      if (values.Count == 0 && game.AccountData is not null) continue;
       if (values.Count is 0 or > GamepackGameEntry.MaxFingerprints) {
         problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"A game entry must have 1 to {GamepackGameEntry.MaxFingerprints.ToString(CultureInfo.InvariantCulture)} certificate fingerprints."));
       }
 
       foreach (var value in values.Where(v => Installs.AndroidPackageRules.NormalizeSha256(v) is null)) {
         problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"The fingerprint '{value}' is not a SHA-256 value of 32 hex pairs."));
+      }
+    }
+  }
+
+  // Feature 231: the member accountData has 1 to 20 paths, a known location, and paths that agree with the path rules.
+  private static void CheckAccountData(GamepackGameEntry game, List<GamepackProblem> problems) {
+    if (game.AccountData is not { } data) return;
+    var paths = data.Paths ?? Array.Empty<GamepackAccountDataPath>();
+    if (paths.Count is 0 or > AccountBackups.AccountDataDeclaration.MaxPaths) {
+      problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName,
+        $"The member accountData must have 1 to {AccountBackups.AccountDataDeclaration.MaxPaths.ToString(CultureInfo.InvariantCulture)} paths."));
+    }
+
+    foreach (var path in paths) {
+      if (!AccountBackups.AccountDataLocations.IsValid(path.Location)) {
+        problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"The account data location '{path.Location}' is not 'private' or 'shared'."));
+      }
+
+      if (AccountBackups.AccountDataPathRules.Validate(path.Path) is { } problem) {
+        problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"The account data path '{path.Path}' is not valid: {problem}"));
       }
     }
   }

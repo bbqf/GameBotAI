@@ -42,10 +42,15 @@ The level is the field `phone` in `src/types/navigation.ts`. A new area cannot c
 | Authoring | `desktop-only` |
 | Execution logs | `reduced` (the phone shows the standard log only) |
 | Game install (feature 230: the wizard, the sign-in step with the live screen, the risk warning, Advanced) | `full` |
+| Account backups (feature 231: backup, restore with the warnings, the list as cards, rename, delete, download, import) | `full` |
 
 The Game install page opens from Settings on the desktop and from a row of More on the phone, with a back arrow. All
 parts are one column at 375 px, with controls of at least 44 px and no horizontal scroll. The phone cannot put a file into
 the package folder of the service computer, so a local install from Advanced needs files that are already in the folder.
+
+The Account backups page (feature 231) opens from Settings on the desktop and from a row of More on the phone, with a back
+arrow. The form, the restore dialog, and the list are one column at 375 px. Each backup is a card with its buttons below it.
+The controls are at least 44 px, and the page does not scroll sideways.
 
 The value form of a parameter (feature 168) is a component, not an area. It works at 375 px: one column,
 controls of at least 44 px, no horizontal scroll, and an image grid that wraps. The parameter editor

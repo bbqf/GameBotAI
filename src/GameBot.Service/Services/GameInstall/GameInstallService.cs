@@ -333,8 +333,11 @@ internal sealed class GameInstallService : IGameInstallService, IDisposable {
     }
   }
 
-  private static string BusyName(DeviceClaim claim) =>
-    claim.QueueId.StartsWith(ClaimPrefix, StringComparison.Ordinal) ? ClaimName : "Queue \"" + claim.QueueName + "\"";
+  /// <summary>The name of a device claim for a busy message. The account backups (feature 231) use the same names.</summary>
+  internal static string BusyName(DeviceClaim claim) =>
+    claim.QueueId.StartsWith(ClaimPrefix, StringComparison.Ordinal) ? ClaimName
+    : claim.QueueId.StartsWith(AccountBackups.AccountBackupService.ClaimPrefix, StringComparison.Ordinal) ? AccountBackups.AccountBackupService.ClaimName
+    : "Queue \"" + claim.QueueName + "\"";
 
   private static bool IsStopped(string serial, EmulatorList list) =>
     list.Items.Any(i => string.Equals(i.DeviceSerial, serial, StringComparison.OrdinalIgnoreCase) && i.State == EmulatorInstanceStates.Stopped);

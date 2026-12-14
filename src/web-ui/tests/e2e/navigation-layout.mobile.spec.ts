@@ -37,7 +37,7 @@ test.describe('Navigation layout (phone)', () => {
     expect(box.height).toBeLessThanOrEqual(65);
   });
 
-  test('P-02, P-03: More opens the More page with 6 rows and 1 dimmed row', async ({ page }) => {
+  test('P-02, P-03: More opens the More page with 7 rows and 1 dimmed row', async ({ page }) => {
     await open(page);
 
     await bar(page).getByRole('button', { name: 'More' }).click();
@@ -45,9 +45,9 @@ test.describe('Navigation layout (phone)', () => {
     await expect(bar(page).getByRole('button', { name: 'More' })).toHaveAttribute('aria-current', 'page');
     expect(page.url()).toContain('area=more');
     await expect(page.locator('.phone-header__title')).toHaveText('More');
-    await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
     const rows = page.locator('button.phone-more__row');
-    await expect(rows).toHaveText(['Execution logs', 'Alert settings', 'Configuration', 'Gamepacks', 'Game install', 'Update']);
+    await expect(rows).toHaveText(['Execution logs', 'Alert settings', 'Configuration', 'Gamepacks', 'Game install', 'Account backups', 'Update']);
     for (const row of await rows.all()) near((await row.boundingBox())!.height, 56);
     await expect(page.getByText('Desktop only', { exact: true })).toBeVisible();
     const dimmed = page.locator('.phone-more__row[aria-disabled="true"]');

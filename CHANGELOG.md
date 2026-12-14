@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- GameBot can back up and restore game accounts (feature 231). The new page "Account backups" (Settings on the desktop, More on the phone) backs up the login data of the game account on one LDPlayer emulator, and restores it on the same or a different emulator. The Games page has a **Backups** action in the row menu of each game that GameBot can back up.
+  - **Puzzles & Survival**: GameBot knows the account files of the game (`com.global.ztmslg`). A gamepack can give the account files of other games with the new optional member `games[].accountData` (see `docs/gamepacks.md`, "Account data of a game").
+  - **Root access**: GameBot needs root access to read the private game files. When root access is off, GameBot asks each time before it turns root access on. It restarts the emulator, does the operation, sets root access back to off, and restarts the emulator again. After a crash, GameBot sets root access back when the service starts.
+  - **Restore**: the restore replaces the account on the target emulator. GameBot keeps no copy of the old account; the dialog warns you and offers **Back up first**. When a write fails, GameBot puts the old files back.
+  - **Manage**: rename a backup, add a note, delete it, download it as a `.gbaccount.zip` file (with a warning, because the file gives access to the account), and import it on a different GameBot computer.
+  - **Execution logs**: the standard log has the new kind `account-backup`. The entries have no file contents.
+  - **Not changed**: GameBot never makes a backup or a restore by itself. A queue cannot start on an emulator during a backup or a restore.
+  - **Version**: the patch version is now 1.13.4.
 - GameBot can install a game on the LDPlayer emulators. The new page "Game install" (Settings on the desktop, More on the phone) is a wizard: select the game and one or more emulators, then click **Install the game**. The Games page has an **Install** action on each game with a package name. An emulator that is not running starts first.
   - **Google Play** (the main path): GameBot opens the Play Store page of the game and taps Install. When no Google account is signed in, the wizard shows the live emulator screen and waits until you sign in. After the install, the game updates itself from Google Play. GameBot keeps no Google credentials. When the Play Store is not in English and GameBot cannot find the button, the install stops with a clear message.
   - **Install without Google**: GameBot gets the newest game file from APKPure. It compares the signing certificate of the file with the trusted fingerprints of the game. When the fingerprint is missing or different, the wizard shows a warning and installs only when you accept the risk. A game installed this way does not update itself. Use the **Update** action.

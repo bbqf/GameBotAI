@@ -45,6 +45,22 @@ public sealed class LdConsoleClient {
   public Task<(int ExitCode, string StdOut, string StdErr)> RebootAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) =>
     ExecAsync($"reboot {InstanceArg(instanceName, instanceIndex)}", ct);
 
+  /// <summary>Stops an instance with <c>ldconsole quit --index N</c> (feature 231).</summary>
+  /// <param name="index">The LDPlayer index.</param>
+  /// <param name="ct">Cancels the command.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> QuitAsync(int index, CancellationToken ct = default) =>
+    ExecAsync($"quit --index {index.ToString(CultureInfo.InvariantCulture)}", ct);
+
+  /// <summary>
+  /// Changes the root setting of a stopped instance with <c>ldconsole modify --index N --root 1|0</c> (feature 231). The
+  /// instance reads the setting at its next start.
+  /// </summary>
+  /// <param name="index">The LDPlayer index.</param>
+  /// <param name="on">True for root on.</param>
+  /// <param name="ct">Cancels the command.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> ModifyRootAsync(int index, bool on, CancellationToken ct = default) =>
+    ExecAsync($"modify --index {index.ToString(CultureInfo.InvariantCulture)} --root {(on ? "1" : "0")}", ct);
+
   /// <summary>Lists all LDPlayer instances with <c>ldconsole list2</c> (feature 230).</summary>
   /// <param name="ct">Cancels the command.</param>
   /// <returns>The instances in the order of <c>list2</c>. An error gives an empty list.</returns>

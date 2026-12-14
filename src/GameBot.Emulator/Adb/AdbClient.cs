@@ -117,6 +117,16 @@ public sealed class AdbClient : IAdbSessionClient {
     return ExecArgumentsAsync(["push", localPath, devicePath], ct);
   }
 
+  /// <summary>Copies a file from the device to this computer with <c>adb pull</c> (feature 231).</summary>
+  /// <param name="devicePath">The full path on the device.</param>
+  /// <param name="localPath">The local file.</param>
+  /// <param name="ct">Cancels the copy and kills the adb process.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> PullFileAsync(string devicePath, string localPath, CancellationToken ct = default) {
+    ArgumentException.ThrowIfNullOrWhiteSpace(devicePath);
+    ArgumentException.ThrowIfNullOrWhiteSpace(localPath);
+    return ExecArgumentsAsync(["pull", devicePath, localPath], ct);
+  }
+
   /// <summary>Runs <c>adb shell</c> with the given arguments (feature 230).</summary>
   /// <param name="arguments">The shell command and its arguments.</param>
   /// <param name="ct">Cancels the command and kills the adb process.</param>

@@ -10,6 +10,9 @@ public static class StandardLogKinds {
 
   /// <summary>One game install on one emulator (feature 230).</summary>
   public const string Install = "install";
+
+  /// <summary>One backup, restore, or change of a game account backup (feature 231).</summary>
+  public const string AccountBackup = "account-backup";
 }
 
 /// <summary>The values of <see cref="StandardLogEntry.Result"/>.</summary>
