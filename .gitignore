@@ -35,6 +35,9 @@ data/coverage/
 *.nupkg
 *.snupkg
 packages/
+# Source folders with the name "Packages" (feature 230) are not NuGet folders.
+!src/GameBot.Emulator/Packages/
+!tests/unit/Packages/
 .nuget/
 
 # Logs

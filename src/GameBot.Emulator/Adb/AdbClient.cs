@@ -29,8 +29,23 @@ public sealed class AdbClient : IAdbSessionClient {
   public Task<(int ExitCode, string StdOut, string StdErr)> ExecAsync(string arguments, CancellationToken ct = default) {
     var args = string.IsNullOrWhiteSpace(_serial) ? arguments : $"-s {_serial} {arguments}";
     var psi = NewStartInfo();
-    psi.Arguments = args;
+    AddSerialAndWords(psi, arguments);
     return ExecProcessAsync(psi, args, ct);
+  }
+
+  /// <summary>
+  /// Puts <c>-s</c> and the serial, then each word of <paramref name="arguments"/>, as separate items in
+  /// <see cref="ProcessStartInfo.ArgumentList"/> (feature 230). Thus a serial from a request stays one argument
+  /// and cannot add other adb arguments. The words of <paramref name="arguments"/> must not contain quotes.
+  /// </summary>
+  private void AddSerialAndWords(ProcessStartInfo psi, string arguments) {
+    if (!string.IsNullOrWhiteSpace(_serial)) {
+      psi.ArgumentList.Add("-s");
+      psi.ArgumentList.Add(_serial);
+    }
+    foreach (var word in (arguments ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) {
+      psi.ArgumentList.Add(word);
+    }
   }
 
   /// <summary>
@@ -257,12 +272,12 @@ public sealed class AdbClient : IAdbSessionClient {
     Log.ScreencapStart(_logger, cmdArgs);
     var psi = new ProcessStartInfo {
       FileName = _adb,
-      Arguments = cmdArgs,
       RedirectStandardOutput = true,
       RedirectStandardError = true,
       UseShellExecute = false,
       CreateNoWindow = true,
     };
+    AddSerialAndWords(psi, "exec-out screencap -p");
     using var proc = new Process { StartInfo = psi };
     if (!proc.Start()) throw new InvalidOperationException("Failed to start adb process");
     // Feature 106 (research R-004): register the kill before the first read. On Windows the output
