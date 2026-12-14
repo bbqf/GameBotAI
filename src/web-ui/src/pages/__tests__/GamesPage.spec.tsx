@@ -3,8 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { GamesPage } from '../GamesPage';
 import { listGames, createGame, getGame, updateGame, deleteGame } from '../../services/games';
 import { ApiError } from '../../lib/api';
+import { openAppPath } from '../../lib/reload';
 
 jest.mock('../../services/games');
+jest.mock('../../lib/reload', () => ({ ...jest.requireActual('../../lib/reload'), openAppPath: jest.fn() }));
 
 const listGamesMock = listGames as jest.MockedFunction<typeof listGames>;
 const createGameMock = createGame as jest.MockedFunction<typeof createGame>;
@@ -203,5 +205,22 @@ describe('GamesPage delete', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     expect(await screen.findByText('Game deleted.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Games' })).toBeInTheDocument();
+  });
+});
+
+describe('GamesPage install action (feature 230)', () => {
+  it('opens the Game install page with the game, and is off when the game has no package name', async () => {
+    listGamesMock.mockResolvedValue([
+      { id: 'g1', name: 'Alpha' },
+      { id: 'g 2', name: 'Beta', packageName: 'com.example.beta' },
+    ] as any);
+    render(<GamesPage />);
+
+    const off = within(await screen.findByTestId('game-row-g1')).getByRole('button', { name: 'Install Alpha' });
+    expect(off).toBeDisabled();
+    expect(off).toHaveAttribute('title', 'Set the package name of the game first.');
+
+    fireEvent.click(within(screen.getByTestId('game-row-g 2')).getByRole('button', { name: 'Install Beta' }));
+    expect(openAppPath).toHaveBeenCalledWith('/game-install?gameId=g%202');
   });
 });

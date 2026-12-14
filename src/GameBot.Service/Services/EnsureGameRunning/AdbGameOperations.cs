@@ -1,18 +1,14 @@
-using System.Text.RegularExpressions;
 using GameBot.Emulator.Adb;
 
 namespace GameBot.Service.Services.EnsureGameRunning;
 
-internal sealed partial class AdbGameOperations : IAdbGameOperations {
-  [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$", RegexOptions.CultureInvariant)]
-  private static partial Regex SafePackageRegex();
-
+internal sealed class AdbGameOperations : IAdbGameOperations {
   /// <summary>
   /// True when <paramref name="packageName"/> is a plain Android package name.
   /// The name goes into an adb shell command, so any other text is not safe.
   /// </summary>
   public static bool IsSafePackageName(string? packageName) =>
-    !string.IsNullOrEmpty(packageName) && SafePackageRegex().IsMatch(packageName);
+    GameBot.Domain.Installs.AndroidPackageRules.IsSafePackageName(packageName);
 
   public async Task<string?> GetForegroundPackageAsync(string deviceSerial, CancellationToken ct = default) {
     if (!OperatingSystem.IsWindows()) return null;

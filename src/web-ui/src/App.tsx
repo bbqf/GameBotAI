@@ -42,6 +42,7 @@ import { NOTIFICATIONS_AREA_PATH, NotificationsPage } from './pages/Notification
 import { ALERTS_AREA_PATH, AlertsPage } from './pages/AlertsPage';
 import { UPDATE_AREA_PATH, UpdatePage } from './pages/UpdatePage';
 import { GAMEPACKS_AREA_PATH, GamepacksPage } from './pages/GamepacksPage';
+import { GAME_INSTALL_AREA_PATH, GameInstallPage } from './pages/GameInstallPage';
 import { MONITORING_AREA_PATH, MonitoringPage } from './pages/MonitoringPage';
 
 const legacyPathToTab = (pathname: string): { tab: AuthoringTab; create?: boolean; id?: string } | undefined => {
@@ -64,7 +65,7 @@ const legacyPathToTab = (pathname: string): { tab: AuthoringTab; create?: boolea
 const getInitialArea = (phone: boolean): NavigationAreaId => {
   const params = new URLSearchParams(window.location.search);
   const requested = params.get('area');
-  if (requested === 'configuration' || requested === 'execution' || requested === 'execution-logs' || requested === 'authoring' || requested === 'queues' || requested === 'alerts' || requested === 'notifications' || requested === 'update' || requested === 'gamepacks' || requested === 'monitoring' || requested === 'more') return requested;
+  if (requested === 'configuration' || requested === 'execution' || requested === 'execution-logs' || requested === 'authoring' || requested === 'queues' || requested === 'alerts' || requested === 'notifications' || requested === 'update' || requested === 'gamepacks' || requested === 'game-install' || requested === 'monitoring' || requested === 'more') return requested;
   const path = window.location.pathname.toLowerCase();
   if (path.startsWith('/more')) return 'more';
   if (path.startsWith(CONFIGURATION_AREA_PATH)) return 'configuration';
@@ -73,6 +74,7 @@ const getInitialArea = (phone: boolean): NavigationAreaId => {
   if (path.startsWith(NOTIFICATIONS_AREA_PATH)) return 'notifications';
   if (path.startsWith(UPDATE_AREA_PATH)) return 'update';
   if (path.startsWith(GAMEPACKS_AREA_PATH)) return 'gamepacks';
+  if (path.startsWith(GAME_INSTALL_AREA_PATH)) return 'game-install';
   if (path.startsWith(MONITORING_AREA_PATH)) return 'monitoring';
   if (path.startsWith(EXECUTION_AREA_PATH)) return 'execution';
   if (path.startsWith('/queues')) return 'queues';
@@ -363,6 +365,14 @@ export const App: React.FC = () => {
     </section>
   );
 
+  const renderGameInstall = () => (
+    <section id="game-install-panel" className="game-install">
+      <ErrorBoundary>
+        <GameInstallPage />
+      </ErrorBoundary>
+    </section>
+  );
+
   const renderMonitoring = () => (
     <section id="monitoring-panel" className="monitoring">
       <ErrorBoundary>
@@ -395,6 +405,7 @@ export const App: React.FC = () => {
     if (activeArea === 'notifications') return renderNotifications();
     if (activeArea === 'update') return renderUpdate();
     if (activeArea === 'gamepacks') return renderGamepacks();
+    if (activeArea === 'game-install') return renderGameInstall();
     if (activeArea === 'execution-logs') return renderExecutionLogs();
     return renderExecution();
   };

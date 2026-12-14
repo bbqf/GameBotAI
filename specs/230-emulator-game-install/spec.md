@@ -2,7 +2,7 @@
 
 **Feature Branch**: `230-emulator-game-install`  
 **Created**: 2026-12-14  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "I want a function to push the game install into the android emulator. I want several options: 1) install from a local file(s), 2) install from an official google play (but watchout that the emulator might not be logged in - ideally it should work without login (2a), but if it is not possible (2b), error handling should be properly implemented and reported back to user), or 3) from an external site, but only the one saved previously in the configuration. Do a research on the web, check how to implement 2a, if it can be done, 3 is not a priority, otherwise check which sites offer game packages for com.global.ztmslg and clarify which ones are trustworthy and can be used like this"
 
 **Frame requirements (added 2026-12-14)**: The user is a player with no technical knowledge. The user downloads GameBot and starts LDPlayer. The user must not visit sites, download files, extract archives, or look for files. The install is done one time for each emulator. After that, the game updates itself.

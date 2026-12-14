@@ -331,7 +331,32 @@ public sealed class GamepackValidator {
     CheckNames(file.Sequences.Select(s => s.Name), GamepackObjectTypes.Sequence, problems);
     CheckNames(file.Commands.Select(c => c.Name), GamepackObjectTypes.Command, problems);
     CheckImages(file.Images, decoded, problems);
+    CheckGames(file.Games, problems);
     return decoded;
+  }
+
+  // Feature 230: each game entry has a safe package name and 1 to 10 fingerprints of 32 hex pairs.
+  private static void CheckGames(IReadOnlyList<GamepackGameEntry> games, List<GamepackProblem> problems) {
+    var seen = new HashSet<string>(StringComparer.Ordinal);
+    foreach (var game in games) {
+      if (!Installs.AndroidPackageRules.IsSafePackageName(game.PackageName)) {
+        problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"The package name '{game.PackageName}' is not a valid Android package name."));
+        continue;
+      }
+
+      if (!seen.Add(game.PackageName!)) {
+        problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"The file has two game entries for '{game.PackageName}'."));
+      }
+
+      var values = game.TrustedCertificateSha256 ?? Array.Empty<string>();
+      if (values.Count is 0 or > GamepackGameEntry.MaxFingerprints) {
+        problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"A game entry must have 1 to {GamepackGameEntry.MaxFingerprints.ToString(CultureInfo.InvariantCulture)} certificate fingerprints."));
+      }
+
+      foreach (var value in values.Where(v => Installs.AndroidPackageRules.NormalizeSha256(v) is null)) {
+        problems.Add(Structure(GamepackObjectTypes.Game, game.PackageName, $"The fingerprint '{value}' is not a SHA-256 value of 32 hex pairs."));
+      }
+    }
   }
 
   private static void CheckNames(IEnumerable<string?> names, string type, List<GamepackProblem> problems) {

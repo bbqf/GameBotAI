@@ -236,6 +236,8 @@ internal sealed class ExecutionLogRetentionPolicyPatchDto {
 /// <summary>One entry of the standard log in the API (feature 228).</summary>
 internal sealed class StandardLogEntryDto {
   public required string Id { get; init; }
+  /// <summary>'sequence' or 'install' (feature 230).</summary>
+  public string Kind { get; init; } = GameBot.Domain.Logging.StandardLogKinds.Sequence;
   public string? QueueId { get; init; }
   public string? QueueName { get; init; }
   public string? SequenceId { get; init; }

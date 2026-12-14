@@ -1,0 +1,159 @@
+/* Feature 230: the Game install page. One column. Tokens only. */
+
+.game-install__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-4);
+  max-width: 720px;
+  min-width: 0;
+}
+
+.game-install__title {
+  margin: 0 0 var(--gb-space-3);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.game-install__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-2);
+  margin-bottom: var(--gb-space-3);
+}
+
+.game-install__field select { max-width: 100%; }
+
+.game-install__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gb-space-3);
+  margin-top: var(--gb-space-3);
+}
+
+.game-install-start__status {
+  margin: var(--gb-space-3) 0 0;
+  padding-inline-start: var(--gb-space-5);
+}
+
+.game-install-run__jobs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-3);
+}
+
+.game-install-result {
+  padding: var(--gb-space-3);
+  border: 1px solid var(--gb-color-border);
+  border-radius: var(--gb-radius-md);
+  background: var(--gb-color-surface);
+  min-width: 0;
+}
+
+.game-install-result__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gb-space-3);
+}
+
+.game-install-result__target { font-weight: 600; }
+
+.game-install-result__steps { margin: var(--gb-space-2) 0 0; padding-inline-start: var(--gb-space-5); }
+
+.game-install-result__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gb-space-3);
+  margin-top: var(--gb-space-3);
+}
+
+.game-install-result__details { margin-top: var(--gb-space-3); }
+.game-install-result__details summary { cursor: pointer; }
+.game-install-result__text { overflow-wrap: anywhere; }
+
+.game-install-signin__screen img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  height: auto;
+  border: 1px solid var(--gb-color-border);
+  border-radius: var(--gb-radius-md);
+}
+
+.game-install-start__details { margin-top: var(--gb-space-3); }
+.game-install-start__details summary { cursor: pointer; }
+.game-install-start__details input { width: 100px; }
+
+/* US2: Install without Google, the gamepack offer, and the risk warning. */
+.game-install-start__other { margin-top: var(--gb-space-3); }
+.game-install-start__other summary { cursor: pointer; }
+.game-install-start__update { margin-top: var(--gb-space-3); }
+
+.game-install-risk {
+  border: 2px solid var(--gb-color-danger, #c62828);
+  overflow-wrap: anywhere;
+}
+.game-install-risk__danger { color: var(--gb-color-danger, #c62828); }
+.game-install-risk__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gb-space-2);
+  margin: var(--gb-space-3) 0;
+}
+.game-install-result__risk { overflow-wrap: anywhere; }
+
+/* US3: Advanced. */
+.game-install-advanced > summary { cursor: pointer; font-weight: 600; }
+.game-install-advanced__part { margin-top: var(--gb-space-3); }
+.game-install-advanced__sources { list-style: none; margin: var(--gb-space-3) 0 0; padding: 0; }
+.game-install-advanced__source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gb-space-3);
+  padding: var(--gb-space-2) 0;
+  border-bottom: 1px solid var(--gb-color-border);
+}
+.game-install-advanced__source-text { min-width: 0; overflow-wrap: anywhere; }
+.game-install-advanced__form { margin-top: var(--gb-space-3); }
+.game-install-advanced__form input { width: 100%; }
+
+.game-install-history__list { list-style: none; margin: 0; padding: 0; }
+
+.game-install-history__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gb-space-3);
+  padding: var(--gb-space-3) 0;
+  border-bottom: 1px solid var(--gb-color-border);
+}
+
+.game-install-history__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.game-install-history__game { font-weight: 600; }
+
+/* Phone: large controls (at least 44 px) and no horizontal scroll. */
+@media (max-width: 768px), (max-height: 500px) {
+  .game-install__content { max-width: none; }
+  /* A check box row is the tap area of its check box (44 px). */
+  .game-install .ui-checklist__row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+  .game-install .ui-button,
+  .game-install select,
+  .game-install-result__details summary,
+  .game-install-start__other summary,
+  .game-install-risk__check { min-height: 44px; }
+  .game-install-risk__check input { width: 24px; height: 24px; }
+  .game-install__buttons .ui-button,
+  .game-install-result__actions .ui-button { flex: 1 1 100%; }
+  .game-install-history__row,
+  .game-install-advanced__source { flex-direction: column; align-items: flex-start; }
+  .game-install-advanced > summary,
+  .game-install-advanced input { min-height: 44px; }
+}

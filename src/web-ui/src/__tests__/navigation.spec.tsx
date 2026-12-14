@@ -129,7 +129,7 @@ describe('Desktop Settings and Authoring sub-tabs (feature 205)', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
     const nav = screen.getByRole('navigation', { name: 'Settings Navigation' });
     const labels = within(nav).getAllByRole('tab').map((t) => t.textContent);
-    expect(labels).toEqual(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Update']);
+    expect(labels).toEqual(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Game install', 'Update']);
     expect(within(nav).getByRole('tab', { name: 'Execution logs' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: 'Execution logs' })).toBeInTheDocument();
   });

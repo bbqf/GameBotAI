@@ -1,6 +1,6 @@
 # Mobile UI Principles
 
-Last reviewed: 2026-12-02 (features 217, 215, 139, 140, 171, 173, 184, 185, 202, 204, 205, 210, and 212)
+Last reviewed: 2026-12-14 (features 230, 217, 215, 139, 140, 171, 173, 184, 185, 202, 204, 205, 210, and 212)
 
 Each UI feature must state its **phone support level** and follow these rules. Reviewers use the checklist at the end.
 
@@ -41,6 +41,11 @@ The level is the field `phone` in `src/types/navigation.ts`. A new area cannot c
 | Update | `full` |
 | Authoring | `desktop-only` |
 | Execution logs | `reduced` (the phone shows the standard log only) |
+| Game install (feature 230: the wizard, the sign-in step with the live screen, the risk warning, Advanced) | `full` |
+
+The Game install page opens from Settings on the desktop and from a row of More on the phone, with a back arrow. All
+parts are one column at 375 px, with controls of at least 44 px and no horizontal scroll. The phone cannot put a file into
+the package folder of the service computer, so a local install from Advanced needs files that are already in the folder.
 
 The value form of a parameter (feature 168) is a component, not an area. It works at 375 px: one column,
 controls of at least 44 px, no horizontal scroll, and an image grid that wraps. The parameter editor

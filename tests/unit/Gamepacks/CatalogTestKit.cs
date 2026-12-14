@@ -150,6 +150,13 @@ internal sealed class CatalogFixture {
     return this;
   }
 
+  /// <summary>Sets the member <c>gamePackages</c> of a gamepack that has a version already (feature 230).</summary>
+  public CatalogFixture WithGamePackages(string name, params object[] packages) {
+    var pack = _gamepacks.Cast<Dictionary<string, object>>().First(p => string.Equals((string)p["name"], name, StringComparison.OrdinalIgnoreCase));
+    pack["gamePackages"] = packages;
+    return this;
+  }
+
   public string IndexJson() => JsonSerializer.Serialize(new { formatVersion = 1, gamepacks = _gamepacks });
 
   public void WriteTo(string folder) {

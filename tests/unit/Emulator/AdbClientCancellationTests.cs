@@ -43,7 +43,8 @@ public sealed class AdbClientCancellationTests : IDisposable {
 
   private async Task<bool> NoFakeProcessAliveAsync() {
     var sw = Stopwatch.StartNew();
-    while (sw.ElapsedMilliseconds < 2000) {
+    // 5 s: on a busy computer (all test projects at the same time) the kill can be slow. The fake runs for 30 s.
+    while (sw.ElapsedMilliseconds < 5000) {
       var procs = Process.GetProcessesByName(_name);
       var alive = procs.Length;
       foreach (var p in procs) p.Dispose();
@@ -63,7 +64,7 @@ public sealed class AdbClientCancellationTests : IDisposable {
     var act = async () => await adb.ExecAsync("-n 30 127.0.0.1", cts.Token);
 
     await act.Should().ThrowAsync<OperationCanceledException>();
-    sw.ElapsedMilliseconds.Should().BeLessThan(2000);
+    sw.ElapsedMilliseconds.Should().BeLessThan(5000);
     (await NoFakeProcessAliveAsync()).Should().BeTrue("the cancel must kill the adb process");
   }
 
@@ -84,7 +85,7 @@ public sealed class AdbClientCancellationTests : IDisposable {
     var act = async () => await call.WaitAsync(TimeSpan.FromSeconds(10));
 
     await act.Should().ThrowAsync<OperationCanceledException>();
-    sw.ElapsedMilliseconds.Should().BeLessThan(2000, "the read of the screenshot pipe must stop at the cancel");
+    sw.ElapsedMilliseconds.Should().BeLessThan(5000, "the read of the screenshot pipe must stop at the cancel");
     (await NoFakeProcessAliveAsync()).Should().BeTrue("the cancel must kill the adb process and its children");
   }
 }

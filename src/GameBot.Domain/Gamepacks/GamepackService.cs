@@ -209,6 +209,7 @@ public sealed partial class GamepackService : IDisposable {
   private readonly GamepackApplier _applier;
   private readonly ILogger _logger;
   private readonly GamepackSignatureChecker? _signatureChecker;
+  private readonly Installs.ITrustedGameCertificateStore? _trustedCertificates;
 
   /// <summary>Creates the service.</summary>
   /// <param name="sequences">The sequence store.</param>
@@ -219,6 +220,7 @@ public sealed partial class GamepackService : IDisposable {
   /// <param name="applier">The apply path.</param>
   /// <param name="logger">The logger, or null.</param>
   /// <param name="signatureChecker">The signature checker, or null for no signature check (feature 146).</param>
+  /// <param name="trustedCertificates">The trusted game fingerprints, or null (feature 230).</param>
   public GamepackService(
       ISequenceRepository sequences,
       ICommandRepository commands,
@@ -227,7 +229,8 @@ public sealed partial class GamepackService : IDisposable {
       GamepackValidator validator,
       GamepackApplier applier,
       ILogger<GamepackService>? logger = null,
-      GamepackSignatureChecker? signatureChecker = null) {
+      GamepackSignatureChecker? signatureChecker = null,
+      Installs.ITrustedGameCertificateStore? trustedCertificates = null) {
     _sequences = sequences ?? throw new ArgumentNullException(nameof(sequences));
     _commands = commands ?? throw new ArgumentNullException(nameof(commands));
     _images = images ?? throw new ArgumentNullException(nameof(images));
@@ -236,6 +239,7 @@ public sealed partial class GamepackService : IDisposable {
     _applier = applier ?? throw new ArgumentNullException(nameof(applier));
     _logger = (ILogger?)logger ?? NullLogger.Instance;
     _signatureChecker = signatureChecker;
+    _trustedCertificates = trustedCertificates;
   }
 
   /// <inheritdoc />
@@ -370,6 +374,8 @@ public sealed partial class GamepackService : IDisposable {
         };
       }
 
+      RecordTrustedCertificates(parsed.File, signature?.Status.ToWire() ?? "not_checked", options.Origin ?? Installs.TrustedCertificateOrigins.File);
+
       return new GamepackInstallOutcome {
         Signature = signature,
         WouldInstallWithTakeOver = true,
@@ -472,6 +478,10 @@ public sealed partial class GamepackService : IDisposable {
         };
       }
 
+      // Feature 230: the kept file has no game fingerprints. The store brings back the entries of the restored version,
+      // with the signature status and the origin that they had.
+      RestoreTrustedCertificates(record.Name, check.Plan.Manifest.Version ?? string.Empty);
+
       return new GamepackRollbackOutcome {
         Status = GamepackRollbackStatus.RolledBack,
         Name = record.Name,
@@ -538,6 +548,16 @@ public sealed partial class GamepackService : IDisposable {
         }
         catch (Exception ex) when (ex is not OperationCanceledException) {
           LogRemovePreviousFailed(_logger, record.Name, ex);
+        }
+      }
+
+      // Feature 230: a removed gamepack gives no more trust to game certificates.
+      if (_trustedCertificates is not null) {
+        try {
+          _trustedCertificates.ReplaceForGamepack(record.Name, Array.Empty<Installs.TrustedGameCertificate>());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+          LogTrustedCertificatesNotSaved(_logger, record.Name, ex);
         }
       }
 
@@ -640,6 +660,31 @@ public sealed partial class GamepackService : IDisposable {
   private static bool IsEntryOf(KeyValuePair<string, OwnerEntry> pair, string type, string id) =>
     string.Equals(GamepackRegistry.TypeOfKey(pair.Key), type, StringComparison.OrdinalIgnoreCase)
     && string.Equals(pair.Value.Id, id, StringComparison.OrdinalIgnoreCase);
+
+  // Feature 230: replaces the trusted game fingerprints of the gamepack. A write error does not undo the apply.
+  private void RecordTrustedCertificates(GamepackFile file, string signatureStatus, string origin) {
+    if (_trustedCertificates is null || string.IsNullOrWhiteSpace(file.Manifest?.Name)) return;
+    try {
+      var entries = Installs.FileTrustedGameCertificateStore.EntriesFor(file, signatureStatus, origin, DateTimeOffset.UtcNow);
+      _trustedCertificates.ReplaceForGamepack(file.Manifest.Name, entries);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+      LogTrustedCertificatesNotSaved(_logger, file.Manifest.Name, ex);
+    }
+  }
+
+  private void RestoreTrustedCertificates(string gamepackName, string version) {
+    if (_trustedCertificates is null) return;
+    try {
+      _trustedCertificates.RestoreVersion(gamepackName, version);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+      LogTrustedCertificatesNotSaved(_logger, gamepackName, ex);
+    }
+  }
+
+  [LoggerMessage(EventId = 2301, Level = LogLevel.Warning, Message = "The trusted game fingerprints of the gamepack {GamepackName} could not be saved.")]
+  private static partial void LogTrustedCertificatesNotSaved(ILogger logger, string gamepackName, Exception exception);
 
   [LoggerMessage(EventId = 1491, Level = LogLevel.Warning, Message = "The kept previous file of the removed gamepack {GamepackName} could not be deleted. The record is removed.")]
   private static partial void LogRemovePreviousFailed(ILogger logger, string gamepackName, Exception exception);

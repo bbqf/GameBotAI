@@ -16,6 +16,9 @@ public static class GamepackObjectTypes {
 
   /// <summary>A seed queue template (feature 150). It is a problem type and a signature file type. It is not an owner type.</summary>
   public const string SeedTemplate = "seedTemplate";
+
+  /// <summary>A game entry with trusted certificate fingerprints (feature 230).</summary>
+  public const string Game = "game";
 }
 
 /// <summary>The problem categories.</summary>

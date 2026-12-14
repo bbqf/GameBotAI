@@ -7,6 +7,9 @@ public static class StandardLogKinds {
 
   /// <summary>One run of one queue. The page does not show it. The Monitor page reads it.</summary>
   public const string Queue = "queue";
+
+  /// <summary>One game install on one emulator (feature 230).</summary>
+  public const string Install = "install";
 }
 
 /// <summary>The values of <see cref="StandardLogEntry.Result"/>.</summary>

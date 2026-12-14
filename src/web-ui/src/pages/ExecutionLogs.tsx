@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   getExecutionLogSettings,
-  setExecutionLogSettings
+  setExecutionLogSettings,
+  type StandardLogKind
 } from '../services/executionLogsApi';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Button } from '../components/ui/Button';
@@ -34,6 +35,7 @@ export const ExecutionLogsPage: React.FC = () => {
   const [filterObjectName, setFilterObjectName] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterOrigin, setFilterOrigin] = useState('');
+  const [filterKind, setFilterKind] = useState<StandardLogKind>('sequence');
   const [timestampMode, setTimestampMode] = useState<TimestampMode>('exact');
 
   // The verbose log setting. Null while the page reads it.
@@ -104,6 +106,12 @@ export const ExecutionLogsPage: React.FC = () => {
         <option value="failure">Failed</option>
         <option value="goalReached">Goal reached</option>
       </select>
+      {(layout === 'phone' || tab === 'standard') && (
+        <select value={filterKind} onChange={(e) => setFilterKind(e.target.value as StandardLogKind)} aria-label="Kind">
+          <option value="sequence">Sequence runs</option>
+          <option value="install">Install</option>
+        </select>
+      )}
       <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} aria-label="Origin">
         <option value="">All runs</option>
         <option value={STEP_THROUGH_ORIGIN}>Step-through only</option>
@@ -141,6 +149,7 @@ export const ExecutionLogsPage: React.FC = () => {
           ? (
             <StandardLogView
               {...filters}
+              filterKind={filterKind}
               layout={phone ? 'phone' : 'desktop'}
               onOpenDetails={phone ? undefined : openDetails}
               refreshToken={refreshToken}

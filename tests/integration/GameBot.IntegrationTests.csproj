@@ -53,6 +53,11 @@
     <!-- Feature 148: the managed update fakes are shared with the unit tests. -->
     <Compile Include="..\unit\Gamepacks\Managed\FakeManagedQueueControl.cs" Link="Gamepacks\Managed\FakeManagedQueueControl.cs" />
     <Compile Include="..\unit\Gamepacks\Managed\ManagedTestRig.cs" Link="Gamepacks\Managed\ManagedTestRig.cs" />
+    <!-- Feature 230: the game install fakes are shared with the unit tests. -->
+    <Compile Include="..\unit\GameInstall\GameInstallTestKit.cs" Link="GameInstall\GameInstallTestKit.cs" />
+    <Compile Include="..\unit\Packages\TestPackageBuilder.cs" Link="Packages\TestPackageBuilder.cs" />
+    <Compile Include="..\unit\ApkPure\ApkPureTestAnswers.cs" Link="ApkPure\ApkPureTestAnswers.cs" />
+    <Compile Include="..\unit\ApkPure\FakeApkPureHttp.cs" Link="ApkPure\FakeApkPureHttp.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GameBot.Service\GameBot.Service.csproj" />

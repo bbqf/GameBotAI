@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   StandardLogEntryDto,
+  StandardLogKind,
   listStandardLogs
 } from '../services/executionLogsApi';
 import { Button } from '../components/ui/Button';
@@ -11,6 +12,7 @@ import {
   groupStandardLogs,
   standardDurationText,
   standardMessageText,
+  standardNameText,
   standardResultChip
 } from './standardLogGroups';
 import './SettingsPages.css';
@@ -19,8 +21,11 @@ const PAGE_SIZE = 50;
 const POLL_INTERVAL_MS = 2000;
 
 export const STANDARD_EMPTY_TEXT = 'No runs found for the current filters.';
+export const INSTALL_EMPTY_TEXT = 'No game installs found for the current filters.';
 
 export type StandardLogViewProps = {
+  /** Feature 230: 'sequence' (the default) or 'install'. */
+  filterKind?: StandardLogKind;
   filterTimestamp: string;
   filterObjectName: string;
   filterStatus: string;
@@ -35,6 +40,7 @@ export type StandardLogViewProps = {
 
 /** The standard log: one row for each sequence run, in one group for each queue. */
 export const StandardLogView: React.FC<StandardLogViewProps> = ({
+  filterKind = 'sequence',
   filterTimestamp,
   filterObjectName,
   filterStatus,
@@ -53,13 +59,14 @@ export const StandardLogView: React.FC<StandardLogViewProps> = ({
 
   const query = useMemo(
     () => ({
+      kind: filterKind,
       filterTimestamp: filterTimestamp.trim() || undefined,
       filterObjectName: filterObjectName.trim() || undefined,
       filterStatus: filterStatus.trim() || undefined,
       origin: filterOrigin || undefined,
       pageSize: PAGE_SIZE
     }),
-    [filterTimestamp, filterObjectName, filterStatus, filterOrigin]
+    [filterKind, filterTimestamp, filterObjectName, filterStatus, filterOrigin]
   );
 
   const load = useCallback(async (silent = false) => {
@@ -135,6 +142,8 @@ export const StandardLogView: React.FC<StandardLogViewProps> = ({
 
   const groups = useMemo(() => groupStandardLogs(items), [items]);
 
+  const installs = filterKind === 'install';
+
   const renderTime = (timestampUtc: string) =>
     timestampMode === 'exact' ? formatExactTime(timestampUtc) : formatRelativeTime(timestampUtc);
 
@@ -154,7 +163,7 @@ export const StandardLogView: React.FC<StandardLogViewProps> = ({
           <thead>
             <tr>
               <th>Started</th>
-              <th>Sequence</th>
+              <th>{installs ? 'Kind' : 'Sequence'}</th>
               <th>Ended</th>
               <th>Result</th>
               <th>Message</th>
@@ -169,7 +178,7 @@ export const StandardLogView: React.FC<StandardLogViewProps> = ({
               return (
                 <tr key={entry.id} className="execution-logs-row standard-log-row" data-result={entry.result}>
                   <td className="execution-logs-cell-timestamp">{renderTime(entry.startedAtUtc)}</td>
-                  <td className="execution-logs-cell-name" title={entry.sequenceName ?? ''}>{entry.sequenceName ?? ''}</td>
+                  <td className="execution-logs-cell-name" title={standardNameText(entry)}>{standardNameText(entry)}</td>
                   <td className="execution-logs-cell-timestamp">{entry.endedAtUtc ? renderTime(entry.endedAtUtc) : ''}</td>
                   <td className="execution-logs-cell-status"><StatusChip state={chip.state} text={chip.text} /></td>
                   <td className={`execution-logs-cell-info${failed ? ' execution-logs-cell-info--failed' : ''}`} title={message}>{message}</td>
@@ -204,7 +213,7 @@ export const StandardLogView: React.FC<StandardLogViewProps> = ({
           return (
             <li key={entry.id} className="standard-log-card" data-result={entry.result}>
               <div className="standard-log-card__line">
-                <span className="standard-log-card__name">{entry.sequenceName ?? ''}</span>
+                <span className="standard-log-card__name">{standardNameText(entry)}</span>
                 <StatusChip state={chip.state} text={chip.text} />
               </div>
               <div className="standard-log-card__meta">
@@ -225,7 +234,7 @@ export const StandardLogView: React.FC<StandardLogViewProps> = ({
     <section className={`standard-log standard-log--${layout}`} aria-label="Standard log">
       {error && <div className="form-error" role="alert">{error}</div>}
       {loading && <div className="form-hint">Loading the standard log...</div>}
-      {!loading && !error && items.length === 0 && <div className="form-hint">{STANDARD_EMPTY_TEXT}</div>}
+      {!loading && !error && items.length === 0 && <div className="form-hint">{installs ? INSTALL_EMPTY_TEXT : STANDARD_EMPTY_TEXT}</div>}
       {!loading && items.length > 0 && groups.map((group) => (layout === 'phone' ? renderPhoneGroup(group) : renderDesktopGroup(group)))}
       {!loading && nextCursor && (
         <div className="standard-log-more">

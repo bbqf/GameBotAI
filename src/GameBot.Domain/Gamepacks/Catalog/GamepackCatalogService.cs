@@ -16,7 +16,14 @@ public sealed record CatalogVersionItem(string Version, string Changelog, bool I
 /// <param name="Name">The gamepack name.</param>
 /// <param name="InstalledVersion">The installed version, or null.</param>
 /// <param name="Versions">The versions from new to old.</param>
-public sealed record CatalogListItem(string Name, string? InstalledVersion, IReadOnlyList<CatalogVersionItem> Versions);
+/// <param name="GamePackages">The Android package names of the games of the gamepack (feature 230).</param>
+public sealed record CatalogListItem(string Name, string? InstalledVersion, IReadOnlyList<CatalogVersionItem> Versions, IReadOnlyList<string>? GamePackages = null);
+
+/// <summary>A catalog gamepack that has a game package and is not installed at its newest version (feature 230, FR-039).</summary>
+/// <param name="Name">The gamepack name.</param>
+/// <param name="Version">The newest version in the catalog.</param>
+/// <param name="InstalledVersion">The installed version, or null.</param>
+public sealed record CatalogGamepackMatch(string Name, string Version, string? InstalledVersion);
 
 /// <summary>The file text and the optional signature text of one catalog version (feature 148).</summary>
 /// <param name="Name">The gamepack name of the entry.</param>
@@ -95,7 +102,7 @@ public sealed partial class GamepackCatalogService {
     var dryRun = options.DryRun;
     try {
       var fetched = await FetchCoreAsync(name, version, ct).ConfigureAwait(false);
-      var outcome = await _gamepacks.InstallAsync(fetched.FileText, options with { SignatureText = fetched.SignatureText }, ct).ConfigureAwait(false);
+      var outcome = await _gamepacks.InstallAsync(fetched.FileText, options with { SignatureText = fetched.SignatureText, Origin = Installs.TrustedCertificateOrigins.Catalog }, ct).ConfigureAwait(false);
       LogInstall(_logger, fetched.Name, fetched.Version, dryRun, outcome.Status.ToString());
       return outcome;
     }
@@ -141,6 +148,32 @@ public sealed partial class GamepackCatalogService {
     return new CatalogFetchResult(entry.Name, entry.Version, ToText(file), signatureText);
   }
 
+  /// <summary>
+  /// Feature 230 (FR-039): finds the catalog gamepack whose member gamePackages has the package, at its newest version,
+  /// when that version is not installed. Gives null when no gamepack agrees, or when the installed version is the newest.
+  /// A catalog that is not configured or not available throws <see cref="CatalogException"/>.
+  /// </summary>
+  /// <param name="packageName">The Android package name of the game.</param>
+  /// <param name="ct">The cancellation token.</param>
+  public async Task<CatalogGamepackMatch?> FindGamepackForPackageAsync(string packageName, CancellationToken ct = default) {
+    ArgumentException.ThrowIfNullOrWhiteSpace(packageName);
+    var entries = await ReadEntriesAsync(_factory.Create(), ct).ConfigureAwait(false);
+    var installed = _gamepacks.List().ToDictionary(g => g.Name, g => g.Version, GamepackNameRules.Comparer);
+    var newest = entries
+      .Where(e => e.GamePackages?.Contains(packageName, StringComparer.Ordinal) == true)
+      .GroupBy(e => e.Name, GamepackNameRules.Comparer)
+      .Select(g => g.OrderByDescending(e => e.ParsedVersion).First())
+      .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
+      .ToList();
+    foreach (var entry in newest) {
+      var current = installed.GetValueOrDefault(entry.Name);
+      var isOlder = current is null || (CatalogVersion.TryParse(current, out var parsed) ? parsed < entry.ParsedVersion : !string.Equals(current, entry.Version, StringComparison.Ordinal));
+      if (isOlder) return new CatalogGamepackMatch(entry.Name, entry.Version, current);
+    }
+
+    return null;
+  }
+
   private static async Task<IReadOnlyList<CatalogEntry>> ReadEntriesAsync(IGamepackCatalogSource source, CancellationToken ct) {
     var bytes = await source.ReadIndexAsync(ct).ConfigureAwait(false);
     return GamepackCatalogIndexParser.Parse(bytes);
@@ -154,7 +187,8 @@ public sealed partial class GamepackCatalogService {
     return entries.FirstOrDefault(e => GamepackNameRules.Comparer.Equals(e.Name, name) && e.ParsedVersion == wanted);
   }
 
-  private static CatalogListItem BuildItem(string name, IEnumerable<CatalogEntry> entries, string? installed) {
+  private static CatalogListItem BuildItem(string name, IEnumerable<CatalogEntry> source, string? installed) {
+    var entries = source.ToList();
     var hasInstalled = CatalogVersion.TryParse(installed, out var installedParsed);
     var versions = entries
       .OrderByDescending(e => e.ParsedVersion)
@@ -164,7 +198,8 @@ public sealed partial class GamepackCatalogService {
         return new CatalogVersionItem(e.Version, e.Changelog, isInstalled, newer);
       })
       .ToList();
-    return new CatalogListItem(name, installed, versions);
+    var packages = entries.SelectMany(e => e.GamePackages ?? []).Distinct(StringComparer.Ordinal).ToList();
+    return new CatalogListItem(name, installed, versions, packages);
   }
 
   private static void CheckHash(CatalogEntry entry, byte[] file) {

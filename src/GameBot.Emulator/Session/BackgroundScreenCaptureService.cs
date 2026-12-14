@@ -136,6 +136,29 @@ public sealed class BackgroundScreenCaptureService : IDisposable {
     return new ActivityLease(loop);
   }
 
+  /// <summary>
+  /// Tells whether a session has an open activity lease (feature 230). A sequence run or an open step-through holds a lease.
+  /// </summary>
+  /// <param name="sessionId">The session of the loop.</param>
+  /// <returns>True when the session has a loop with one or more open leases.</returns>
+  public bool HasActivity(string sessionId) =>
+    !string.IsNullOrWhiteSpace(sessionId) && _loops.TryGetValue(sessionId, out var loop) && loop.HasLease;
+
+  /// <summary>
+  /// Tells whether a session on the device has an open activity lease (feature 230). The game install uses it to refuse
+  /// an install on an emulator that a sequence run or a step-through uses.
+  /// </summary>
+  /// <param name="deviceSerial">The ADB serial. The compare ignores the case.</param>
+  /// <returns>True when a loop of the device has one or more open leases.</returns>
+  public bool HasActivityOnDevice(string deviceSerial) {
+    if (string.IsNullOrWhiteSpace(deviceSerial)) return false;
+    var serial = deviceSerial.Trim();
+    foreach (var loop in _loops.Values) {
+      if (loop.HasLease && string.Equals(loop.DeviceSerial, serial, StringComparison.OrdinalIgnoreCase)) return true;
+    }
+    return false;
+  }
+
   /// <summary>Returns the number of loops that capture now and the number of loops that are paused (feature 229).</summary>
   public (int Active, int Paused) CaptureLoopCounts {
     get {
@@ -345,6 +368,12 @@ internal sealed class SessionCaptureLoop : IDisposable {
     Interlocked.Exchange(ref _lastRequestTicks, Environment.TickCount64);
     Wake();
   }
+
+  /// <summary>The device serial of the loop (feature 230).</summary>
+  public string DeviceSerial => _deviceSerial;
+
+  /// <summary>True when one or more activity leases are open (feature 230).</summary>
+  public bool HasLease => Volatile.Read(ref _activityLeases) > 0;
 
   /// <summary>Opens an activity lease (feature 229). The loop does not pause while a lease is open.</summary>
   public void AddLease() {

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.android.vending" content-desc="" clickable="false" enabled="true" bounds="[0,0][1080,1920]">
+    <node index="0" text="Puzzles &amp; Survival" resource-id="" class="android.widget.TextView" package="com.android.vending" content-desc="" clickable="false" enabled="true" bounds="[200,300][900,360]" />
+    <node index="0" text="Not enough storage" resource-id="" class="android.widget.TextView" package="com.android.vending" content-desc="" clickable="false" enabled="true" bounds="[60,600][1020,660]" />
+    <node index="0" text="Install" resource-id="" class="android.widget.Button" package="com.android.vending" content-desc="" clickable="true" enabled="true" bounds="[60,700][1020,800]" />
+  </node>
+</hierarchy>

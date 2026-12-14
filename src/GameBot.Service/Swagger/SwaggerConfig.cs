@@ -154,6 +154,64 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
     ApplyCaptureStalenessDocs(operation, path, method, context);
     ApplySessionInputErrorDocs(operation, path, method, context);
     ApplyAuthExamples(operation, path, method, context);
+    ApplyGameInstallExamples(operation, path, method, context);
+  }
+
+  // Feature 230: game install in the emulator.
+
+  private const string ExampleFingerprint = "AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89";
+
+  private static OpenApiObject InstallSourceExample() => new() {
+    ["name"] = new OpenApiString("Own mirror"),
+    ["downloadUrl"] = new OpenApiString("https://files.example.org/game.apk"),
+    ["packageName"] = new OpenApiString("com.example.game"),
+    ["certificateSha256"] = new OpenApiString(ExampleFingerprint)
+  };
+
+  private static void ApplyGameInstallExamples(OpenApiOperation operation, string path, string method, OperationFilterContext context) {
+    var isSources = IsPath(path, ApiRoutes.InstallSources);
+    var isSource = IsPath(path, ApiRoutes.InstallSources + "/{id}");
+    if ((isSources && IsMethod(method, HttpMethods.Post)) || (isSource && IsMethod(method, HttpMethods.Put))) {
+      SetRequestExample(operation, InstallSourceExample(), context, typeof(GameBot.Domain.Installs.InstallSourceInput));
+      var saved = InstallSourceExample();
+      saved["id"] = new OpenApiString("src-1");
+      saved["createdAtUtc"] = new OpenApiString("2026-12-14T10:00:00Z");
+      saved["updatedAtUtc"] = new OpenApiString("2026-12-14T10:00:00Z");
+      SetResponseExample(operation, isSources ? "201" : "200", saved, context, typeof(GameBot.Domain.Installs.InstallSource));
+      return;
+    }
+    if (IsPath(path, ApiRoutes.PackageFiles) && IsMethod(method, HttpMethods.Get)) {
+      SetResponseExample(operation, "200", new OpenApiObject {
+        ["folder"] = new OpenApiString(@"C:\ProgramData\GameBot\packages"),
+        ["files"] = new OpenApiArray {
+          new OpenApiObject {
+            ["fileName"] = new OpenApiString("game-7.0.159.apkm"),
+            ["kind"] = new OpenApiString("apkm"),
+            ["sizeBytes"] = new OpenApiLong(524288000),
+            ["modifiedAtUtc"] = new OpenApiString("2026-12-14T10:00:00Z"),
+            ["packageName"] = new OpenApiString("com.example.game"),
+            ["versionName"] = new OpenApiString("7.0.159"),
+            ["versionCode"] = new OpenApiLong(70159)
+          }
+        }
+      }, context, typeof(GameBot.Service.Services.GameInstall.PackageFolderListing));
+      return;
+    }
+    if (!IsMethod(method, HttpMethods.Post)) return;
+    if (IsPath(path, ApiRoutes.Installs)) {
+      SetRequestExample(operation, new OpenApiObject {
+        ["gameId"] = new OpenApiString("game-1"),
+        ["instanceIndexes"] = new OpenApiArray { new OpenApiInteger(0), new OpenApiInteger(1) },
+        ["sourceType"] = new OpenApiString("googlePlay"),
+        ["timeoutMinutes"] = new OpenApiInteger(30)
+      }, context, typeof(GameBot.Service.Services.GameInstall.StartInstallRequest));
+    }
+    else if (IsPath(path, ApiRoutes.Installs + "/{id}/accept-risk")) {
+      SetRequestExample(operation, new OpenApiObject { ["acceptRisk"] = new OpenApiBoolean(true) }, context, typeof(AcceptRiskBody));
+    }
+    else if (IsPath(path, ApiRoutes.Installs + "/{id}/gamepack-decision")) {
+      SetRequestExample(operation, new OpenApiObject { ["getGamepack"] = new OpenApiBoolean(true) }, context, typeof(GamepackDecisionBody));
+    }
   }
 
   // ── Feature 106 (FR-020): capture staleness headers and device errors ───────────────────────
@@ -1345,7 +1403,14 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
         },
         ["sequences"] = new OpenApiArray(),
         ["commands"] = new OpenApiArray(),
-        ["images"] = new OpenApiArray()
+        ["images"] = new OpenApiArray(),
+        // Feature 230: the trusted signing certificates of the games of the gamepack. Optional.
+        ["games"] = new OpenApiArray {
+          new OpenApiObject {
+            ["packageName"] = new OpenApiString("com.example.game"),
+            ["trustedCertificateSha256"] = new OpenApiArray { new OpenApiString(ExampleFingerprint) }
+          }
+        }
       }, context, typeof(GameBot.Service.Endpoints.GamepacksEndpoints.GamepackInstallRequestBody));
       var gamepack = new OpenApiObject { ["name"] = new OpenApiString("demo-pack"), ["version"] = new OpenApiString("1.0.0") };
       SetResponseExample(operation, "200", new OpenApiObject {
@@ -1626,7 +1691,14 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
         },
         ["sequences"] = new OpenApiArray(),
         ["commands"] = new OpenApiArray(),
-        ["images"] = new OpenApiArray()
+        ["images"] = new OpenApiArray(),
+        // Feature 230: the trusted signing certificates of the games of the gamepack. Optional.
+        ["games"] = new OpenApiArray {
+          new OpenApiObject {
+            ["packageName"] = new OpenApiString("com.example.game"),
+            ["trustedCertificateSha256"] = new OpenApiArray { new OpenApiString(ExampleFingerprint) }
+          }
+        }
       }, context, typeof(GameBot.Service.Endpoints.GamepacksEndpoints.GamepackInstallRequestBody));
     }
     else {

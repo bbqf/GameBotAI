@@ -190,8 +190,13 @@ export const getExecutionSubtree = (executionId: string) =>
 /** Feature 228: the result of one sequence run in the standard log. */
 export type StandardLogResult = 'running' | 'success' | 'failure' | 'cancelled';
 
+/** Feature 230: the standard log has sequence runs and game installs. */
+export type StandardLogKind = 'sequence' | 'install';
+
 export type StandardLogEntryDto = {
   id: string;
+  /** Absent in answers of older services. Then the entry is a sequence run. */
+  kind?: StandardLogKind;
   /** Null for a direct run or a step-through run. */
   queueId?: string | null;
   queueName?: string | null;
@@ -214,6 +219,7 @@ export type StandardLogListResponseDto = {
 };
 
 export type ListStandardLogsRequest = {
+  kind?: StandardLogKind;
   filterTimestamp?: string;
   filterObjectName?: string;
   filterStatus?: string;
@@ -224,6 +230,7 @@ export type ListStandardLogsRequest = {
 
 const toStandardQueryString = (query: ListStandardLogsRequest): string => {
   const params = new URLSearchParams();
+  if (query.kind && query.kind !== 'sequence') params.set('kind', query.kind);
   if (query.filterTimestamp) params.set('filterTimestamp', query.filterTimestamp);
   if (query.filterObjectName) params.set('filterObjectName', query.filterObjectName);
   if (query.filterStatus) params.set('filterStatus', query.filterStatus);
