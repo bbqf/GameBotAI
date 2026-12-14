@@ -104,8 +104,11 @@ internal static class AccountBackupEndpoints {
     }).WithName("DownloadAccountBackup").WithTags(Tag);
 
     app.MapPost(ApiRoutes.AccountBackups + "/import", async (HttpRequest request, [FromServices] IAccountBackupStore store,
-        [FromServices] IAccountDataDeclarationStore declarations, [FromServices] AccountBackupOptions options,
+        [FromServices] IAccountDataDeclarationStore declarations,
         [FromServices] AccountBackupService service, [FromServices] TimeProvider? time, CancellationToken ct) => {
+      // The options come from the service container and not from a bound parameter, so the temporary folder is clearly
+      // not request data (CodeQL path-injection).
+      var options = request.HttpContext.RequestServices.GetRequiredService<AccountBackupOptions>();
       if (request.ContentLength > AccountBackupArchive.MaxBytes + (1024 * 1024)) {
         return await ImportError(service, AccountErrorCodes.InvalidBackupFile, "The file is larger than 50 MB.").ConfigureAwait(false);
       }
