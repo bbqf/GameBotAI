@@ -124,12 +124,12 @@ describe('Desktop Settings and Authoring sub-tabs (feature 205)', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('opens Execution logs from the Settings tab and shows 6 sub-tabs', () => {
+  it('opens Execution logs from the Settings tab and shows 8 sub-tabs', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
     const nav = screen.getByRole('navigation', { name: 'Settings Navigation' });
     const labels = within(nav).getAllByRole('tab').map((t) => t.textContent);
-    expect(labels).toEqual(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Game install', 'Update']);
+    expect(labels).toEqual(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Game install', 'Account backups', 'Update']);
     expect(within(nav).getByRole('tab', { name: 'Execution logs' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: 'Execution logs' })).toBeInTheDocument();
   });

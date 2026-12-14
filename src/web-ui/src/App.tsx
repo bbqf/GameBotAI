@@ -43,6 +43,7 @@ import { ALERTS_AREA_PATH, AlertsPage } from './pages/AlertsPage';
 import { UPDATE_AREA_PATH, UpdatePage } from './pages/UpdatePage';
 import { GAMEPACKS_AREA_PATH, GamepacksPage } from './pages/GamepacksPage';
 import { GAME_INSTALL_AREA_PATH, GameInstallPage } from './pages/GameInstallPage';
+import { ACCOUNT_BACKUPS_AREA_PATH, AccountBackupsPage } from './pages/AccountBackupsPage';
 import { MONITORING_AREA_PATH, MonitoringPage } from './pages/MonitoringPage';
 
 const legacyPathToTab = (pathname: string): { tab: AuthoringTab; create?: boolean; id?: string } | undefined => {
@@ -65,7 +66,7 @@ const legacyPathToTab = (pathname: string): { tab: AuthoringTab; create?: boolea
 const getInitialArea = (phone: boolean): NavigationAreaId => {
   const params = new URLSearchParams(window.location.search);
   const requested = params.get('area');
-  if (requested === 'configuration' || requested === 'execution' || requested === 'execution-logs' || requested === 'authoring' || requested === 'queues' || requested === 'alerts' || requested === 'notifications' || requested === 'update' || requested === 'gamepacks' || requested === 'game-install' || requested === 'monitoring' || requested === 'more') return requested;
+  if (requested === 'configuration' || requested === 'execution' || requested === 'execution-logs' || requested === 'authoring' || requested === 'queues' || requested === 'alerts' || requested === 'notifications' || requested === 'update' || requested === 'gamepacks' || requested === 'game-install' || requested === 'account-backups' || requested === 'monitoring' || requested === 'more') return requested;
   const path = window.location.pathname.toLowerCase();
   if (path.startsWith('/more')) return 'more';
   if (path.startsWith(CONFIGURATION_AREA_PATH)) return 'configuration';
@@ -75,6 +76,7 @@ const getInitialArea = (phone: boolean): NavigationAreaId => {
   if (path.startsWith(UPDATE_AREA_PATH)) return 'update';
   if (path.startsWith(GAMEPACKS_AREA_PATH)) return 'gamepacks';
   if (path.startsWith(GAME_INSTALL_AREA_PATH)) return 'game-install';
+  if (path.startsWith(ACCOUNT_BACKUPS_AREA_PATH)) return 'account-backups';
   if (path.startsWith(MONITORING_AREA_PATH)) return 'monitoring';
   if (path.startsWith(EXECUTION_AREA_PATH)) return 'execution';
   if (path.startsWith('/queues')) return 'queues';
@@ -373,6 +375,14 @@ export const App: React.FC = () => {
     </section>
   );
 
+  const renderAccountBackups = () => (
+    <section id="account-backups-panel" className="account-backups">
+      <ErrorBoundary>
+        <AccountBackupsPage />
+      </ErrorBoundary>
+    </section>
+  );
+
   const renderMonitoring = () => (
     <section id="monitoring-panel" className="monitoring">
       <ErrorBoundary>
@@ -406,6 +416,7 @@ export const App: React.FC = () => {
     if (activeArea === 'update') return renderUpdate();
     if (activeArea === 'gamepacks') return renderGamepacks();
     if (activeArea === 'game-install') return renderGameInstall();
+    if (activeArea === 'account-backups') return renderAccountBackups();
     if (activeArea === 'execution-logs') return renderExecutionLogs();
     return renderExecution();
   };

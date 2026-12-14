@@ -1,0 +1,80 @@
+/* Feature 231: the Account backups page. */
+
+.account-backups__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-4);
+  max-width: 960px;
+}
+
+.account-backups__title {
+  margin: 0 0 var(--gb-space-3);
+  font-size: 1.1rem;
+}
+
+.account-backups__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-1);
+  margin-bottom: var(--gb-space-3);
+}
+
+.account-backups__field select,
+.account-backups__field input,
+.account-backups__field textarea { max-width: 100%; }
+
+.account-backups__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gb-space-2);
+}
+
+.account-backups__hint { margin: 0 0 var(--gb-space-3); }
+.account-backups__warning { overflow-wrap: anywhere; }
+.account-backups__empty { margin: 0; }
+
+.account-backups__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gb-space-3);
+}
+
+.account-backups__import { position: relative; overflow: hidden; margin-bottom: var(--gb-space-3); cursor: pointer; }
+.account-backups__import input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+.account-backups-list__items { list-style: none; margin: 0; padding: 0; }
+
+.account-backups-list__item {
+  padding: var(--gb-space-3) 0;
+  border-top: 1px solid var(--gb-color-border, #ddd);
+}
+
+.account-backups-list__main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gb-space-1) var(--gb-space-3);
+  margin-bottom: var(--gb-space-2);
+}
+
+.account-backups-list__name { overflow-wrap: anywhere; }
+.account-backups-list__note { margin: 0 0 var(--gb-space-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.account-backups-list__restores { margin: 0 0 var(--gb-space-3); padding-inline-start: var(--gb-space-5); }
+.account-backups-list__edit textarea { width: 100%; min-height: 80px; }
+
+.account-backups-job__failed { color: var(--gb-color-danger, #c62828); }
+.account-backups-job__details { margin-top: var(--gb-space-3); }
+.account-backups-job__details summary { cursor: pointer; }
+.account-backups-job__text { overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .account-backups__content { max-width: none; }
+  .account-backups .ui-button,
+  .account-backups select,
+  .account-backups input[type='text'],
+  .account-backups-job__details summary { min-height: 44px; }
+  .account-backups__buttons .ui-button { flex: 1 1 100%; }
+  .account-backups__filters { flex-direction: column; align-items: stretch; }
+  .account-backups__import { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+  .account-backups-list__main { flex-direction: column; }
+}

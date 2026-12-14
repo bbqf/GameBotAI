@@ -53,7 +53,8 @@ internal static class GamepackServiceCollectionExtensions {
       sp.GetRequiredService<GamepackApplier>(),
       sp.GetService<ILogger<GamepackService>>(),
       sp.GetRequiredService<GamepackSignatureChecker>(),
-      sp.GetService<GameBot.Domain.Installs.ITrustedGameCertificateStore>()));
+      sp.GetService<GameBot.Domain.Installs.ITrustedGameCertificateStore>(),
+      sp.GetService<GameBot.Domain.AccountBackups.IAccountDataDeclarationStore>()));
     services.AddGamepackCatalog(dataRoot);
     return services.AddManagedGamepackUpdate(dataRoot);
   }

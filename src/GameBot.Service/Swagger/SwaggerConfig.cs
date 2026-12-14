@@ -155,6 +155,35 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
     ApplySessionInputErrorDocs(operation, path, method, context);
     ApplyAuthExamples(operation, path, method, context);
     ApplyGameInstallExamples(operation, path, method, context);
+    ApplyAccountBackupExamples(operation, path, method, context);
+  }
+
+  // Feature 231: game account backups.
+
+  private static void ApplyAccountBackupExamples(OpenApiOperation operation, string path, string method, OperationFilterContext context) {
+    if (!IsMethod(method, HttpMethods.Post)) return;
+    if (IsPath(path, ApiRoutes.AccountBackups + "/precheck")) {
+      SetRequestExample(operation, new OpenApiObject {
+        ["kind"] = new OpenApiString("restore"),
+        ["backupId"] = new OpenApiString("3f2a9c1d4b5e6f708192a3b4c5d6e7f8"),
+        ["instanceIndex"] = new OpenApiInteger(2)
+      }, context, typeof(GameBot.Service.Services.AccountBackups.PrecheckRequest));
+    }
+    else if (IsPath(path, ApiRoutes.AccountBackups)) {
+      SetRequestExample(operation, new OpenApiObject {
+        ["gameId"] = new OpenApiString("pns"),
+        ["instanceIndex"] = new OpenApiInteger(0),
+        ["name"] = new OpenApiString("Main account"),
+        ["confirmations"] = new OpenApiArray { new OpenApiString("rootRestart") }
+      }, context, typeof(GameBot.Service.Services.AccountBackups.StartBackupRequest));
+    }
+    else if (IsPath(path, ApiRoutes.AccountBackupRestores)) {
+      SetRequestExample(operation, new OpenApiObject {
+        ["backupId"] = new OpenApiString("3f2a9c1d4b5e6f708192a3b4c5d6e7f8"),
+        ["instanceIndex"] = new OpenApiInteger(2),
+        ["confirmations"] = new OpenApiArray { new OpenApiString("replaceAccount") }
+      }, context, typeof(GameBot.Service.Services.AccountBackups.StartRestoreRequest));
+    }
   }
 
   // Feature 230: game install in the emulator.

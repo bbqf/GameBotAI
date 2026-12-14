@@ -40,8 +40,8 @@ describe('navigationAreas phone support level', () => {
     expect(monitoring).toMatchObject({ label: 'Monitor', path: '/monitoring', order: 1, group: 'main', icon: 'monitor' });
   });
 
-  it('has 12 areas with the agreed labels, icons, and groups', () => {
-    expect(navigationAreas).toHaveLength(12);
+  it('has 13 areas with the agreed labels, icons, and groups', () => {
+    expect(navigationAreas).toHaveLength(13);
     expect(navigationAreas.map((a) => [a.id, a.label, a.icon, a.group])).toEqual([
       ['queues', 'Queues', 'queue', 'main'],
       ['monitoring', 'Monitor', 'monitor', 'main'],
@@ -53,6 +53,7 @@ describe('navigationAreas phone support level', () => {
       ['configuration', 'Configuration', 'settings', 'settings'],
       ['gamepacks', 'Gamepacks', 'gamepacks', 'settings'],
       ['game-install', 'Game install', 'download', 'settings'],
+      ['account-backups', 'Account backups', 'save', 'settings'],
       ['update', 'Update', 'update', 'settings'],
       ['more', 'More', 'more', 'settings']
     ]);
@@ -111,7 +112,7 @@ describe('navigation groups (feature 205)', () => {
 
   it('hasMoreBack is true only for the pages and notices that the More page lists', () => {
     const withBack = navigationAreas.filter((a) => hasMoreBack(a.id)).map((a) => a.id);
-    expect(withBack).toEqual(['authoring', 'execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'update']);
+    expect(withBack).toEqual(['authoring', 'execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update']);
   });
 
   it('desktopArea maps more to execution-logs and keeps any other area', () => {
@@ -121,12 +122,12 @@ describe('navigation groups (feature 205)', () => {
   });
 
   it('lists the Settings sub-tabs in order', () => {
-    expect(SETTINGS_SUB_TABS).toEqual(['execution-logs', 'notifications', 'execution', 'configuration', 'gamepacks', 'game-install', 'update']);
+    expect(SETTINGS_SUB_TABS).toEqual(['execution-logs', 'notifications', 'execution', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update']);
     expect(SETTINGS_FIRST).toBe('execution-logs');
   });
 
   it('lists the More rows in order', () => {
-    expect(MORE_ROWS).toEqual(['execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'update']);
+    expect(MORE_ROWS).toEqual(['execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update']);
     expect(MORE_DESKTOP_ONLY_ROWS).toEqual(['authoring']);
   });
 

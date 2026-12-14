@@ -504,6 +504,39 @@ A gamepack that the user imported from a file with no valid signature gives no t
 5. Sign the gamepack (see "Signed gamepacks"), and publish it in the catalog with `gamePackages` on the entry (see "Remote
    catalog").
 
+## Account data of a game
+
+Feature 231. A gamepack can tell the Account backups page which files hold the login data of a game account. GameBot copies
+these files for a backup and writes them for a restore. GameBot has a built-in declaration for Puzzles & Survival
+(`com.global.ztmslg`). A gamepack declaration replaces the built-in one for the same package.
+
+```json
+"games": [
+  {
+    "packageName": "com.global.ztmslg",
+    "accountData": {
+      "paths": [
+        { "location": "private", "path": "shared_prefs/RIVERSDK_LOGIN_SP_STORAGE.xml" },
+        { "location": "shared", "path": "files/river_sdk/river_login_cache_*", "optional": true }
+      ]
+    }
+  }
+]
+```
+
+- `location` is `private` (the private data folder `/data/data/<package>/`; GameBot needs root access to read it) or `shared`
+  (`/sdcard/Android/data/<package>/`).
+- `path` is relative to the folder of the location. It is a file, a folder that ends with `/` (all files in it and in its
+  sub-folders), or a file name pattern with `*` in the last part only.
+- The path rules: 1 to 200 characters; only letters, digits, `.`, `_`, `-`, and `/`, plus `*` in the last part; no `/` at the
+  start; no `..`; no empty part; no `\`.
+- `optional` (default `false`): a missing optional path gives no error. A backup with a missing required path fails with
+  "The game has no logged-in account on this emulator".
+- `paths` has 1 to 20 items. A `games` entry with `accountData` needs no `trustedCertificateSha256`.
+- A value that is not valid gives a `structure` problem, and the install is refused. The member is part of the content hash.
+- The install stores the declarations in `<data root>/config/account-data-declarations.json`. A rollback, a new version, and a
+  removal of the gamepack change or remove its declarations.
+
 ## Seed templates
 
 A seed template is a starting queue template that a gamepack gives to a new user. The file member `seedTemplates` is a list of

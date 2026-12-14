@@ -1,6 +1,6 @@
 import type { IconName } from '../components/ui/icons';
 
-export type NavigationAreaId = 'authoring' | 'queues' | 'monitoring' | 'configuration' | 'execution' | 'execution-logs' | 'alerts' | 'notifications' | 'update' | 'gamepacks' | 'game-install' | 'more';
+export type NavigationAreaId = 'authoring' | 'queues' | 'monitoring' | 'configuration' | 'execution' | 'execution-logs' | 'alerts' | 'notifications' | 'update' | 'gamepacks' | 'game-install' | 'account-backups' | 'more';
 
 /**
  * How much of an area works on a phone.
@@ -41,9 +41,11 @@ export const navigationAreas: NavigationArea[] = [
   { id: 'gamepacks', label: 'Gamepacks', path: '/gamepacks', order: 4, phone: 'full', icon: 'gamepacks', group: 'settings' },
   // Feature 230: install the game in an emulator.
   { id: 'game-install', label: 'Game install', path: '/game-install', order: 5, phone: 'full', icon: 'download', group: 'settings' },
-  { id: 'update', label: 'Update', path: '/update', order: 6, phone: 'full', icon: 'update', group: 'settings' },
+  // Feature 231: back up and restore the game accounts.
+  { id: 'account-backups', label: 'Account backups', path: '/account-backups', order: 6, phone: 'full', icon: 'save', group: 'settings' },
+  { id: 'update', label: 'Update', path: '/update', order: 7, phone: 'full', icon: 'update', group: 'settings' },
   // The More page exists on the phone only. The desktop shows the top tabs and the sub-tabs instead.
-  { id: 'more', label: 'More', path: '/more', order: 7, phone: 'full', icon: 'more', group: 'settings' }
+  { id: 'more', label: 'More', path: '/more', order: 8, phone: 'full', icon: 'more', group: 'settings' }
 ];
 
 /** True when the phone UI lists the area. */
@@ -76,13 +78,13 @@ export const PHONE_TABS: { id: PhoneTabId; label: string; icon: IconName }[] = [
 ];
 
 /** The pages under the Settings tab, in order. */
-export const SETTINGS_SUB_TABS: NavigationAreaId[] = ['execution-logs', 'notifications', 'execution', 'configuration', 'gamepacks', 'game-install', 'update'];
+export const SETTINGS_SUB_TABS: NavigationAreaId[] = ['execution-logs', 'notifications', 'execution', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update'];
 
 /** A click on the Settings tab opens this page. */
 export const SETTINGS_FIRST: NavigationAreaId = 'execution-logs';
 
 /** The rows of the More page that open a page. */
-export const MORE_ROWS: NavigationAreaId[] = ['execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'update'];
+export const MORE_ROWS: NavigationAreaId[] = ['execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update'];
 
 /** The dimmed rows of the More page (the areas that need a computer). */
 export const MORE_DESKTOP_ONLY_ROWS: NavigationAreaId[] = ['authoring'];
@@ -101,7 +103,7 @@ export const phoneTabOf = (area: NavigationAreaId): PhoneTabId => (
 
 /** True when the phone page of the area shows a back arrow to the More page. */
 export const hasMoreBack = (area: NavigationAreaId): boolean => (
-  area === 'configuration' || area === 'notifications' || area === 'gamepacks' || area === 'game-install' || area === 'update' || area === 'execution-logs' || area === 'authoring'
+  area === 'configuration' || area === 'notifications' || area === 'gamepacks' || area === 'game-install' || area === 'account-backups' || area === 'update' || area === 'execution-logs' || area === 'authoring'
 );
 
 /** The area that the desktop shows for a requested area. The desktop has no More page. */

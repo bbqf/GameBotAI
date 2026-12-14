@@ -210,6 +210,7 @@ public sealed partial class GamepackService : IDisposable {
   private readonly ILogger _logger;
   private readonly GamepackSignatureChecker? _signatureChecker;
   private readonly Installs.ITrustedGameCertificateStore? _trustedCertificates;
+  private readonly AccountBackups.IAccountDataDeclarationStore? _accountData;
 
   /// <summary>Creates the service.</summary>
   /// <param name="sequences">The sequence store.</param>
@@ -221,6 +222,7 @@ public sealed partial class GamepackService : IDisposable {
   /// <param name="logger">The logger, or null.</param>
   /// <param name="signatureChecker">The signature checker, or null for no signature check (feature 146).</param>
   /// <param name="trustedCertificates">The trusted game fingerprints, or null (feature 230).</param>
+  /// <param name="accountData">The account data declarations, or null (feature 231).</param>
   public GamepackService(
       ISequenceRepository sequences,
       ICommandRepository commands,
@@ -230,7 +232,8 @@ public sealed partial class GamepackService : IDisposable {
       GamepackApplier applier,
       ILogger<GamepackService>? logger = null,
       GamepackSignatureChecker? signatureChecker = null,
-      Installs.ITrustedGameCertificateStore? trustedCertificates = null) {
+      Installs.ITrustedGameCertificateStore? trustedCertificates = null,
+      AccountBackups.IAccountDataDeclarationStore? accountData = null) {
     _sequences = sequences ?? throw new ArgumentNullException(nameof(sequences));
     _commands = commands ?? throw new ArgumentNullException(nameof(commands));
     _images = images ?? throw new ArgumentNullException(nameof(images));
@@ -240,6 +243,7 @@ public sealed partial class GamepackService : IDisposable {
     _logger = (ILogger?)logger ?? NullLogger.Instance;
     _signatureChecker = signatureChecker;
     _trustedCertificates = trustedCertificates;
+    _accountData = accountData;
   }
 
   /// <inheritdoc />
@@ -375,6 +379,7 @@ public sealed partial class GamepackService : IDisposable {
       }
 
       RecordTrustedCertificates(parsed.File, signature?.Status.ToWire() ?? "not_checked", options.Origin ?? Installs.TrustedCertificateOrigins.File);
+      RecordAccountData(parsed.File);
 
       return new GamepackInstallOutcome {
         Signature = signature,
@@ -481,6 +486,7 @@ public sealed partial class GamepackService : IDisposable {
       // Feature 230: the kept file has no game fingerprints. The store brings back the entries of the restored version,
       // with the signature status and the origin that they had.
       RestoreTrustedCertificates(record.Name, check.Plan.Manifest.Version ?? string.Empty);
+      RestoreAccountData(record.Name, check.Plan.Manifest.Version ?? string.Empty);
 
       return new GamepackRollbackOutcome {
         Status = GamepackRollbackStatus.RolledBack,
@@ -558,6 +564,16 @@ public sealed partial class GamepackService : IDisposable {
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
           LogTrustedCertificatesNotSaved(_logger, record.Name, ex);
+        }
+      }
+
+      // Feature 231: a removed gamepack gives no more account data declarations.
+      if (_accountData is not null) {
+        try {
+          _accountData.ReplaceForGamepack(record.Name, Array.Empty<AccountBackups.AccountDataDeclaration>());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+          LogAccountDataNotSaved(_logger, record.Name, ex);
         }
       }
 
@@ -682,6 +698,30 @@ public sealed partial class GamepackService : IDisposable {
       LogTrustedCertificatesNotSaved(_logger, gamepackName, ex);
     }
   }
+
+  // Feature 231: replaces the account data declarations of the gamepack. A write error does not undo the apply.
+  private void RecordAccountData(GamepackFile file) {
+    if (_accountData is null || string.IsNullOrWhiteSpace(file.Manifest?.Name)) return;
+    try {
+      _accountData.ReplaceForGamepack(file.Manifest.Name, AccountBackups.FileAccountDataDeclarationStore.EntriesFor(file));
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+      LogAccountDataNotSaved(_logger, file.Manifest.Name, ex);
+    }
+  }
+
+  private void RestoreAccountData(string gamepackName, string version) {
+    if (_accountData is null) return;
+    try {
+      _accountData.RestoreVersion(gamepackName, version);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+      LogAccountDataNotSaved(_logger, gamepackName, ex);
+    }
+  }
+
+  [LoggerMessage(EventId = 2311, Level = LogLevel.Warning, Message = "The account data declarations of the gamepack {GamepackName} could not be saved.")]
+  private static partial void LogAccountDataNotSaved(ILogger logger, string gamepackName, Exception exception);
 
   [LoggerMessage(EventId = 2301, Level = LogLevel.Warning, Message = "The trusted game fingerprints of the gamepack {GamepackName} could not be saved.")]
   private static partial void LogTrustedCertificatesNotSaved(ILogger logger, string gamepackName, Exception exception);

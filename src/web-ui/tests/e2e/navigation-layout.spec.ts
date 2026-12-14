@@ -48,19 +48,19 @@ test.describe('Navigation layout (desktop)', () => {
     await expect(page.locator('header.ui-appbar').getByRole('status')).toHaveText('Connection lost');
   });
 
-  test('D-05, D-11, D-14: Settings opens Execution logs with 7 sub-tabs and one title', async ({ page }) => {
+  test('D-05, D-11, D-14: Settings opens Execution logs with 8 sub-tabs and one title', async ({ page }) => {
     await open(page);
 
     await topTab(page, 'Settings').click();
 
     const sub = page.getByRole('navigation', { name: 'Settings Navigation' });
     near((await sub.boundingBox())!.height, 44);
-    await expect(sub.getByRole('tab')).toHaveText(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Game install', 'Update']);
+    await expect(sub.getByRole('tab')).toHaveText(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Game install', 'Account backups', 'Update']);
     await expect(sub.getByRole('tab', { name: 'Execution logs' })).toHaveAttribute('aria-selected', 'true');
     await expect(titles(page)).toHaveText(['Execution logs']);
     await expect(topTab(page, 'Settings')).toHaveAttribute('aria-selected', 'true');
 
-    for (const [name, title] of [['Execution', 'Execution'], ['Configuration', 'Configuration'], ['Gamepacks', 'Gamepacks'], ['Game install', 'Game install'], ['Update', 'Update']]) {
+    for (const [name, title] of [['Execution', 'Execution'], ['Configuration', 'Configuration'], ['Gamepacks', 'Gamepacks'], ['Game install', 'Game install'], ['Account backups', 'Account backups'], ['Update', 'Update']]) {
       await sub.getByRole('tab', { name, exact: true }).click();
       await expect(sub.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(1);

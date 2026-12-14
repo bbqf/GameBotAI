@@ -40,6 +40,8 @@
     <Compile Include="..\unit\Gamepacks\Managed\ManagedTestRig.cs" Link="Gamepacks\Managed\ManagedTestRig.cs" />
     <!-- Feature 230: the game install fakes are shared with the unit tests. -->
     <Compile Include="..\unit\GameInstall\GameInstallTestKit.cs" Link="GameInstall\GameInstallTestKit.cs" />
+    <!-- Feature 231: the account backup fakes are shared with the unit tests. -->
+    <Compile Include="..\unit\AccountBackups\AccountBackupTestKit.cs" Link="AccountBackups\AccountBackupTestKit.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\GameBot.Service\GameBot.Service.csproj" />

@@ -56,4 +56,9 @@ internal static class ApiRoutes {
   internal const string InstallSources = Installs + "/sources";
   internal const string PackageFiles = Installs + "/package-files";
   internal const string TrustedGameCertificates = Installs + "/trusted-certificates";
+  // Feature 231: game account backups.
+  internal const string AccountBackups = Base + "/account-backups";
+  internal const string AccountBackupJobs = AccountBackups + "/jobs";
+  internal const string AccountBackupRestores = AccountBackups + "/restores";
+  internal const string AccountDataDeclarations = AccountBackups + "/declarations";
 }

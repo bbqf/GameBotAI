@@ -2,7 +2,7 @@
 
 **Feature Branch**: `231-game-account-backup`  
 **Created**: 2026-12-14  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "I want to be able to do backups and restores of the game accounts the bot automates. implement it in a possibly generic way, but for the only game that exists now - PNS. check the internet, how to do it, if you find no answer, I can help you later, I did it once manually, so I know it works, you just need to get a couple of files from the device. The backups have to be done per game and emulator, restores should work across emulators, i.e. copy of account information from one device to another."
 
 **Frame requirements**: The user is a player with no technical knowledge (same frame as feature 230). The user must not look for files on the emulator, and must not use a command line. The game is Puzzles & Survival ("PNS", package `com.global.ztmslg`), on LDPlayer instances that GameBot already controls.

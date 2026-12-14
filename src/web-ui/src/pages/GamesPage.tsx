@@ -8,6 +8,7 @@ import { DeleteReferences } from '../components/authoring/DeleteReferences';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
 import { useResetSignal } from '../hooks/useResetSignal';
 import { openAppPath } from '../lib/reload';
+import { listAccountDeclarations } from '../services/accountBackupsApi';
 
 type GameFormValue = {
   name: string;
@@ -46,6 +47,23 @@ export const GamesPage: React.FC<GamesPageProps> = ({ initialCreate, initialEdit
   const [filterName, setFilterName] = useState('');
   const [tableMessage, setTableMessage] = useState<string | undefined>(undefined);
   const [tableError, setTableError] = useState<string | undefined>(undefined);
+  // Feature 231: the packages that GameBot can back up. Null until the list is loaded.
+  const [accountPackages, setAccountPackages] = useState<Set<string> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listAccountDeclarations()
+      .then((items) => { if (!cancelled) setAccountPackages(new Set(items.map((d) => d.packageName))); })
+      .catch(() => { if (!cancelled) setAccountPackages(new Set()); });
+    return () => { cancelled = true; };
+  }, []);
+
+  /** FR-013, FR-061: null when the Backups action is available, else the reason. */
+  const backupsReason = (g: GameDto): string | null => {
+    if (!g.packageName?.trim()) return 'Set the package name of the game first.';
+    if (accountPackages !== null && !accountPackages.has(g.packageName.trim())) return 'GameBot does not know how to back up this game.';
+    return null;
+  };
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -215,7 +233,13 @@ export const GamesPage: React.FC<GamesPageProps> = ({ initialCreate, initialEdit
                 ? { id: 'install', label: 'Install', ariaLabel: `Install ${g.name}`, icon: 'download', onSelect: () => openAppPath(`/game-install?gameId=${encodeURIComponent(g.id)}`) }
                 : { id: 'install', label: 'Set the package name of the game first.', ariaLabel: `Install ${g.name}`, icon: 'download', disabled: true, onSelect: () => undefined }
             ],
-            menu: [{ id: 'delete', label: 'Delete', ariaLabel: `Delete ${g.name}`, icon: 'delete', tone: 'danger', onSelect: () => del.open({ id: g.id, name: g.name }) }],
+            menu: [
+              // Feature 231: open the Account backups page with this game.
+              backupsReason(g) === null
+                ? { id: 'backups', label: 'Backups', ariaLabel: `Backups of ${g.name}`, icon: 'save', onSelect: () => openAppPath(`/account-backups?gameId=${encodeURIComponent(g.id)}`) }
+                : { id: 'backups', label: backupsReason(g) as string, ariaLabel: `Backups of ${g.name}`, icon: 'save', disabled: true, onSelect: () => undefined },
+              { id: 'delete', label: 'Delete', ariaLabel: `Delete ${g.name}`, icon: 'delete', tone: 'danger', onSelect: () => del.open({ id: g.id, name: g.name }) }
+            ],
           })}
           state={listState}
         />
