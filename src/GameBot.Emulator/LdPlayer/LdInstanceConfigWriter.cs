@@ -7,25 +7,99 @@ using GameBot.Emulator.Adb;
 namespace GameBot.Emulator.LdPlayer;
 
 /// <summary>
-/// Writes the frame rate of one LDPlayer instance (feature 234, research.md R-004). <c>ldconsole modify</c> has no option
-/// for it, so the writer changes the key <c>basicSettings.fps</c> in the configuration file of a stopped instance. All
-/// other keys stay as they are.
+/// Writes values in the configuration file of a stopped LDPlayer instance (feature 234, research.md R-004).
+/// <c>ldconsole modify</c> has no option for the frame rate (<c>basicSettings.fps</c>) or for ADB debugging
+/// (<c>basicSettings.adbDebug</c>), so the writer changes these keys in the file. All other keys stay as they are.
 /// </summary>
-public static partial class LdInstanceConfigWriter {
-  [GeneratedRegex("(\"basicSettings\\.fps\"\\s*:\\s*)(-?\\d+)", RegexOptions.None, 1000)]
-  private static partial Regex FpsPattern();
+public static class LdInstanceConfigWriter {
+  /// <summary>The key of the frame rate.</summary>
+  public const string FrameRateKey = "basicSettings.fps";
+
+  /// <summary>
+  /// The key of ADB debugging. The value 1 is "open local connection". An instance from <c>ldconsole add</c> does not
+  /// have this key, and then LDPlayer does not open ADB. GameBot cannot control an instance without ADB.
+  /// </summary>
+  public const string AdbDebugKey = "basicSettings.adbDebug";
+
+  private static readonly JsonDocumentOptions ParseOptions = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
   /// <summary>Changes <c>basicSettings.fps</c> in the configuration file of an instance.</summary>
   /// <param name="ldPlayerFolder">The folder of <c>ldconsole.exe</c>.</param>
   /// <param name="index">The LDPlayer index.</param>
   /// <param name="fps">The new value.</param>
   /// <returns>True when the file has the new value. False when the file is missing, damaged, or locked. A damaged file stays as it is.</returns>
-  public static bool WriteFrameRate(string ldPlayerFolder, int index, int fps) {
+  public static bool WriteFrameRate(string ldPlayerFolder, int index, int fps) => WriteInt(ldPlayerFolder, index, FrameRateKey, fps);
+
+  /// <summary>Sets <c>basicSettings.adbDebug</c> to 1 when it has a different value or is missing.</summary>
+  /// <param name="ldPlayerFolder">The folder of <c>ldconsole.exe</c>.</param>
+  /// <param name="index">The LDPlayer index.</param>
+  /// <returns>True when the file has the value 1. False when the file is missing, damaged, or locked.</returns>
+  public static bool EnableAdbDebug(string ldPlayerFolder, int index) => WriteInt(ldPlayerFolder, index, AdbDebugKey, 1);
+
+  /// <summary>Tells if ADB debugging is on in the configuration file of an instance.</summary>
+  /// <param name="ldPlayerFolder">The folder of <c>ldconsole.exe</c>.</param>
+  /// <param name="index">The LDPlayer index.</param>
+  /// <returns>True when the value is not 0. False when the key is 0 or missing. Null when the file is missing or damaged.</returns>
+  public static bool? IsAdbDebugOn(string ldPlayerFolder, int index) {
+    var path = LdInstanceConfigReader.ConfigPath(ldPlayerFolder, index);
+    try {
+      if (!File.Exists(path)) return null;
+      using var doc = JsonDocument.Parse(File.ReadAllText(path), ParseOptions);
+      if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+      return doc.RootElement.TryGetProperty(AdbDebugKey, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number != 0;
+    }
+    catch (JsonException) {
+      return null;
+    }
+    catch (IOException) {
+      return null;
+    }
+    catch (UnauthorizedAccessException) {
+      return null;
+    }
+  }
+
+  /// <summary>Changes the frame rate in the text of a configuration file.</summary>
+  /// <param name="json">The file text.</param>
+  /// <param name="fps">The new value.</param>
+  /// <returns>The new text, or null when the text is not a JSON object.</returns>
+  public static string? ChangeFrameRate(string json, int fps) => ChangeInt(json, FrameRateKey, fps);
+
+  /// <summary>Changes a whole-number key in the text of a configuration file. A missing key is added.</summary>
+  /// <param name="json">The file text.</param>
+  /// <param name="key">The key, for example <c>basicSettings.fps</c>.</param>
+  /// <param name="value">The new value.</param>
+  /// <returns>The new text, or null when the text is not a JSON object.</returns>
+  public static string? ChangeInt(string json, string key, int value) {
+    ArgumentException.ThrowIfNullOrEmpty(key);
+    try {
+      var node = JsonNode.Parse(json, documentOptions: ParseOptions);
+      if (node is not JsonObject obj) return null;
+      var text = value.ToString(CultureInfo.InvariantCulture);
+      // Change only the number when the key is there, so the rest of the file stays as it is.
+      var pattern = new Regex("(\"" + Regex.Escape(key) + "\"\\s*:\\s*)(-?\\d+)", RegexOptions.None, TimeSpan.FromSeconds(1));
+      if (obj.ContainsKey(key) && pattern.IsMatch(json)) {
+        return pattern.Replace(json, m => m.Groups[1].Value + text, 1);
+      }
+      obj[key] = value;
+      var encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+      using var stream = new MemoryStream();
+      using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true, IndentSize = 4, Encoder = encoder })) {
+        obj.WriteTo(writer);
+      }
+      return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+    }
+    catch (JsonException) {
+      return null;
+    }
+  }
+
+  private static bool WriteInt(string ldPlayerFolder, int index, string key, int value) {
     var path = LdInstanceConfigReader.ConfigPath(ldPlayerFolder, index);
     try {
       if (!File.Exists(path)) return false;
       var text = File.ReadAllText(path);
-      var updated = ChangeFrameRate(text, fps);
+      var updated = ChangeInt(text, key, value);
       if (updated is null) return false;
       if (updated != text) {
         var temp = path + ".gamebot.tmp";
@@ -39,32 +113,6 @@ public static partial class LdInstanceConfigWriter {
     }
     catch (UnauthorizedAccessException) {
       return false;
-    }
-  }
-
-  /// <summary>Changes the frame rate in the text of a configuration file.</summary>
-  /// <param name="json">The file text.</param>
-  /// <param name="fps">The new value.</param>
-  /// <returns>The new text, or null when the text is not a JSON object.</returns>
-  public static string? ChangeFrameRate(string json, int fps) {
-    try {
-      var node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-      if (node is not JsonObject obj) return null;
-      var value = fps.ToString(CultureInfo.InvariantCulture);
-      var pattern = FpsPattern();
-      if (obj.ContainsKey("basicSettings.fps") && pattern.IsMatch(json)) {
-        return pattern.Replace(json, m => m.Groups[1].Value + value, 1);
-      }
-      obj["basicSettings.fps"] = fps;
-      var options = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-      using var stream = new MemoryStream();
-      using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true, IndentSize = 4, Encoder = options.Encoder })) {
-        obj.WriteTo(writer);
-      }
-      return System.Text.Encoding.UTF8.GetString(stream.ToArray());
-    }
-    catch (JsonException) {
-      return null;
     }
   }
 }

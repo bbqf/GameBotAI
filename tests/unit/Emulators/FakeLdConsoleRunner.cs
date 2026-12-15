@@ -11,6 +11,8 @@ internal sealed class FakeLdConsoleRunner : ILdConsoleRunner {
   public bool IgnoreAdd { get; set; }
   /// <summary>Called for each modify command: index and options.</summary>
   public Action<int, string>? OnModify { get; set; }
+  /// <summary>Called after add or copy with the new index.</summary>
+  public Action<int>? OnAdd { get; set; }
 
   public Task<(int ExitCode, string StdOut, string StdErr)> RunAsync(string arguments, CancellationToken ct = default) {
     Calls.Add(arguments);
@@ -33,13 +35,14 @@ internal sealed class FakeLdConsoleRunner : ILdConsoleRunner {
         if (i >= 0) Instances[i] = Instances[i] with { Running = true };
         return Ok(string.Empty);
       }
-      case "add": {
-        if (!IgnoreAdd) Instances.Add((NextIndex(), NameOf(arguments), false));
-        return Ok(string.Empty);
-      }
+      case "add":
       case "copy": {
-        if (!IgnoreAdd) Instances.Add((NextIndex(), NameOf(arguments), false));
-        return Ok(string.Empty);
+        // The real tool gives the index of the new instance as the exit code (LDPlayer 9).
+        var index = NextIndex();
+        if (IgnoreAdd) return Ok(string.Empty);
+        Instances.Add((index, NameOf(arguments), false));
+        OnAdd?.Invoke(index);
+        return Task.FromResult((index, string.Empty, string.Empty));
       }
       case "remove": {
         if (!IgnoreRemove) Instances.RemoveAll(x => x.Index == IndexOf(arguments));
@@ -65,7 +68,7 @@ internal sealed class FakeLdConsoleRunner : ILdConsoleRunner {
     return null;
   }
 
-  private int NextIndex() => Instances.Count == 0 ? 0 : Enumerable.Range(0, 256).First(n => Instances.All(i => i.Index != n));
+  private int NextIndex() => Enumerable.Range(0, 256).First(n => Instances.All(i => i.Index != n));
 
   private static int IndexOf(string arguments) {
     var at = arguments.IndexOf("--index ", StringComparison.Ordinal);

@@ -105,6 +105,7 @@ public sealed class LdPlayerEmulatorProvider : IEmulatorProvider {
     ArgumentNullException.ThrowIfNull(instance);
     if (_client is null) return false;
     try {
+      await EnableAdbBeforeStartAsync(instance, ct).ConfigureAwait(false);
       var (code, _, _) = await _client.LaunchAsync(instance.Name, instance.Index, ct).ConfigureAwait(false);
       return code == 0;
     }
@@ -250,17 +251,34 @@ public sealed class LdPlayerEmulatorProvider : IEmulatorProvider {
     return list.FirstOrDefault(i => string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase))?.Index;
   }
 
+  /// <summary>
+  /// Turns ADB debugging on in the configuration file of a stopped instance. LDPlayer reads the file at the start.
+  /// Without ADB, GameBot cannot control the instance, and a wait for the device runs to its time limit.
+  /// </summary>
+  private async Task EnableAdbBeforeStartAsync(EmulatorInstanceRef instance, CancellationToken ct) {
+    if (_folder is null) return;
+    var index = instance.Index ?? await IndexOfNameAsync(instance.Name, ct).ConfigureAwait(false);
+    if (index is not int i || LdInstanceConfigWriter.IsAdbDebugOn(_folder, i) != false) return;
+    // Do not write the file of a running instance: LDPlayer writes it too.
+    if (await GetRunStateAsync(EmulatorInstanceRef.ByIndex(TypeId, i), ct).ConfigureAwait(false) != EmulatorRunState.Stopped) return;
+    LdInstanceConfigWriter.EnableAdbDebug(_folder, i);
+  }
+
   private async Task<EmulatorCreateResult> AddInstanceAsync(string name, Func<CancellationToken, Task<(int ExitCode, string StdOut, string StdErr)>> run, CancellationToken ct) {
     if (_client is null) return new EmulatorCreateResult(null, EmulatorErrorCodes.NotAvailable);
     try {
       var before = (await _client.ListInstancesAsync(ct).ConfigureAwait(false)).Select(i => i.Index).ToHashSet();
+      // LDPlayer 9 gives the index of the new instance as the exit code of add and copy, not 0. Thus the list, and not
+      // the exit code, tells if the instance was made.
       var (code, _, _) = await run(ct).ConfigureAwait(false);
-      if (code != 0) return new EmulatorCreateResult(null, EmulatorErrorCodes.CommandFailed, "the tool ended with an error");
       var after = await _client.ListInstancesAsync(ct).ConfigureAwait(false);
       var created = after.FirstOrDefault(i => !before.Contains(i.Index) && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));
-      return created is null
-        ? new EmulatorCreateResult(null, EmulatorErrorCodes.CommandFailed, "the new instance is not in the list")
-        : new EmulatorCreateResult(created.Index);
+      if (created is null) {
+        return new EmulatorCreateResult(null, EmulatorErrorCodes.CommandFailed, "the new instance is not in the list (exit code " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")");
+      }
+      // A new instance has no ADB key. A failure here is not fatal: the next start tries again.
+      if (_folder is not null) LdInstanceConfigWriter.EnableAdbDebug(_folder, created.Index);
+      return new EmulatorCreateResult(created.Index);
     }
     catch (Exception ex) when (IsProcessFault(ex)) {
       return new EmulatorCreateResult(null, EmulatorErrorCodes.CommandFailed, ex.GetType().Name);
