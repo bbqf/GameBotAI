@@ -2,7 +2,7 @@
 
 **Feature Branch**: `232-transparent-capture-retry`  
 **Created**: 2026-12-15  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "Discard a fully transparent emulator capture and capture again (B-052). Issue #462: a screenshot is sometimes a fully transparent frame, and every condition then scores 0. Treat a fully transparent capture as no capture. Do not report a score of 0 for it. Closes #462."
 
 ## Background

@@ -192,6 +192,18 @@ internal sealed class ExecutionLogWaitForImageDetailAttributesDto {
   /// <summary><c>stale_frame</c> when the step timed out on a stale frame (feature 197). Omitted from the JSON when null.</summary>
   [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
   public string? StaleReason { get; init; }
+
+  /// <summary><c>capture_transparent</c> when transparent captures occurred in the step (feature 232). Omitted from the JSON when null.</summary>
+  [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+  public string? CaptureEvent { get; init; }
+
+  /// <summary>The count of transparent captures in the step (feature 232). Omitted from the JSON when null.</summary>
+  [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+  public int? TransparentCaptureCount { get; init; }
+
+  /// <summary>The time that the frame gate waited because of transparent captures (feature 232). Omitted from the JSON when null.</summary>
+  [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+  public long? TransparentWaitMs { get; init; }
 }
 
 internal sealed class AuthoringDeepLinkDto {

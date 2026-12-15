@@ -343,6 +343,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
       (condition, token) => reader.ReadAsync(condition, session, token)));
   }
 
+  /// <summary>The value of the step attribute <c>captureEvent</c> when transparent captures occurred (feature 232).</summary>
+  internal const string TransparentCaptureEvent = "capture_transparent";
+
   /// <summary>
   /// Feature 197: makes the frame freshness gate of this run ambient. A run gets a gate when it is not a
   /// dry-run, a session is known, and the capture service is available. The limit is
@@ -359,7 +362,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     GameBot.Domain.Sessions.FrameReadScope? scope = null;
     // The capture loop stamps each frame with the system clock, so the gate uses the system clock too.
     scope = new GameBot.Domain.Sessions.FrameReadScope(maxAgeMs, TimeProvider.System,
-      token => WaitForFreshFrameAsync(() => captureService.GetCachedFrame(resolved), scope!, intervalMs, token));
+      token => WaitForFreshFrameAsync(() => captureService.GetCachedFrame(resolved), scope!, intervalMs, token),
+      () => captureService.GetTransparentState(resolved),
+      options.TransparentWaitMs);
     // Feature 223: the start of the run is the first not-before time.
     scope.MarkStepEnded();
     return GameBot.Domain.Sessions.FrameReadScope.Push(scope);
@@ -376,21 +381,56 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
   /// <param name="scope">The frame gate of the run.</param>
   /// <param name="intervalMs">The capture interval, in milliseconds.</param>
   /// <param name="ct">Cancellation token.</param>
+  /// <param name="transparentState">
+  /// Feature 232: gives the transparent capture data of the session. It is a test seam. When it is null, the
+  /// function of the scope is used. A transparent capture after the frame (or with no frame) extends the wait to
+  /// <c>max(MaxAgeMs, TransparentWaitMs)</c>. At the end, the scope has <c>TransparentBlocked = true</c> and the
+  /// result is false. <c>TransparentWaitMs = 0</c> ends the wait at once.
+  /// </param>
   [System.Runtime.Versioning.SupportedOSPlatform("windows")]
   internal static async Task<bool> WaitForFreshFrameAsync(
       Func<GameBot.Domain.Sessions.CachedFrame?> frameSource,
       GameBot.Domain.Sessions.FrameReadScope scope,
       int intervalMs,
-      CancellationToken ct) {
+      CancellationToken ct,
+      Func<GameBot.Domain.Sessions.TransparentCaptureState?>? transparentState = null) {
+    scope.TransparentBlocked = false;
+    var stateSource = transparentState ?? scope.CurrentTransparentState;
     var start = scope.Clock.GetUtcNow();
+    DateTimeOffset? previousNow = null;
+    var previousTransparent = false;
     while (true) {
       var frame = frameSource();
-      if (frame is null) return true;
       var now = scope.Clock.GetUtcNow();
-      var info = GameBot.Domain.Sessions.FrameFreshness.Describe(frame, now, scope.MaxAgeMs);
-      if (!info.Stale && !scope.IsBeforeNotBefore(info)) return true;
-      scope.LastRead = info;
-      if ((now - start).TotalMilliseconds >= scope.MaxAgeMs) return false;
+      // The time between two checks counts as transparent wait when the earlier check saw a transparent capture.
+      if (previousTransparent && previousNow is { } before) scope.AddTransparentWait((long)(now - before).TotalMilliseconds);
+      var transparentNewer = stateSource()?.IsNewerThan(frame) == true;
+      previousNow = now;
+      previousTransparent = transparentNewer;
+      if (frame is null) {
+        if (!transparentNewer) return true;
+      }
+      else {
+        var info = GameBot.Domain.Sessions.FrameFreshness.Describe(frame, now, scope.MaxAgeMs);
+        if (!info.Stale && !scope.IsBeforeNotBefore(info)) return true;
+        scope.LastRead = info;
+      }
+
+      double limitMs = scope.MaxAgeMs;
+      if (transparentNewer) {
+        limitMs = scope.TransparentWaitMs == 0 ? 0 : Math.Max(scope.MaxAgeMs, scope.TransparentWaitMs);
+      }
+
+      if ((now - start).TotalMilliseconds >= limitMs) {
+        if (transparentNewer) {
+          // Feature 232: no normal frame came in the limit. With no frame, the message has no frame data.
+          if (frame is null) scope.LastRead = null;
+          scope.TransparentBlocked = true;
+        }
+
+        return false;
+      }
+
       await Task.Delay(TimeSpan.FromMilliseconds(Math.Max(50, intervalMs)), scope.Clock, ct).ConfigureAwait(false);
     }
   }
@@ -671,6 +711,10 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
           ["passCount"] = waitDetails?.PassCount,
           ["stalePassCount"] = waitDetails?.StalePassCount,
           ["staleReason"] = waitDetails?.StaleReason,
+          // Feature 232: the transparent captures of the step. Each is null when no transparent capture occurred.
+          ["captureEvent"] = step.TransparentCaptureCount is > 0 ? TransparentCaptureEvent : null,
+          ["transparentCaptureCount"] = step.TransparentCaptureCount,
+          ["transparentWaitMs"] = step.TransparentWaitMs,
           // Feature 181: the matched image of an image check. Both are null when no image matched.
           ["matchedImageId"] = waitDetails?.MatchedImageId ?? step.MatchedImageId,
           ["matchedImageConfidence"] = waitDetails?.MatchedImageId is not null
@@ -700,7 +744,10 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
           ["sequenceLabel"] = sequenceName,
           ["stepId"] = trace.StepId,
           ["stepLabel"] = trace.StepLabel ?? trace.StepId,
-          ["conditionTrace"] = trace.Trace
+          ["conditionTrace"] = trace.Trace,
+          ["captureEvent"] = trace.TransparentCaptureCount is > 0 ? TransparentCaptureEvent : null,
+          ["transparentCaptureCount"] = trace.TransparentCaptureCount,
+          ["transparentWaitMs"] = trace.TransparentWaitMs
         },
         "normal"));
     }

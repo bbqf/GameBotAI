@@ -57,6 +57,8 @@
     <Compile Include="..\unit\GameInstall\GameInstallTestKit.cs" Link="GameInstall\GameInstallTestKit.cs" />
     <!-- Feature 231: the account backup fakes are shared with the unit tests. -->
     <Compile Include="..\unit\AccountBackups\AccountBackupTestKit.cs" Link="AccountBackups\AccountBackupTestKit.cs" />
+    <!-- Feature 232: the transparent PNG factory is shared with the unit tests. -->
+    <Compile Include="..\unit\Helpers\TransparentPngFactory.cs" Link="Helpers\TransparentPngFactory.cs" />
     <Compile Include="..\unit\Packages\TestPackageBuilder.cs" Link="Packages\TestPackageBuilder.cs" />
     <Compile Include="..\unit\ApkPure\ApkPureTestAnswers.cs" Link="ApkPure\ApkPureTestAnswers.cs" />
     <Compile Include="..\unit\ApkPure\FakeApkPureHttp.cs" Link="ApkPure\FakeApkPureHttp.cs" />

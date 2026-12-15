@@ -42,6 +42,18 @@ public sealed class DeviceLivenessOptions {
   /// <summary>Minimum of <see cref="FrameMaxAgeMs"/>.</summary>
   public const int MinFrameMaxAgeMs = 1000;
 
+  /// <summary>Minimum of <see cref="TransparentWaitMs"/>.</summary>
+  public const int MinTransparentWaitMs = 0;
+
+  /// <summary>Maximum of <see cref="TransparentWaitMs"/>.</summary>
+  public const int MaxTransparentWaitMs = 60000;
+
+  /// <summary>
+  /// The longest time that a step or a screenshot endpoint waits for a normal frame while the newest captures are
+  /// fully transparent (feature 232). 0 turns off the wait. Range 0 to 60000. Default 10000 (10 s).
+  /// </summary>
+  public int TransparentWaitMs { get; set; } = 10000;
+
   /// <summary>
   /// A step does not use a frame that is older than <c>max(FrameMaxAgeMs, 2 × capture interval)</c>
   /// (feature 197). It is also the longest time of a stale repeat run of the capture loop. Default 5000 (5 s).
@@ -113,6 +125,7 @@ public sealed class DeviceLivenessOptions {
     AlertAfterMs = Math.Max(MinAlertAfterMs, AlertAfterMs),
     RecoveryStaggerMs = Math.Max(MinRecoveryStaggerMs, RecoveryStaggerMs),
     RebootReadyTimeoutMs = Math.Max(MinRebootReadyTimeoutMs, RebootReadyTimeoutMs),
-    FrameMaxAgeMs = Math.Max(MinFrameMaxAgeMs, FrameMaxAgeMs)
+    FrameMaxAgeMs = Math.Max(MinFrameMaxAgeMs, FrameMaxAgeMs),
+    TransparentWaitMs = Math.Clamp(TransparentWaitMs, MinTransparentWaitMs, MaxTransparentWaitMs)
   };
 }

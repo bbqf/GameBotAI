@@ -264,7 +264,10 @@ internal static class ExecutionLogsEndpoints {
           BestScore = node.DetailAttributes.BestScore,
           PassCount = node.DetailAttributes.PassCount,
           StalePassCount = node.DetailAttributes.StalePassCount,
-          StaleReason = node.DetailAttributes.StaleReason
+          StaleReason = node.DetailAttributes.StaleReason,
+          CaptureEvent = node.DetailAttributes.CaptureEvent,
+          TransparentCaptureCount = node.DetailAttributes.TransparentCaptureCount,
+          TransparentWaitMs = node.DetailAttributes.TransparentWaitMs
         },
       ConditionTrace = node.ConditionTrace is null
         ? null
@@ -339,7 +342,10 @@ internal static class ExecutionLogsEndpoints {
             BestScore = step.DetailAttributes.BestScore,
             PassCount = step.DetailAttributes.PassCount,
             StalePassCount = step.DetailAttributes.StalePassCount,
-            StaleReason = step.DetailAttributes.StaleReason
+            StaleReason = step.DetailAttributes.StaleReason,
+            CaptureEvent = step.DetailAttributes.CaptureEvent,
+            TransparentCaptureCount = step.DetailAttributes.TransparentCaptureCount,
+            TransparentWaitMs = step.DetailAttributes.TransparentWaitMs
           },
         DeepLink = new AuthoringDeepLinkDto {
           SequenceId = step.DeepLink.SequenceId,

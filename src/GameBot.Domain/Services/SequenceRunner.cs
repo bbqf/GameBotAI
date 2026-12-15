@@ -1244,7 +1244,7 @@ namespace GameBot.Domain.Services {
 
         LogWaitForImageTimeout(sequenceId, stepKey, detectionTarget, absentPoll, ImageDetectionPassScope.Current?.LastPass);
         detail.ExitCondition = "timeout_elapsed";
-        detail.StaleReason = StaleReasonOf(ImageDetectionPassScope.Current?.LastPass);
+        detail.StaleReason = TimeoutStaleReason(ImageDetectionPassScope.Current?.LastPass);
         return new WaitForImageStepOutcome("timeout_elapsed", detail);
       }
 
@@ -1267,7 +1267,7 @@ namespace GameBot.Domain.Services {
 
       LogWaitForImageTimeout(sequenceId, stepKey, detectionTarget, presentPoll, ImageDetectionPassScope.Current?.LastPass);
       detail.ExitCondition = "timeout_elapsed";
-      detail.StaleReason = StaleReasonOf(ImageDetectionPassScope.Current?.LastPass);
+      detail.StaleReason = TimeoutStaleReason(ImageDetectionPassScope.Current?.LastPass);
       return new WaitForImageStepOutcome("timeout_elapsed", detail);
     }
 
@@ -1279,8 +1279,22 @@ namespace GameBot.Domain.Services {
     /// <summary>The value of <c>staleReason</c> (feature 197): <c>stale_frame</c> when the last pass was on a stale frame.</summary>
     internal const string StaleFrameReason = "stale_frame";
 
+    /// <summary>The value of <c>staleReason</c> (feature 232): <c>capture_transparent</c> when the step saw transparent captures and the last pass had no usable frame.</summary>
+    internal const string CaptureTransparentReason = "capture_transparent";
+
     private static string? StaleReasonOf(ImageDetectionPass? lastPass) =>
       lastPass?.Frame is { Stale: true } ? StaleFrameReason : null;
+
+    // Feature 232 (research R-006): at the timeout of a wait step, a transparent period that the step saw
+    // gives the reason capture_transparent when the last pass had no usable frame. The deadline does not change.
+    private static string? TimeoutStaleReason(ImageDetectionPass? lastPass) {
+      var noUsableFrame = lastPass is null || !lastPass.FrameAvailable || lastPass.Frame is { Stale: true };
+      if (noUsableFrame && GameBot.Domain.Sessions.FrameReadScope.Current?.TransparentCountSinceStepEnd > 0) {
+        return CaptureTransparentReason;
+      }
+
+      return StaleReasonOf(lastPass);
+    }
 
     /// <summary>True when the last pass that the evaluator wrote was on a stale frame (feature 197).</summary>
     private static bool LastPassWasStale() =>
@@ -3021,9 +3035,19 @@ namespace GameBot.Domain.Services {
     /// the frame gate.
     /// </summary>
     private void Record(StepResult step) {
+      // Feature 232: the transparent captures of the step go into its record, before the step end is marked.
+      var transparency = TakeTransparency();
+      if (transparency.Count > 0) {
+        step.TransparentCaptureCount = transparency.Count;
+        step.TransparentWaitMs = transparency.WaitMs;
+      }
+
       _steps.Add(step);
       GameBot.Domain.Sessions.FrameReadScope.Current?.MarkStepEnded();
     }
+
+    private static (int Count, long WaitMs) TakeTransparency() =>
+      GameBot.Domain.Sessions.FrameReadScope.Current?.TakeStepTransparency() ?? (0, 0L);
 
     public static SequenceExecutionResult Start(string sequenceId) {
       return new SequenceExecutionResult {
@@ -3087,10 +3111,13 @@ namespace GameBot.Domain.Services {
     }
 
     public void AddConditionTrace(string stepId, string? stepLabel, ConditionEvaluationTrace trace) {
+      var transparency = TakeTransparency();
       _conditionTraces.Add(new ConditionStepTraceResult {
         StepId = stepId,
         StepLabel = stepLabel,
-        Trace = trace
+        Trace = trace,
+        TransparentCaptureCount = transparency.Count > 0 ? transparency.Count : null,
+        TransparentWaitMs = transparency.Count > 0 ? transparency.WaitMs : null
       });
       GameBot.Domain.Sessions.FrameReadScope.Current?.MarkStepEnded();
     }
@@ -3238,6 +3265,14 @@ namespace GameBot.Domain.Services {
     public string StepId { get; set; } = string.Empty;
     public string? StepLabel { get; set; }
     public ConditionEvaluationTrace Trace { get; set; } = new(false, "none", null, Array.Empty<Dictionary<string, object?>>(), Array.Empty<Dictionary<string, object?>>());
+
+    /// <summary>The count of transparent captures during the step (feature 232). Null when 0.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? TransparentCaptureCount { get; set; }
+
+    /// <summary>The time that the frame gate waited because of transparent captures (feature 232). Null when the count is null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? TransparentWaitMs { get; set; }
   }
 
   public class StepResult {
@@ -3283,6 +3318,14 @@ namespace GameBot.Domain.Services {
     /// <summary>The similarity of the match of <see cref="MatchedImageId"/>. Omitted from the response when null.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public double? MatchedImageConfidence { get; set; }
+
+    /// <summary>The count of transparent captures during the step (feature 232). Null when 0. Omitted from the response when null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? TransparentCaptureCount { get; set; }
+
+    /// <summary>The time that the frame gate waited because of transparent captures (feature 232). Null when the count is null. Omitted from the response when null.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? TransparentWaitMs { get; set; }
 
     /// <summary>Per-iteration results for loop steps; null for non-loop steps.</summary>
     public IReadOnlyList<LoopIterResult>? LoopIterations { get; set; }

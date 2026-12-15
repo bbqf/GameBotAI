@@ -31,8 +31,20 @@ internal static class CaptureHeaders {
   /// </summary>
   public const string Stale = "X-Capture-Stale";
 
+  /// <summary>
+  /// <c>true</c> when a fully transparent capture came after the returned frame, else <c>false</c> (feature 232).
+  /// The body is never a transparent frame.
+  /// </summary>
+  public const string Transparent = "X-Capture-Transparent";
+
   /// <summary>The headers that browser clients can read (CORS <c>Access-Control-Expose-Headers</c>).</summary>
-  public static readonly string[] ExposedHeaders = { CaptureId, AgeMs, UnchangedMs, Stale };
+  public static readonly string[] ExposedHeaders = { CaptureId, AgeMs, UnchangedMs, Stale, Transparent };
+
+  /// <summary>Writes the header <see cref="Transparent"/> as a lower-case boolean (feature 232).</summary>
+  public static void ApplyTransparent(HttpResponse response, bool transparent) {
+    ArgumentNullException.ThrowIfNull(response);
+    response.Headers[Transparent] = transparent ? "true" : "false";
+  }
 
   /// <summary>Writes the three staleness headers, as invariant-culture integers and lower-case booleans.</summary>
   public static void Apply(HttpResponse response, long ageMs, long unchangedMs, bool stale) {

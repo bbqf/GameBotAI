@@ -48,6 +48,15 @@ internal static class EmulatorImageEndpoints {
 
       // Try background capture cache first
       var frame = captureService?.GetCachedFrame(session.Id);
+      // Feature 232: the loop discards a fully transparent capture, so a new session can have no frame while the device
+      // returns only transparent captures. Wait for a normal frame up to TransparentWaitMs.
+      if (frame is null && captureService is not null && captureService.GetTransparentState(session.Id) is { CountSinceFrame: > 0 }) {
+        frame = await WaitForNormalFrameAsync(ctx, captureService, liveness, session.Id).ConfigureAwait(false);
+        if (frame is null && captureService.GetTransparentState(session.Id) is { CountSinceFrame: > 0 }) {
+          return TransparentUnavailable();
+        }
+      }
+
       if (frame is not null) {
         // Feature 197 (FR-009): the frame id is the capture id, so each read of the same frame gives the same id.
         var capture = captures.GetOrAdd(frame.FrameId, frame.PngBytes);
@@ -55,6 +64,7 @@ internal static class EmulatorImageEndpoints {
         var captureIntervalMs = ctx.RequestServices.GetService<GameBot.Domain.Config.AppConfig>()?.CaptureIntervalMs ?? 500;
         var limitMs = GameBot.Domain.Sessions.FrameFreshness.EffectiveLimitMs(liveness.Options.FrameMaxAgeMs, captureIntervalMs);
         ApplyCachedFrameHeaders(ctx.Response, frame, liveness.Evaluate(session), limitMs);
+        CaptureHeaders.ApplyTransparent(ctx.Response, captureService?.GetTransparentState(session.Id)?.IsNewerThan(frame) == true);
         EmulatorImageLog.CaptureSucceeded(logger, capture.Id, capture.Width, capture.Height);
         return Results.File(frame.PngBytes, "image/png");
       }
@@ -126,8 +136,38 @@ internal static class EmulatorImageEndpoints {
   }
 
   /// <summary>
+  /// Feature 232: reads the frame of the capture loop at each capture interval until a normal frame comes or
+  /// <c>TransparentWaitMs</c> passed. Returns null when no normal frame came.
+  /// </summary>
+  private static async Task<GameBot.Domain.Sessions.CachedFrame?> WaitForNormalFrameAsync(
+      HttpContext ctx,
+      BackgroundScreenCaptureService captureService,
+      ISessionLivenessService liveness,
+      string sessionId) {
+    var waitMs = liveness.Options.TransparentWaitMs;
+    var intervalMs = Math.Max(50, ctx.RequestServices.GetService<GameBot.Domain.Config.AppConfig>()?.CaptureIntervalMs ?? 500);
+    var sw = Stopwatch.StartNew();
+    while (sw.ElapsedMilliseconds < waitMs) {
+      await Task.Delay(intervalMs, ctx.RequestAborted).ConfigureAwait(false);
+      var frame = captureService.GetCachedFrame(sessionId);
+      if (frame is not null) return frame;
+    }
+
+    return null;
+  }
+
+  /// <summary>Feature 232 (contract section 1.2): the answer when the device returns only fully transparent screenshots.</summary>
+  private static IResult TransparentUnavailable() =>
+    Results.Json(new {
+      error = "capture_transparent",
+      hint = "The emulator returns only fully transparent screenshots. Wait some seconds and retry, or restart the emulator."
+    }, statusCode: StatusCodes.Status503ServiceUnavailable);
+
+  /// <summary>
   /// A direct capture with the limit <c>CaptureTimeoutMs</c> (feature 106, FR-011). A time-out of the limit
   /// gives <c>504 capture_timeout</c>; each other failure keeps the <c>503 emulator_unavailable</c> answer.
+  /// Feature 232: a fully transparent capture is discarded and captured again up to <c>TransparentWaitMs</c>.
+  /// When all captures stay transparent, the answer is <c>503 capture_transparent</c>.
   /// </summary>
   private static async Task<IResult> DirectScreenshotAsync(
       HttpContext ctx,
@@ -137,17 +177,25 @@ internal static class EmulatorImageEndpoints {
       ILogger logger,
       GameBot.Domain.Sessions.EmulatorSession session) {
     var limitMs = liveness.Options.CaptureTimeoutMs;
-    using var limit = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
-    limit.CancelAfter(limitMs);
+    var intervalMs = ctx.RequestServices.GetService<GameBot.Domain.Config.AppConfig>()?.CaptureIntervalMs ?? 500;
     try {
-      var pngBytes = await sessions.GetSnapshotAsync(session.Id, limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+      var result = await TransparentCaptureRetry.CaptureAsync(
+        token => sessions.GetSnapshotAsync(session.Id, token),
+        liveness.Options.TransparentWaitMs,
+        intervalMs,
+        limitMs,
+        TimeProvider.System,
+        ctx.RequestAborted).ConfigureAwait(false);
+      if (result.Png is null) return TransparentUnavailable();
+      var pngBytes = result.Png;
       var capture = captures.Add(pngBytes);
       ctx.Response.Headers[CaptureHeaders.CaptureId] = capture.Id;
       CaptureHeaders.Apply(ctx.Response, CaptureHeaders.FromReport(liveness.Evaluate(session), directCapture: true));
+      CaptureHeaders.ApplyTransparent(ctx.Response, false);
       EmulatorImageLog.CaptureSucceeded(logger, capture.Id, capture.Width, capture.Height);
       return Results.File(pngBytes, "image/png");
     }
-    catch (OperationCanceledException) when (limit.IsCancellationRequested && !ctx.RequestAborted.IsCancellationRequested) {
+    catch (OperationCanceledException) when (!ctx.RequestAborted.IsCancellationRequested) {
       return Results.Json(new {
         error = "capture_timeout",
         message = string.Format(CultureInfo.InvariantCulture,

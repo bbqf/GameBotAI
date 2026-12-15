@@ -224,7 +224,7 @@ Status vocabulary:
 | 194 | Fix Disabled Tests | Implemented |
 | 195 | Fix TextInput Characters | Implemented |
 | 196 | Booked run uses the current entry parameter values | Implemented |
-| 197 | Do not read a stale capture frame in a step | Implemented (iterated by 223) |
+| 197 | Do not read a stale capture frame in a step | Implemented (iterated by 223, 232) |
 | 198 | Show the newest runs of a running queue in the execution log | Implemented |
 | 199 | Device Recovery Option in the Queue Form | Implemented |
 | 200 | Reschedule-Self Cancel step status in the execution log | Implemented |
@@ -250,6 +250,7 @@ Status vocabulary:
 | 229 | Reduce the idle memory: log summaries in memory, workstation garbage collector, capture pause after idle time | Implemented |
 | 230 | Game install in the emulator: Google Play wizard with the sign-in wait, install without Google (APKPure) with a certificate check and a risk override, Advanced (package folder, saved sources) | Implemented (the manual checks on a test emulator are pending) |
 | 231 | Game account backups: back up the account files of a game from one LDPlayer emulator and restore them on the same or a different emulator, with a root change on request, an undo of a failed restore, and download and import | Implemented |
+| 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |
