@@ -13,21 +13,37 @@ internal sealed class FakeLdConsoleRunner : ILdConsoleRunner {
   public Action<int, string>? OnModify { get; set; }
   /// <summary>Called after add or copy with the new index.</summary>
   public Action<int>? OnAdd { get; set; }
+  /// <summary>
+  /// Indexes with a VM process but no started Android: an instance that boots, or one after quit. Each list2 call
+  /// takes one from the count; at 0 the process has ended. A remove while the count is above 0 does not remove.
+  /// </summary>
+  public Dictionary<int, int> VmProcessPolls { get; } = [];
+  /// <summary>After quit, the VM process stays for this many list2 calls, like the real tool.</summary>
+  public int VmProcessPollsAfterQuit { get; set; }
 
   public Task<(int ExitCode, string StdOut, string StdErr)> RunAsync(string arguments, CancellationToken ct = default) {
     Calls.Add(arguments);
     if (ExitCode != 0) return Task.FromResult((ExitCode, string.Empty, "error"));
     var words = arguments.Split(' ', 2);
     switch (words[0]) {
-      case "list2":
-        return Ok(string.Join('\n', Instances.Select(i => $"{i.Index},{i.Name},0,0,{(i.Running ? 1 : 0)},0,0,540,960,240")));
+      case "list2": {
+        var text = string.Join('\n', Instances.Select(i => $"{i.Index},{i.Name},0,0,{(i.Running ? 1 : 0)},{(i.Running ? 100 : -1)},{(i.Running || HasVm(i.Index) ? 200 : -1)},540,960,240"));
+        foreach (var key in VmProcessPolls.Keys.ToList()) {
+          if (VmProcessPolls[key] > 0) VmProcessPolls[key]--;
+        }
+        return Ok(text);
+      }
       case "isrunning": {
         var found = Find(arguments);
         return Ok(found is null ? "unknown" : found.Value.Running ? "running" : "stop");
       }
       case "quit": {
         var i = Instances.FindIndex(x => x.Index == IndexOf(arguments));
-        if (i >= 0) Instances[i] = Instances[i] with { Running = false };
+        if (i >= 0) {
+          var hadProcess = Instances[i].Running || HasVm(Instances[i].Index);
+          Instances[i] = Instances[i] with { Running = false };
+          VmProcessPolls[Instances[i].Index] = hadProcess ? VmProcessPollsAfterQuit : 0;
+        }
         return Ok(string.Empty);
       }
       case "launch": {
@@ -45,7 +61,7 @@ internal sealed class FakeLdConsoleRunner : ILdConsoleRunner {
         return Task.FromResult((index, string.Empty, string.Empty));
       }
       case "remove": {
-        if (!IgnoreRemove) Instances.RemoveAll(x => x.Index == IndexOf(arguments));
+        if (!IgnoreRemove && !HasVm(IndexOf(arguments))) Instances.RemoveAll(x => x.Index == IndexOf(arguments));
         return Ok(string.Empty);
       }
       case "modify":
@@ -55,6 +71,8 @@ internal sealed class FakeLdConsoleRunner : ILdConsoleRunner {
         return Ok("ldplayer v9.9.9.9 Command Line Management Interface\nUsage:");
     }
   }
+
+  private bool HasVm(int index) => VmProcessPolls.TryGetValue(index, out var polls) && polls > 0;
 
   private static Task<(int, string, string)> Ok(string text) => Task.FromResult((0, text, string.Empty));
 

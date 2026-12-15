@@ -12,15 +12,24 @@ public class LdConsoleInstanceListTests {
     var list = LdConsoleClient.ParseList2(output);
 
     list.Should().HaveCount(2);
-    list[0].Should().Be(new LdInstanceInfo(0, "Monday", true));
+    list[0].Should().Be(new LdInstanceInfo(0, "Monday", true) { HasProcess = true });
     list[1].Should().Be(new LdInstanceInfo(1, "Exo", false));
+  }
+
+  [Fact]
+  public void ParseList2SeesAVmProcessThatStillRunsAfterTheStop() {
+    // After "quit", androidStarted and pid are already 0 and -1, but the VM process (vboxPid) still runs.
+    var list = LdConsoleClient.ParseList2("4,LDPlayer-4,0,0,0,-1,31344,540,960,240\n5,Gone,0,0,0,-1,-1,540,960,240");
+
+    list[0].Should().Be(new LdInstanceInfo(4, "LDPlayer-4", false) { HasProcess = true });
+    list[1].HasProcess.Should().BeFalse();
   }
 
   [Fact]
   public void ParseList2ReadsTheOldFormatWithSevenValues() {
     var list = LdConsoleClient.ParseList2("2,Farm-1,67468,67524,1,21412,21884");
 
-    list.Should().ContainSingle().Which.Should().Be(new LdInstanceInfo(2, "Farm-1", true));
+    list.Should().ContainSingle().Which.Should().Be(new LdInstanceInfo(2, "Farm-1", true) { HasProcess = true });
   }
 
   [Fact]

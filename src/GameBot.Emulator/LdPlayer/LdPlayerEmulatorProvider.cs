@@ -14,6 +14,9 @@ public sealed class LdPlayerEmulatorProvider : IEmulatorProvider {
   /// <summary>The type ID of LDPlayer.</summary>
   public const string LdPlayerTypeId = "ldplayer";
 
+  /// <summary>How many times a delete runs <c>remove</c> while the instance stays in the list.</summary>
+  private const int RemoveAttempts = 3;
+
   private readonly string? _path;
   private readonly string? _folder;
   private readonly LdConsoleClient? _client;
@@ -121,19 +124,33 @@ public sealed class LdPlayerEmulatorProvider : IEmulatorProvider {
     try {
       var index = instance.Index ?? await IndexOfNameAsync(instance.Name, ct).ConfigureAwait(false);
       if (index is null) return false;
-      var target = EmulatorInstanceRef.ByIndex(TypeId, index.Value);
-      if (await GetRunStateAsync(target, ct).ConfigureAwait(false) != EmulatorRunState.Running) return true;
+      if (await IsFullyStoppedAsync(index.Value, ct).ConfigureAwait(false)) return true;
+      // Also quit when only the VM process runs: an instance that boots is not "running" yet.
       await _client.QuitAsync(index.Value, ct).ConfigureAwait(false);
-      var deadline = _time.GetUtcNow() + _stopTimeout;
-      while (_time.GetUtcNow() < deadline) {
-        if (await GetRunStateAsync(target, ct).ConfigureAwait(false) != EmulatorRunState.Running) return true;
-        await Task.Delay(_poll, _time, ct).ConfigureAwait(false);
-      }
-      return await GetRunStateAsync(target, ct).ConfigureAwait(false) != EmulatorRunState.Running;
+      return await WaitFullyStoppedAsync(index.Value, ct).ConfigureAwait(false);
     }
     catch (Exception ex) when (IsProcessFault(ex)) {
       return false;
     }
+  }
+
+  /// <summary>
+  /// True when <c>isrunning</c> does not give "running" and <c>list2</c> shows no process for the instance. After
+  /// <c>quit</c>, <c>isrunning</c> gives "stop" some seconds before the VM process ends and frees the disk files.
+  /// </summary>
+  private async Task<bool> IsFullyStoppedAsync(int index, CancellationToken ct) {
+    if (await GetRunStateAsync(EmulatorInstanceRef.ByIndex(TypeId, index), ct).ConfigureAwait(false) == EmulatorRunState.Running) return false;
+    var entry = (await _client!.ListInstancesAsync(ct).ConfigureAwait(false)).FirstOrDefault(i => i.Index == index);
+    return entry is null || (!entry.IsRunning && !entry.HasProcess);
+  }
+
+  private async Task<bool> WaitFullyStoppedAsync(int index, CancellationToken ct) {
+    var deadline = _time.GetUtcNow() + _stopTimeout;
+    while (_time.GetUtcNow() < deadline) {
+      if (await IsFullyStoppedAsync(index, ct).ConfigureAwait(false)) return true;
+      await Task.Delay(_poll, _time, ct).ConfigureAwait(false);
+    }
+    return await IsFullyStoppedAsync(index, ct).ConfigureAwait(false);
   }
 
   /// <inheritdoc />
@@ -210,12 +227,18 @@ public sealed class LdPlayerEmulatorProvider : IEmulatorProvider {
   public async Task<EmulatorOperationResult> DeleteAsync(int index, CancellationToken ct = default) {
     if (_client is null) return EmulatorOperationResult.Fail(EmulatorErrorCodes.NotAvailable);
     try {
-      var (code, _, _) = await _client.RemoveAsync(index, ct).ConfigureAwait(false);
-      if (code != 0) return EmulatorOperationResult.Fail(EmulatorErrorCodes.CommandFailed, "remove ended with an error");
-      var list = await _client.ListInstancesAsync(ct).ConfigureAwait(false);
-      return list.Any(i => i.Index == index)
-        ? EmulatorOperationResult.Fail(EmulatorErrorCodes.CommandFailed, "the instance is still in the list")
-        : EmulatorOperationResult.Ok;
+      // A remove while the VM process still holds the disk files removes only a part of the instance.
+      if (!await WaitFullyStoppedAsync(index, ct).ConfigureAwait(false)) return EmulatorOperationResult.Fail(EmulatorErrorCodes.StopFailed, "the instance did not stop");
+      var code = 0;
+      for (var attempt = 1; attempt <= RemoveAttempts; attempt++) {
+        (code, _, _) = await _client.RemoveAsync(index, ct).ConfigureAwait(false);
+        var list = await _client.ListInstancesAsync(ct).ConfigureAwait(false);
+        if (!list.Any(i => i.Index == index)) return EmulatorOperationResult.Ok;
+        if (attempt < RemoveAttempts) await Task.Delay(_poll * 2, _time, ct).ConfigureAwait(false);
+      }
+      return EmulatorOperationResult.Fail(EmulatorErrorCodes.CommandFailed, "the instance is still in the list after "
+        + RemoveAttempts.ToString(System.Globalization.CultureInfo.InvariantCulture) + " attempts (exit code "
+        + code.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")");
     }
     catch (Exception ex) when (IsProcessFault(ex)) {
       return EmulatorOperationResult.Fail(EmulatorErrorCodes.CommandFailed, ex.GetType().Name);

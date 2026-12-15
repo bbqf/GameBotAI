@@ -79,7 +79,10 @@ public sealed class LdConsoleClient {
   /// The parser skips a line with fewer than 5 values or with an index that is not a number.
   /// </summary>
   /// <param name="stdout">The output of <c>list2</c>.</param>
-  /// <returns>One item for each valid line. <c>androidStarted</c> = 1 gives <see cref="LdInstanceInfo.IsRunning"/> = true.</returns>
+  /// <returns>
+  /// One item for each valid line. <c>androidStarted</c> = 1 gives <see cref="LdInstanceInfo.IsRunning"/> = true. A
+  /// <c>pid</c> or <c>vboxPid</c> above 0 gives <see cref="LdInstanceInfo.HasProcess"/> = true.
+  /// </returns>
   public static IReadOnlyList<LdInstanceInfo> ParseList2(string? stdout) {
     var result = new List<LdInstanceInfo>();
     if (string.IsNullOrWhiteSpace(stdout)) return result;
@@ -95,10 +98,13 @@ public sealed class LdConsoleClient {
       var nameEnd = parts.Length - 1 - trailing;
       var name = string.Join(',', parts[1..(nameEnd + 1)]).Trim();
       var started = parts[nameEnd + 3].Trim();
-      result.Add(new LdInstanceInfo(index, name, started == "1"));
+      result.Add(new LdInstanceInfo(index, name, started == "1") { HasProcess = IsProcessId(parts, nameEnd + 4) || IsProcessId(parts, nameEnd + 5) });
     }
     return result;
   }
+
+  private static bool IsProcessId(string[] parts, int at) =>
+    at < parts.Length && int.TryParse(parts[at].Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var pid) && pid > 0;
 
   /// <summary>Builds the <c>--name</c>/<c>--index</c> selector; name wins when both are supplied.</summary>
   public static string InstanceArg(string? instanceName, int? instanceIndex) {
