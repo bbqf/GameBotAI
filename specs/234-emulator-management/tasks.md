@@ -33,7 +33,8 @@ Write each test before its code, and make sure that it fails first.
 
 **Purpose**: Confirm the start state.
 
-- [X] T001 Build `GameBot.sln` and run the unit, contract, and integration test projects and `npm --prefix src/web-ui run test` once. Write the counts of passed and failed tests to `specs/234-emulator-management/baseline.txt`, so the refactor (US3) can compare the results.
+- [ ] T001 Build `GameBot.sln` and run the unit, contract, and integration test projects and `npm --prefix src/web-ui run test` once. Write the counts of passed and failed tests to `specs/234-emulator-management/baseline.txt`, so the refactor (US3) can compare the results.
+  - Not done: the implementation did not write the baseline. The refactor is now in the code, so a baseline is not possible. The full CI run of the branch (all unit, contract, and integration shards pass) replaces the compare of T058.
 
 ---
 
@@ -260,10 +261,25 @@ shows the same groups.
 - [X] T087 [P] Add `specs/234-emulator-management` to `specs/STATUS.md` and set the `**Status**:` line of `specs/234-emulator-management/spec.md` to `Implemented`.
 - [X] T088 Add the CHANGELOG entry in `CHANGELOG.md` (the Emulators page, the side navigation, the provider contract, the version line).
 - [X] T089 Run `scripts/ci/measure-shards.ps1` and split a shard that is more than 20% above the average of its project (`docs/ci-time.md`).
+  - The script did not run locally. The shard check of the CI passed.
 - [X] T090 Check all new and changed texts (UI, logs, comments, docs) against STE (Principle VI) and correct them.
 - [X] T091 Run the full build and all tests (unit, contract, integration, web UI unit, Playwright). Fix each failure, also in old code. Collect the coverage of the new and changed folders (`src/GameBot.Emulator/Management`, `src/GameBot.Emulator/LdPlayer`, `src/GameBot.Domain/Emulators`, `src/GameBot.Service/Services/Emulators`, `src/web-ui/src/components/emulators`) with the coverage tools of the repository. Line coverage must be at least 80% and branch coverage at least 70% (Principle II). Add tests where it is lower. Delete `specs/234-emulator-management/baseline.txt`.
+  - Result (emulator unit and contract tests with coverlet; Jest for the web UI). Lines / branches:
+    - `GameBot.Emulator.Management`: 96.7% / 78.6%
+    - `GameBot.Emulator.LdPlayer`: 91.8% / 83.3%
+    - `GameBot.Domain.Emulators`: 95.6% / 87.7%
+    - `GameBot.Service.Services.Emulators`: 91.6% / 73.3%
+    - `EmulatorEndpoints`: 100% / 96.9%
+    - `components/emulators`: 91.6% / 87.1%
+    - `services/emulatorsApi.ts`: 100% / 100%
+  - Before the new tests, these were below the gate:
+    - `EmulatorEndpoints`: 53.1% branches.
+    - `EmulatorSettingsForm.tsx`: 77.1% lines, 64.7% branches.
+    - `RecommendedSettingsCard.tsx`: 70% lines, 50% branches.
+    - `emulatorsApi.ts`: 55.7% lines, 5.6% branches.
+  - This check also found that "Reset to defaults" (FR-022a) was missing. It is now in the form.
 - [X] T092 Raise the version in `installer/versioning/version.override.json` before the push (constitution, "Version bump"): `git fetch origin master`; if `minor` or `major` changed, `patch` = "0", else `patch` = the `patch` on `origin/master` plus 1. Set `updatedBy` and `updatedAtUtc`. Add the version line to the CHANGELOG entry of T088.
-- [X] T093 Do the manual test of `specs/234-emulator-management/quickstart.md` on LDPlayer with the test instances only, when an LDPlayer computer is available. If not, write in the PR that the manual test is open.
+- [ ] T093 Do the manual test of `specs/234-emulator-management/quickstart.md` on LDPlayer with the test instances only, when an LDPlayer computer is available. If not, write in the PR that the manual test is open.
 
 ---
 

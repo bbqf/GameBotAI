@@ -22,6 +22,8 @@ export type EmulatorSettingsFormProps = {
   submitLabel?: string;
   /** True for the recommended settings: the form gives all values, not only the changed values. */
   sendAll?: boolean;
+  /** The default values. When given, the form shows "Reset to defaults" (FR-022a). */
+  defaults?: EmulatorSettings;
   onSubmit: (changed: EmulatorSettings) => void;
   onCancel: () => void;
 };
@@ -34,7 +36,7 @@ const numberOrNull = (text: string): number | null => {
 
 /** Feature 234: the form of the settings of one emulator, and the same fields for the recommended settings. */
 export const EmulatorSettingsForm: React.FC<EmulatorSettingsFormProps> = ({
-  current, effectiveFrameRate, limits, capabilities, hostCpuCores, hostMemoryMb, running, rootLocked, busy, fieldErrors, submitLabel, sendAll, onSubmit, onCancel
+  current, effectiveFrameRate, limits, capabilities, hostCpuCores, hostMemoryMb, running, rootLocked, busy, fieldErrors, submitLabel, sendAll, defaults, onSubmit, onCancel
 }) => {
   const start = useMemo<EmulatorSettings>(() => ({ ...current, frameRate: effectiveFrameRate ?? current.frameRate }), [current, effectiveFrameRate]);
   const [values, setValues] = useState<EmulatorSettings>(start);
@@ -121,6 +123,7 @@ export const EmulatorSettingsForm: React.FC<EmulatorSettingsFormProps> = ({
       )}
       <div className="emulators__buttons">
         <Button variant="primary" type="submit" disabled={busy || !hasChanges(changed)}>{submitLabel ?? 'Save'}</Button>
+        {defaults && <Button onClick={() => setValues({ ...defaults })} disabled={busy}>Reset to defaults</Button>}
         <Button onClick={onCancel} disabled={busy}>Cancel</Button>
       </div>
     </form>

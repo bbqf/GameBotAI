@@ -43,6 +43,7 @@ export const RecommendedSettingsCard: React.FC<RecommendedSettingsCardProps> = (
           busy={busy}
           fieldErrors={fieldErrors}
           sendAll
+          defaults={recommended.defaults}
           submitLabel="Save recommended settings"
           onSubmit={(settings) => { onSave(settings); }}
           onCancel={() => setOpen(false)}

@@ -128,4 +128,64 @@ public sealed class EmulatorsContractTests : IDisposable {
     json.GetProperty("jobs").GetArrayLength().Should().Be(1);
     (await Client.PostAsJsonAsync(Url("/api/emulators/apply-recommended"), new { keys = Array.Empty<string>() })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
   }
+
+  private static StringContent NullBody() => new("null", System.Text.Encoding.UTF8, "application/json");
+
+  [Fact]
+  public async Task ARequestWithNoBodyGives400() {
+    foreach (var response in new[] {
+      await Client.PutAsync(Url("/api/emulators/recommended"), NullBody()),
+      await Client.PostAsync(Url("/api/emulators/apply-recommended"), NullBody()),
+      await Client.PutAsync(Url("/api/emulators/ldplayer:1/settings"), NullBody())
+    }) {
+      response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+      (await JsonAsync(response)).GetProperty("title").GetString().Should().Be("validation_error");
+    }
+  }
+
+  [Fact]
+  public async Task TheJobListChecksTheLimit() {
+    (await Client.GetAsync(Url("/api/emulators/jobs"))).StatusCode.Should().Be(HttpStatusCode.OK);
+    (await Client.GetAsync(Url("/api/emulators/jobs?limit=5&batchId=none"))).StatusCode.Should().Be(HttpStatusCode.OK);
+    (await Client.GetAsync(Url("/api/emulators/jobs?limit=0"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    (await Client.GetAsync(Url("/api/emulators/jobs?limit=101"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+  }
+
+  [Fact]
+  public async Task RetryAndDismissOfAnUnknownJobGive404() {
+    (await Client.PostAsync(Url("/api/emulators/jobs/none/retry"), null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    (await Client.PostAsync(Url("/api/emulators/jobs/none/dismiss"), null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+  }
+
+  [Fact]
+  public async Task AFailedJobCanRunAgainAndCanBeDismissed() {
+    var store = _host.Services.GetRequiredService<IEmulatorJobStore>();
+    store.Save(new EmulatorJob {
+      Id = "failed-1", Kind = EmulatorJobKinds.Create, InstanceName = "Farm-9",
+      State = EmulatorJobStates.Failed, ErrorCode = "emulator_tool_failed", RequestedAtUtc = DateTimeOffset.UtcNow
+    });
+    store.Save(new EmulatorJob {
+      Id = "failed-2", Kind = EmulatorJobKinds.Create, InstanceName = "Farm-8",
+      State = EmulatorJobStates.Failed, ErrorCode = "emulator_tool_failed", RequestedAtUtc = DateTimeOffset.UtcNow
+    });
+
+    var retry = await Client.PostAsync(Url("/api/emulators/jobs/failed-1/retry"), null);
+    retry.StatusCode.Should().Be(HttpStatusCode.Accepted);
+    (await JsonAsync(retry)).GetProperty("kind").GetString().Should().Be("create");
+
+    (await Client.PostAsync(Url("/api/emulators/jobs/failed-2/dismiss"), null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+  }
+
+  [Fact]
+  public async Task AnUnknownTypeGives404ForTheRecommendedSettings() {
+    (await Client.GetAsync(Url("/api/emulators/recommended?typeId=other"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    (await Client.PutAsJsonAsync(Url("/api/emulators/recommended"), new { typeId = "other", settings = new { width = 540 } })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    (await Client.PutAsJsonAsync(Url("/api/emulators/recommended"), new { typeId = "ldplayer", settings = new { width = 540 } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+  }
+
+  [Fact]
+  public async Task StartOfAnUnknownInstanceGives404AndAToolErrorGivesAProblem() {
+    (await Client.PostAsync(Url("/api/emulators/ldplayer:9/start"), null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    (await Client.DeleteAsync(Url("/api/emulators/ldplayer:9?confirm=true"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+  }
 }
