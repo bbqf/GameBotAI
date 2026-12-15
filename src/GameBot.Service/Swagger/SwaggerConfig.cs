@@ -156,6 +156,7 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
     ApplyAuthExamples(operation, path, method, context);
     ApplyGameInstallExamples(operation, path, method, context);
     ApplyAccountBackupExamples(operation, path, method, context);
+    ApplyEmulatorExamples(operation, path, method, context);
   }
 
   // Feature 231: game account backups.
@@ -183,6 +184,48 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
         ["instanceIndex"] = new OpenApiInteger(2),
         ["confirmations"] = new OpenApiArray { new OpenApiString("replaceAccount") }
       }, context, typeof(GameBot.Service.Services.AccountBackups.StartRestoreRequest));
+    }
+  }
+
+  // Feature 234: emulator management.
+
+  private static OpenApiObject EmulatorSettingsExample() => new() {
+    ["width"] = new OpenApiInteger(540),
+    ["height"] = new OpenApiInteger(960),
+    ["dpi"] = new OpenApiInteger(240),
+    ["cpuCores"] = new OpenApiInteger(4),
+    ["memoryMb"] = new OpenApiInteger(4096),
+    ["fps"] = new OpenApiInteger(30),
+    ["lockWindow"] = new OpenApiBoolean(true),
+    ["autoRotate"] = new OpenApiBoolean(true),
+    ["root"] = new OpenApiBoolean(false)
+  };
+
+  private static void ApplyEmulatorExamples(OpenApiOperation operation, string path, string method, OperationFilterContext context) {
+    if (IsMethod(method, HttpMethods.Put) && IsPath(path, ApiRoutes.EmulatorRecommended)) {
+      SetRequestExample(operation, new OpenApiObject {
+        ["typeId"] = new OpenApiString("ldplayer"),
+        ["settings"] = EmulatorSettingsExample()
+      }, context, typeof(GameBot.Service.Services.Emulators.SaveRecommendedRequest));
+    }
+    else if (IsMethod(method, HttpMethods.Put) && IsPath(path, ApiRoutes.Emulators + "/{key}/settings")) {
+      SetRequestExample(operation, new OpenApiObject {
+        ["settings"] = EmulatorSettingsExample(),
+        ["confirmRestart"] = new OpenApiBoolean(false)
+      }, context, typeof(GameBot.Service.Services.Emulators.ChangeSettingsRequest));
+    }
+    else if (IsMethod(method, HttpMethods.Post) && IsPath(path, ApiRoutes.Emulators + "/apply-recommended")) {
+      SetRequestExample(operation, new OpenApiObject {
+        ["keys"] = new OpenApiArray { new OpenApiString("ldplayer:3") },
+        ["confirmRestart"] = new OpenApiBoolean(false)
+      }, context, typeof(GameBot.Service.Services.Emulators.ApplyRecommendedRequest));
+    }
+    else if (IsMethod(method, HttpMethods.Post) && IsPath(path, ApiRoutes.Emulators)) {
+      SetRequestExample(operation, new OpenApiObject {
+        ["typeId"] = new OpenApiString("ldplayer"),
+        ["name"] = new OpenApiString("Farm-9"),
+        ["applyRecommended"] = new OpenApiBoolean(true)
+      }, context, typeof(GameBot.Service.Services.Emulators.CreateEmulatorRequest));
     }
   }
 
