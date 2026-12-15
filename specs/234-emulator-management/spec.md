@@ -2,7 +2,7 @@
 
 **Feature Branch**: `234-emulator-management`  
 **Created**: 2026-12-15  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "I want to implement the emulator management. It should be a separate tab in the settings. Make sure the UX design is followed, think about splitting the area, as it gets crowded. I want to be able to manage available emulators, i.e. create new ones, delete existing ones and update the settings of the existing ones, so that the game can run smoothly. The settings you may obtain from the recently created LDPlayer-4. Do a refactoring how the gamebot deals with the emulators, implement an interface, so that at the moment only LDPlayer will work, but later on other emulators will be possible to use."
 
 ## Terms

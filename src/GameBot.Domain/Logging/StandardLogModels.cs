@@ -13,6 +13,9 @@ public static class StandardLogKinds {
 
   /// <summary>One backup, restore, or change of a game account backup (feature 231).</summary>
   public const string AccountBackup = "account-backup";
+
+  /// <summary>One change of an emulator instance, or one emulator job (feature 234).</summary>
+  public const string Emulator = "emulator";
 }
 
 /// <summary>The values of <see cref="StandardLogEntry.Result"/>.</summary>

@@ -1,0 +1,106 @@
+/* Feature 234: the Emulators page. */
+
+.emulators {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-4);
+  max-width: 960px;
+}
+
+.emulators__error { color: var(--gb-color-danger, #b00020); }
+.emulators__error p { margin: 0 0 var(--gb-space-1); }
+.emulators__notice { margin: 0; }
+.emulators__empty { margin: 0; }
+
+.emulators__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gb-space-3);
+}
+
+.emulators__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emulators__item {
+  display: grid;
+  gap: var(--gb-space-1);
+  padding: var(--gb-space-3);
+  border: 1px solid var(--gb-color-border, #d0d0d0);
+  border-radius: 8px;
+}
+
+.emulators__item--selected { border-color: var(--gb-color-primary, #1a73e8); }
+
+.emulators__item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gb-space-2);
+}
+
+.emulators__name { font-weight: 600; overflow-wrap: anywhere; }
+.emulators__busy,
+.emulators__meta,
+.emulators__hint { color: var(--gb-color-text-muted, #666); }
+.emulators__match--off { color: var(--gb-color-warning, #8a5a00); }
+.emulators__job { overflow-wrap: anywhere; }
+
+.emulators__actions {
+  display: flex;
+  gap: var(--gb-space-1);
+}
+
+.emulators__title {
+  margin: 0 0 var(--gb-space-3);
+  font-size: 1.1rem;
+}
+
+.emulators__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-3);
+}
+
+.emulators__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gb-space-3);
+}
+
+.emulators__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-1);
+  min-width: 0;
+}
+
+.emulators__field input,
+.emulators__field select { max-width: 100%; }
+
+.emulators__field-error { color: var(--gb-color-danger, #b00020); }
+.emulators__warning { margin: 0; color: var(--gb-color-warning, #8a5a00); }
+
+.emulators__toggles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gb-space-2);
+}
+
+.emulators__check {
+  display: flex;
+  align-items: center;
+  gap: var(--gb-space-2);
+}
+
+.emulators__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gb-space-2);
+}

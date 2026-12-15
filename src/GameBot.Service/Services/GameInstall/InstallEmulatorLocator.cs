@@ -2,6 +2,7 @@
 using GameBot.Domain.Actions;
 using GameBot.Domain.Installs;
 using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 using GameBot.Service.Services.EnsureEmulatorRunning;
 using GameBot.Service.Services.QueueExecution;
 
@@ -12,8 +13,10 @@ internal sealed class InstallEmulatorLocator : IInstallEmulatorLocator {
   private readonly IEmulatorInventory _inventory;
   private readonly IDeviceClaimRegistry _claims;
   private readonly IEnsureEmulatorRunningActionHandler _starter;
+  private readonly IEmulatorProviderRegistry _providers;
 
-  public InstallEmulatorLocator(IEmulatorInventory inventory, IDeviceClaimRegistry claims, IEnsureEmulatorRunningActionHandler starter) {
+  public InstallEmulatorLocator(IEmulatorInventory inventory, IDeviceClaimRegistry claims, IEnsureEmulatorRunningActionHandler starter, IEmulatorProviderRegistry providers) {
+    _providers = providers;
     _inventory = inventory;
     _claims = claims;
     _starter = starter;
@@ -26,7 +29,7 @@ internal sealed class InstallEmulatorLocator : IInstallEmulatorLocator {
         .Where(i => i.Index is >= 0 and <= 255)
         .OrderBy(i => i.Index)
         .Select(i => {
-          var serial = LdInstanceMapper.SerialForIndex(i.Index);
+          var serial = (_providers.DefaultProvider ?? _providers.All[0]).SerialOf(i.Index);
           return new EmulatorInstance(i.Index, i.Name, i.IsRunning ? EmulatorInstanceStates.Running : EmulatorInstanceStates.Stopped, serial, BusyBy(serial));
         })
         .ToList();
@@ -48,23 +51,22 @@ internal sealed class InstallEmulatorLocator : IInstallEmulatorLocator {
   private string? BusyBy(string serial) => _claims.TryGetHolder(serial, out var claim) ? claim.QueueName : null;
 }
 
-/// <summary>The <see cref="IEmulatorInventory"/> that uses <c>ldconsole list2</c> and <c>adb devices</c>. Windows only.</summary>
-internal sealed class LdEmulatorInventory : IEmulatorInventory {
-  private readonly ILogger<LdConsoleClient> _ldLogger;
+/// <summary>The <see cref="IEmulatorInventory"/> that uses the default emulator provider and <c>adb devices</c>. Windows only.</summary>
+internal sealed class ProviderEmulatorInventory : IEmulatorInventory {
+  private readonly IEmulatorProviderRegistry _providers;
   private readonly ILogger<AdbClient> _adbLogger;
 
-  public LdEmulatorInventory(ILogger<LdConsoleClient> ldLogger, ILogger<AdbClient> adbLogger) {
-    _ldLogger = ldLogger;
+  public ProviderEmulatorInventory(IEmulatorProviderRegistry providers, ILogger<AdbClient> adbLogger) {
+    _providers = providers;
     _adbLogger = adbLogger;
   }
 
   public async Task<IReadOnlyList<LdInstanceInfo>?> ListLdInstancesAsync(CancellationToken ct) {
     if (!OperatingSystem.IsWindows()) return null;
-    var path = LdConsoleResolver.ResolveLdConsolePath();
-    if (path is null) return null;
-    return await new LdConsoleClient(path, _ldLogger).ListInstancesAsync(ct).ConfigureAwait(false);
+    if (_providers.DefaultProvider is not { } provider) return null;
+    var list = await provider.ListInstancesAsync(ct).ConfigureAwait(false);
+    return list.Where(i => i.Ref.Index is not null).Select(i => new LdInstanceInfo(i.Ref.Index!.Value, i.Ref.Name ?? string.Empty, i.State == EmulatorRunState.Running)).ToList();
   }
-
   public async Task<IReadOnlyList<string>> ListOnlineSerialsAsync(CancellationToken ct) {
     if (!OperatingSystem.IsWindows()) return [];
     var (code, stdout, _) = await new AdbClient(_adbLogger).ExecArgumentsAsync(["devices"], ct).ConfigureAwait(false);

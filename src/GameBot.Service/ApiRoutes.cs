@@ -61,4 +61,8 @@ internal static class ApiRoutes {
   internal const string AccountBackupJobs = AccountBackups + "/jobs";
   internal const string AccountBackupRestores = AccountBackups + "/restores";
   internal const string AccountDataDeclarations = AccountBackups + "/declarations";
+  internal const string Emulators = Base + "/emulators";
+  internal const string EmulatorJobs = Emulators + "/jobs";
+  internal const string EmulatorTypes = Emulators + "/types";
+  internal const string EmulatorRecommended = Emulators + "/recommended";
 }

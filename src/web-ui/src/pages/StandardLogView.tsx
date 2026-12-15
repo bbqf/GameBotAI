@@ -142,7 +142,7 @@ export const StandardLogView: React.FC<StandardLogViewProps> = ({
 
   const groups = useMemo(() => groupStandardLogs(items), [items]);
 
-  const installs = filterKind === 'install';
+  const installs = filterKind === 'install' || filterKind === 'emulator';
 
   const renderTime = (timestampUtc: string) =>
     timestampMode === 'exact' ? formatExactTime(timestampUtc) : formatRelativeTime(timestampUtc);

@@ -1,5 +1,5 @@
 using GameBot.Domain.Sessions;
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 using GameBot.Service.Endpoints.Dto;
 using GameBot.Service.Services.EnsureEmulatorRunning;
 using GameBot.Service.Services.Liveness;
@@ -49,6 +49,7 @@ internal interface ISessionRestartService {
 /// </summary>
 internal sealed class SessionRestartService : ISessionRestartService {
   private readonly IEmulatorControl _control;
+  private readonly IEmulatorProviderRegistry _providers;
   private readonly IEmulatorDeviceProbe _probe;
   private readonly ISessionReconnector _reconnector;
   private readonly ISessionDirectCapture _capture;
@@ -59,6 +60,7 @@ internal sealed class SessionRestartService : ISessionRestartService {
 
   public SessionRestartService(
       IEmulatorControl control,
+      IEmulatorProviderRegistry providers,
       IEmulatorDeviceProbe probe,
       ISessionReconnector reconnector,
       ISessionDirectCapture capture,
@@ -66,6 +68,7 @@ internal sealed class SessionRestartService : ISessionRestartService {
       TimeProvider clock,
       ILogger<MonitoringLoggingTag> logger) {
     _control = control;
+    _providers = providers;
     _probe = probe;
     _reconnector = reconnector;
     _capture = capture;
@@ -75,7 +78,7 @@ internal sealed class SessionRestartService : ISessionRestartService {
   }
 
   public RestartAvailability GetAvailability(string? deviceSerial) {
-    if (!LdInstanceMapper.TryGetIndex(deviceSerial, out var index, out var reason)) {
+    if (!_providers.TryResolveSerial(deviceSerial, out _, out var index, out var reason)) {
       return new RestartAvailability(false, reason, -1);
     }
 
@@ -102,7 +105,7 @@ internal sealed class SessionRestartService : ISessionRestartService {
     if (!availability.Available) return Unavailable(session.Id, availability.Reason);
 
     var state = await _control.GetRunStateAsync(null, availability.InstanceIndex, ct).ConfigureAwait(false);
-    if (state != LdConsoleRunState.Running) return Unavailable(session.Id, RestartUnavailableReasons.InstanceNotFound);
+    if (state != EmulatorRunState.Running) return Unavailable(session.Id, RestartUnavailableReasons.InstanceNotFound);
 
     if (!_store.TryBegin(session.Id, _clock.GetUtcNow(), out var record)) {
       MonitoringLog.RestartRefused(_logger, session.Id, "restart_in_progress");

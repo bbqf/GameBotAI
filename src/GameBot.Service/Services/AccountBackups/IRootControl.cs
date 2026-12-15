@@ -34,12 +34,12 @@ internal interface IRootControl {
   Task<int> RecoverAsync(CancellationToken ct);
 }
 
-/// <summary>The <c>ldconsole</c> calls of the root control. Tests use a fake.</summary>
-internal interface ILdRootConsole {
-  /// <summary>True when LDPlayer is found.</summary>
+/// <summary>The emulator calls of the root control. Tests use a fake.</summary>
+internal interface IRootConsole {
+  /// <summary>True when an emulator provider is found.</summary>
   bool IsAvailable { get; }
 
-  /// <summary>Reads the root setting from the configuration file of the instance.</summary>
+  /// <summary>Reads the root setting of the instance.</summary>
   bool? ReadRootMode(int index);
 
   /// <summary>Stops the instance.</summary>
@@ -50,4 +50,7 @@ internal interface ILdRootConsole {
 
   /// <summary>Changes the root setting of a stopped instance.</summary>
   Task<bool> ModifyRootAsync(int index, bool on, CancellationToken ct);
+
+  /// <summary>Gives the ADB serial of an instance.</summary>
+  string SerialOf(int index);
 }

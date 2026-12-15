@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using GameBot.Domain.Actions;
 using GameBot.Domain.Config;
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 
 namespace GameBot.Service.Services.EnsureEmulatorRunning;
 
@@ -31,15 +31,15 @@ internal sealed class EnsureEmulatorRunningActionHandler : IEnsureEmulatorRunnin
       return Result(EnsureEmulatorRunningOutcome.ControlUnavailable);
 
     var runState = await _control.GetRunStateAsync(args.InstanceName, args.InstanceIndex, ct).ConfigureAwait(false);
-    if (runState == LdConsoleRunState.NotFound)
+    if (runState == EmulatorRunState.NotFound)
       return Result(EnsureEmulatorRunningOutcome.InstanceNotFound);
 
-    if (runState == LdConsoleRunState.Running
+    if (runState == EmulatorRunState.Running
         && await _probe.IsResponsiveAsync(args.AdbSerial, ct).ConfigureAwait(false))
       return Result(EnsureEmulatorRunningOutcome.AlreadyHealthy);
 
     // Not running -> launch; running-but-unresponsive (hung) -> reboot.
-    var remediation = runState == LdConsoleRunState.Running
+    var remediation = runState == EmulatorRunState.Running
       ? EnsureEmulatorRunningOutcome.Restarted
       : EnsureEmulatorRunningOutcome.Started;
     await RemediateAsync(remediation, args, ct).ConfigureAwait(false);

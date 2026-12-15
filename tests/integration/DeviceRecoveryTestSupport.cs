@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using GameBot.Domain.Queues;
 using GameBot.Domain.QueueTemplates;
 using GameBot.Domain.Sessions;
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 using GameBot.Emulator.Session;
 using GameBot.Service.Services.EnsureEmulatorRunning;
 using GameBot.Service.Services.Liveness;
@@ -156,8 +156,8 @@ internal sealed class SimulatedEmulatorControl : IEmulatorControl {
 
   public bool IsAvailable => true;
 
-  public Task<LdConsoleRunState> GetRunStateAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) =>
-    Task.FromResult(LdConsoleRunState.Running);
+  public Task<EmulatorRunState> GetRunStateAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) =>
+    Task.FromResult(EmulatorRunState.Running);
 
   public Task LaunchAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) => Task.CompletedTask;
 

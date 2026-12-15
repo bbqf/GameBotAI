@@ -21,7 +21,7 @@ export type AlertEvent = {
   occurredAtUtc: string;
   /** The time as `yyyy-MM-dd HH:mm:ss` in the offset of the browser. */
   timeText: string;
-  kind: 'run' | 'device' | 'notify';
+  kind: 'run' | 'device' | 'notify' | 'emulator';
   status: AlertEventStatus;
   statusText: string;
   queueId?: string;

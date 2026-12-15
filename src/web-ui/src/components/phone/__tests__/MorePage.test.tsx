@@ -8,10 +8,12 @@ describe('MorePage', () => {
     expect(screen.getByRole('heading', { name: 'More' })).toBeInTheDocument();
   });
 
-  it('shows 7 buttons in order, each with an icon and a chevron', () => {
+  it('shows 8 buttons in 2 groups, each with an icon and a chevron (feature 234)', () => {
     render(<MorePage onOpen={jest.fn()} />);
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Execution logs', 'Alert settings', 'Configuration', 'Gamepacks', 'Game install', 'Account backups', 'Update']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Emulators', 'Game install', 'Account backups', 'Gamepacks', 'Execution logs', 'Alert settings', 'Configuration', 'Update']);
+    expect(screen.getByText('Emulators and games')).toBeInTheDocument();
+    expect(screen.getByText('System')).toBeInTheDocument();
     buttons.forEach((b) => expect(b.querySelectorAll('svg')).toHaveLength(2));
   });
 

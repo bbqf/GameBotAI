@@ -278,7 +278,7 @@ test.describe('Desktop-only areas on a phone', () => {
     await expect(page.getByRole('navigation', { name: 'Authoring Navigation' })).toBeVisible();
     await expect(page.getByText('Use a larger screen for this area.')).toHaveCount(0);
     await page.getByRole('tab', { name: 'Settings', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Execution logs' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Emulators' })).toBeVisible();
     await expect(page.getByText('Use a larger screen for this area.')).toHaveCount(0);
   });
 });

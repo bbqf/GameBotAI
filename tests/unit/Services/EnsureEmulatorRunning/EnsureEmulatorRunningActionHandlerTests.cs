@@ -2,7 +2,7 @@ using System.Runtime.Versioning;
 using FluentAssertions;
 using GameBot.Domain.Actions;
 using GameBot.Domain.Config;
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 using GameBot.Service.Services.EnsureEmulatorRunning;
 using Xunit;
 
@@ -15,10 +15,10 @@ namespace GameBot.UnitTests.Services.EnsureEmulatorRunning;
 public sealed class EnsureEmulatorRunningActionHandlerTests {
   private sealed class FakeControl : IEmulatorControl {
     public bool IsAvailable { get; set; } = true;
-    public LdConsoleRunState RunState { get; set; } = LdConsoleRunState.Running;
+    public EmulatorRunState RunState { get; set; } = EmulatorRunState.Running;
     public int Launches { get; private set; }
     public int Reboots { get; private set; }
-    public Task<LdConsoleRunState> GetRunStateAsync(string? n, int? i, CancellationToken ct = default) => Task.FromResult(RunState);
+    public Task<EmulatorRunState> GetRunStateAsync(string? n, int? i, CancellationToken ct = default) => Task.FromResult(RunState);
     public Task LaunchAsync(string? n, int? i, CancellationToken ct = default) { Launches++; return Task.CompletedTask; }
     public Task<bool> RebootAsync(string? n, int? i, CancellationToken ct = default) { Reboots++; return Task.FromResult(true); }
   }
@@ -42,7 +42,7 @@ public sealed class EnsureEmulatorRunningActionHandlerTests {
 
   [Fact]
   public async Task AlreadyHealthyWhenRunningAndResponsive() {
-    var control = new FakeControl { RunState = LdConsoleRunState.Running };
+    var control = new FakeControl { RunState = EmulatorRunState.Running };
     var probe = new FakeProbe();
     probe.Enqueue(true);
     var result = await new EnsureEmulatorRunningActionHandler(control, probe, FastConfig()).ExecuteAsync(Args());
@@ -54,7 +54,7 @@ public sealed class EnsureEmulatorRunningActionHandlerTests {
 
   [Fact]
   public async Task StartsStoppedInstanceThenSucceeds() {
-    var control = new FakeControl { RunState = LdConsoleRunState.Stopped };
+    var control = new FakeControl { RunState = EmulatorRunState.Stopped };
     var probe = new FakeProbe();
     probe.Enqueue(true); // first poll after launch is healthy
     var result = await new EnsureEmulatorRunningActionHandler(control, probe, FastConfig()).ExecuteAsync(Args());
@@ -66,7 +66,7 @@ public sealed class EnsureEmulatorRunningActionHandlerTests {
 
   [Fact]
   public async Task RebootsHungInstanceThenSucceeds() {
-    var control = new FakeControl { RunState = LdConsoleRunState.Running };
+    var control = new FakeControl { RunState = EmulatorRunState.Running };
     var probe = new FakeProbe();
     probe.Enqueue(false, true); // health check says hung, then poll after reboot is healthy
     var result = await new EnsureEmulatorRunningActionHandler(control, probe, FastConfig()).ExecuteAsync(Args());
@@ -78,7 +78,7 @@ public sealed class EnsureEmulatorRunningActionHandlerTests {
 
   [Fact]
   public async Task RecoveryTimesOutWhenNeverHealthy() {
-    var control = new FakeControl { RunState = LdConsoleRunState.Stopped };
+    var control = new FakeControl { RunState = EmulatorRunState.Stopped };
     var probe = new FakeProbe(); // always false
     var result = await new EnsureEmulatorRunningActionHandler(control, probe, FastConfig()).ExecuteAsync(Args());
     result.Outcome.Should().Be(EnsureEmulatorRunningOutcome.RecoveryTimedOut);
@@ -88,7 +88,7 @@ public sealed class EnsureEmulatorRunningActionHandlerTests {
 
   [Fact]
   public async Task InstanceNotFoundFailsWithoutRemediation() {
-    var control = new FakeControl { RunState = LdConsoleRunState.NotFound };
+    var control = new FakeControl { RunState = EmulatorRunState.NotFound };
     var probe = new FakeProbe();
     var result = await new EnsureEmulatorRunningActionHandler(control, probe, FastConfig()).ExecuteAsync(Args());
     result.Outcome.Should().Be(EnsureEmulatorRunningOutcome.InstanceNotFound);

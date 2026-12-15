@@ -88,6 +88,11 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
         return;
       }
 
+      if (work.SystemNotice is { } system) {
+        HandleSystemAlert(system);
+        return;
+      }
+
       if (work.Job is { } job) {
         try {
           await HandleJobAsync(job).ConfigureAwait(false);
@@ -163,6 +168,38 @@ internal sealed partial class QueueNotificationWorker : BackgroundService {
         var ok = results.Any(r => r.Succeeded);
         var error = ok ? null : results.Select(r => r.Reason).FirstOrDefault(r => !string.IsNullOrEmpty(r)) ?? "unknown";
         alert.OnCompleted?.Invoke(DateTimeOffset.Now, ok, error);
+      }
+      catch (Exception ex) {
+        Log.SendFaulted(_logger, ex.GetType().Name);
+      }
+    });
+  }
+
+  // Feature 234: a system alert goes to all enabled targets and is recorded as an alert event. It is never dropped
+  // by the send cap. The worker does not wait for the sends.
+  private void HandleSystemAlert(SystemAlert alert) {
+    try {
+      _alertEvents.Append(AlertEvent.Create(
+        DateTimeOffset.UtcNow, alert.Source, AlertEventStatuses.Failure, null, null, null, null, alert.Text));
+    }
+    catch (Exception ex) {
+      Log.RecordFailed(_logger, ex.GetType().Name);
+    }
+
+    List<NotificationTarget> targets;
+    try {
+      targets = _targets.List().Where(t => t.Enabled).ToList();
+    }
+    catch (Exception ex) {
+      Log.SendFaulted(_logger, ex.GetType().Name);
+      return;
+    }
+
+    if (targets.Count == 0) return;
+    var sends = targets.Select(target => ChainSend(target, alert.Text, "system", alert.Source)).ToList();
+    _ = Task.Run(async () => {
+      try {
+        await Task.WhenAll(sends).ConfigureAwait(false);
       }
       catch (Exception ex) {
         Log.SendFaulted(_logger, ex.GetType().Name);

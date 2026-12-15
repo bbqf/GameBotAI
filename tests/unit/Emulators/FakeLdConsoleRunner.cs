@@ -1,0 +1,83 @@
+using GameBot.Emulator.LdPlayer;
+
+namespace GameBot.UnitTests.Emulators;
+
+/// <summary>A fake <c>ldconsole</c>: it keeps a list of instances and answers the commands of the provider.</summary>
+internal sealed class FakeLdConsoleRunner : ILdConsoleRunner {
+  public List<(int Index, string Name, bool Running)> Instances { get; } = [];
+  public List<string> Calls { get; } = [];
+  public int ExitCode { get; set; }
+  public bool IgnoreRemove { get; set; }
+  public bool IgnoreAdd { get; set; }
+  /// <summary>Called for each modify command: index and options.</summary>
+  public Action<int, string>? OnModify { get; set; }
+
+  public Task<(int ExitCode, string StdOut, string StdErr)> RunAsync(string arguments, CancellationToken ct = default) {
+    Calls.Add(arguments);
+    if (ExitCode != 0) return Task.FromResult((ExitCode, string.Empty, "error"));
+    var words = arguments.Split(' ', 2);
+    switch (words[0]) {
+      case "list2":
+        return Ok(string.Join('\n', Instances.Select(i => $"{i.Index},{i.Name},0,0,{(i.Running ? 1 : 0)},0,0,540,960,240")));
+      case "isrunning": {
+        var found = Find(arguments);
+        return Ok(found is null ? "unknown" : found.Value.Running ? "running" : "stop");
+      }
+      case "quit": {
+        var i = Instances.FindIndex(x => x.Index == IndexOf(arguments));
+        if (i >= 0) Instances[i] = Instances[i] with { Running = false };
+        return Ok(string.Empty);
+      }
+      case "launch": {
+        var i = Instances.FindIndex(x => x.Index == IndexOf(arguments));
+        if (i >= 0) Instances[i] = Instances[i] with { Running = true };
+        return Ok(string.Empty);
+      }
+      case "add": {
+        if (!IgnoreAdd) Instances.Add((NextIndex(), NameOf(arguments), false));
+        return Ok(string.Empty);
+      }
+      case "copy": {
+        if (!IgnoreAdd) Instances.Add((NextIndex(), NameOf(arguments), false));
+        return Ok(string.Empty);
+      }
+      case "remove": {
+        if (!IgnoreRemove) Instances.RemoveAll(x => x.Index == IndexOf(arguments));
+        return Ok(string.Empty);
+      }
+      case "modify":
+        OnModify?.Invoke(IndexOf(arguments), arguments);
+        return Ok(string.Empty);
+      default:
+        return Ok("ldplayer v9.9.9.9 Command Line Management Interface\nUsage:");
+    }
+  }
+
+  private static Task<(int, string, string)> Ok(string text) => Task.FromResult((0, text, string.Empty));
+
+  private (int Index, string Name, bool Running)? Find(string arguments) {
+    var index = IndexOf(arguments);
+    var name = NameOf(arguments);
+    foreach (var i in Instances) {
+      if (index >= 0 && i.Index == index) return i;
+      if (index < 0 && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase)) return i;
+    }
+    return null;
+  }
+
+  private int NextIndex() => Instances.Count == 0 ? 0 : Enumerable.Range(0, 256).First(n => Instances.All(i => i.Index != n));
+
+  private static int IndexOf(string arguments) {
+    var at = arguments.IndexOf("--index ", StringComparison.Ordinal);
+    if (at < 0) return -1;
+    var rest = arguments[(at + 8)..].Split(' ')[0];
+    return int.Parse(rest, System.Globalization.CultureInfo.InvariantCulture);
+  }
+
+  private static string NameOf(string arguments) {
+    var at = arguments.IndexOf("--name \"", StringComparison.Ordinal);
+    if (at < 0) return string.Empty;
+    var rest = arguments[(at + 8)..];
+    return rest[..rest.IndexOf('"', StringComparison.Ordinal)];
+  }
+}

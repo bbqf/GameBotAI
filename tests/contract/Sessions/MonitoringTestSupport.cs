@@ -5,7 +5,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 using GameBot.Service.Services.EnsureEmulatorRunning;
 using GameBot.Service.Services.Liveness;
 using GameBot.Service.Services.Monitoring;
@@ -81,11 +81,11 @@ public abstract class MonitoringContractTestBase : IDisposable {
 /// <summary>A fake ldconsole control. A gate can hold the reboot, to test a slow restart.</summary>
 internal sealed class FakeEmulatorControl : IEmulatorControl {
   public bool IsAvailable { get; set; } = true;
-  public LdConsoleRunState RunState { get; set; } = LdConsoleRunState.Running;
+  public EmulatorRunState RunState { get; set; } = EmulatorRunState.Running;
   public TaskCompletionSource<bool>? RebootGate { get; set; }
   public List<int?> RebootedIndexes { get; } = new();
 
-  public Task<LdConsoleRunState> GetRunStateAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) =>
+  public Task<EmulatorRunState> GetRunStateAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) =>
     Task.FromResult(RunState);
 
   public Task LaunchAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) => Task.CompletedTask;

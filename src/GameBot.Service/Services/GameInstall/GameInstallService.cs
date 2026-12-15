@@ -337,6 +337,7 @@ internal sealed class GameInstallService : IGameInstallService, IDisposable {
   internal static string BusyName(DeviceClaim claim) =>
     claim.QueueId.StartsWith(ClaimPrefix, StringComparison.Ordinal) ? ClaimName
     : claim.QueueId.StartsWith(AccountBackups.AccountBackupService.ClaimPrefix, StringComparison.Ordinal) ? AccountBackups.AccountBackupService.ClaimName
+    : claim.QueueId.StartsWith(Emulators.EmulatorUsage.ClaimPrefix, StringComparison.Ordinal) ? Emulators.EmulatorUsage.ClaimName
     : "Queue \"" + claim.QueueName + "\"";
 
   private static bool IsStopped(string serial, EmulatorList list) =>

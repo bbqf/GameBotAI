@@ -138,6 +138,7 @@ app.MapGamepackEndpoints();
 app.MapGameInstallEndpoints();
 // Backup and restore of game accounts (feature 231)
 app.MapAccountBackupEndpoints();
+app.MapEmulatorEndpoints();
 // Queue settings export and import by name (feature 145)
 app.MapQueueSettingsEndpoints();
 app.MapVersionEndpoints();

@@ -24,7 +24,7 @@ public sealed class LdPlayerRootControlTests : IDisposable {
   private LdPlayerRootControl Build() => new(_console, _records, _locator, _shells, NullLogger<LdPlayerRootControl>.Instance,
     TimeProvider.System, TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(1));
 
-  private sealed class FakeConsole : ILdRootConsole {
+  private sealed class FakeConsole : IRootConsole {
     public bool IsAvailable { get; set; } = true;
     public Dictionary<int, bool?> Modes { get; } = [];
     public HashSet<int> Running { get; } = [0, 1, 2];
@@ -34,6 +34,8 @@ public sealed class LdPlayerRootControlTests : IDisposable {
     public string? RecordSeen { get; private set; }
 
     public bool? ReadRootMode(int index) => Modes.TryGetValue(index, out var v) ? v : null;
+
+    public string SerialOf(int index) => "emulator-" + (5554 + (2 * index)).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     public Task<bool> QuitAsync(int index, CancellationToken ct) {
       Calls.Add("quit " + index);

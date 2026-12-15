@@ -28,7 +28,7 @@ internal static class GameInstallRegistration {
     services.AddSingleton<IInstalledGameStore>(sp => new FileInstalledGameStore(storageRoot, sp.GetService<ILogger<FileInstalledGameStore>>()));
     services.AddSingleton<ITrustedGameCertificateStore>(sp => new FileTrustedGameCertificateStore(storageRoot, sp.GetService<ILogger<FileTrustedGameCertificateStore>>()));
     services.AddSingleton<IDeviceInstallShellFactory, AdbDeviceInstallShellFactory>();
-    services.AddSingleton<IEmulatorInventory, LdEmulatorInventory>();
+    services.AddSingleton<IEmulatorInventory, ProviderEmulatorInventory>();
     services.AddSingleton<IInstallEmulatorLocator, InstallEmulatorLocator>();
     // One runner for each source type (US1: Google Play, US2: APKPure).
     services.AddSingleton<IInstallSourceRunner, PlayStoreInstaller>();

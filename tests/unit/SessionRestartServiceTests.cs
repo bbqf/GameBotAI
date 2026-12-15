@@ -1,6 +1,6 @@
 using FluentAssertions;
 using GameBot.Domain.Sessions;
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 using GameBot.Service.Endpoints.Dto;
 using GameBot.Service.Services.EnsureEmulatorRunning;
 using GameBot.Service.Services.Liveness;
@@ -20,10 +20,10 @@ public sealed class SessionRestartServiceTests {
     public FakeControl(List<string> calls) { _calls = calls; }
     public bool IsAvailable { get; set; } = true;
     public bool RebootResult { get; set; } = true;
-    public LdConsoleRunState RunState { get; set; } = LdConsoleRunState.Running;
+    public EmulatorRunState RunState { get; set; } = EmulatorRunState.Running;
     public TaskCompletionSource<bool>? RebootGate { get; set; }
     public List<int?> RebootedIndexes { get; } = new();
-    public Task<LdConsoleRunState> GetRunStateAsync(string? n, int? i, CancellationToken ct = default) => Task.FromResult(RunState);
+    public Task<EmulatorRunState> GetRunStateAsync(string? n, int? i, CancellationToken ct = default) => Task.FromResult(RunState);
     public Task LaunchAsync(string? n, int? i, CancellationToken ct = default) => Task.CompletedTask;
     public async Task<bool> RebootAsync(string? n, int? i, CancellationToken ct = default) {
       _calls.Add("reboot");
@@ -88,7 +88,7 @@ public sealed class SessionRestartServiceTests {
       Probe = new FakeProbe(Calls);
       Reconnector = new FakeReconnector(Calls);
       Service = new SessionRestartService(
-        Control, Probe, Reconnector, new FakeCapture(Calls),
+        Control, new GameBot.Emulator.Management.EmulatorProviderRegistry([new GameBot.Emulator.LdPlayer.LdPlayerEmulatorProvider(null, null)]), Probe, Reconnector, new FakeCapture(Calls),
         Options.Create(new SessionMonitoringOptions { RestartTimeoutMs = timeoutMs, RestartPollIntervalMs = pollMs }),
         TimeProvider.System, Logger);
     }
@@ -246,7 +246,7 @@ public sealed class SessionRestartServiceTests {
   [Fact]
   public async Task InstanceThatIsNotRunningIsRefused() {
     var rig = new Rig();
-    rig.Control.RunState = LdConsoleRunState.NotFound;
+    rig.Control.RunState = EmulatorRunState.NotFound;
 
     var result = await rig.Service.StartAsync(Session("a", "emulator-5558"), CancellationToken.None);
 

@@ -68,9 +68,10 @@ internal static class ExecutionLogsEndpoints {
         // Feature 230: the page shows the sequence runs or the game installs. The queue entries stay hidden.
         var listKind = string.IsNullOrWhiteSpace(kind) ? StandardLogKinds.Sequence : kind.Trim();
         if (!string.Equals(listKind, StandardLogKinds.Sequence, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(listKind, StandardLogKinds.Install, StringComparison.OrdinalIgnoreCase)) {
+            && !string.Equals(listKind, StandardLogKinds.Install, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(listKind, StandardLogKinds.Emulator, StringComparison.OrdinalIgnoreCase)) {
           return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "validation_error",
-            detail: "The kind must be 'sequence' or 'install'.");
+            detail: "The kind must be 'sequence', 'install', or 'emulator'.");
         }
         var page = await svc.QueryStandardAsync(new StandardLogQuery {
           Kind = listKind,

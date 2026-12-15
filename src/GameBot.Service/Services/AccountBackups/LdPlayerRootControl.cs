@@ -1,6 +1,5 @@
-using System.Runtime.Versioning;
 using GameBot.Domain.AccountBackups;
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 using GameBot.Service.Services.GameInstall;
 
 namespace GameBot.Service.Services.AccountBackups;
@@ -15,7 +14,7 @@ internal sealed class LdPlayerRootControl : IRootControl {
     LoggerMessage.Define<int>(LogLevel.Warning, new EventId(23120, nameof(RecoveryFailed)),
       "GameBot cannot set back the root access of LDPlayer instance {Index}. Root access is still on.");
 
-  private readonly ILdRootConsole _console;
+  private readonly IRootConsole _console;
   private readonly IRootChangeStore _records;
   private readonly IInstallEmulatorLocator _locator;
   private readonly IAccountDeviceShellFactory _shells;
@@ -25,7 +24,7 @@ internal sealed class LdPlayerRootControl : IRootControl {
   private readonly TimeSpan _poll;
 
   public LdPlayerRootControl(
-    ILdRootConsole console,
+    IRootConsole console,
     IRootChangeStore records,
     IInstallEmulatorLocator locator,
     IAccountDeviceShellFactory shells,
@@ -91,7 +90,7 @@ internal sealed class LdPlayerRootControl : IRootControl {
   public async Task<int> RecoverAsync(CancellationToken ct) {
     var count = 0;
     foreach (var record in _records.List()) {
-      var serial = LdInstanceMapper.SerialForIndex(record.InstanceIndex);
+      var serial = _console.SerialOf(record.InstanceIndex);
       var running = await _console.IsRunningAsync(record.InstanceIndex, ct).ConfigureAwait(false);
       bool ok;
       if (running) {
@@ -130,35 +129,26 @@ internal sealed class LdPlayerRootControl : IRootControl {
   }
 }
 
-/// <summary>The <see cref="ILdRootConsole"/> that uses <c>ldconsole.exe</c> and the instance configuration files.</summary>
-internal sealed class LdRootConsole(ILogger<LdConsoleClient> logger) : ILdRootConsole {
-  private readonly string? _path = OperatingSystem.IsWindows() ? LdConsoleResolver.ResolveLdConsolePath() : null;
+/// <summary>The <see cref="IRootConsole"/> that uses the default emulator provider (feature 234, research.md R-013).</summary>
+internal sealed class ProviderRootConsole(IEmulatorProviderRegistry registry) : IRootConsole {
+  public bool IsAvailable => registry.DefaultProvider is not null;
 
-  public bool IsAvailable => _path is not null;
-
-  public bool? ReadRootMode(int index) => _path is null ? null : LdInstanceConfigReader.ReadRootMode(Path.GetDirectoryName(_path), index);
+  public bool? ReadRootMode(int index) => registry.DefaultProvider?.ReadRootMode(index);
 
   public async Task<bool> QuitAsync(int index, CancellationToken ct) {
-    if (Client() is not { } client) return false;
-    var (code, _, _) = await client.QuitAsync(index, ct).ConfigureAwait(false);
-    return code == 0;
+    if (registry.DefaultProvider is not { } provider) return false;
+    return await provider.StopAsync(EmulatorInstanceRef.ByIndex(provider.TypeId, index), ct).ConfigureAwait(false);
   }
 
   public async Task<bool> IsRunningAsync(int index, CancellationToken ct) {
-    if (Client() is not { } client) return false;
-    return await client.IsRunningAsync(null, index, ct).ConfigureAwait(false) == LdConsoleRunState.Running;
+    if (registry.DefaultProvider is not { } provider) return false;
+    return await provider.GetRunStateAsync(EmulatorInstanceRef.ByIndex(provider.TypeId, index), ct).ConfigureAwait(false) == EmulatorRunState.Running;
   }
 
   public async Task<bool> ModifyRootAsync(int index, bool on, CancellationToken ct) {
-    if (Client() is not { } client) return false;
-    var (code, _, _) = await client.ModifyRootAsync(index, on, ct).ConfigureAwait(false);
-    // Check the file: the exit code of ldconsole is not always reliable.
-    var value = ReadRootMode(index);
-    return code == 0 && (value is null || value == on);
+    if (registry.DefaultProvider is not { } provider) return false;
+    return await provider.SetRootModeAsync(index, on, ct).ConfigureAwait(false);
   }
 
-  [SupportedOSPlatform("windows")]
-  private LdConsoleClient WindowsClient() => new(_path!, logger);
-
-  private LdConsoleClient? Client() => _path is not null && OperatingSystem.IsWindows() ? WindowsClient() : null;
+  public string SerialOf(int index) => (registry.DefaultProvider ?? registry.All[0]).SerialOf(index);
 }

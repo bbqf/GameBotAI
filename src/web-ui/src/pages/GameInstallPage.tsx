@@ -45,6 +45,13 @@ const toPageError = (err: unknown, fallback: string): PageError => {
 
 const gameIdFromAddress = (): string => new URLSearchParams(window.location.search).get('gameId') ?? '';
 
+/** Feature 234: the Emulators page can open this page with an instance (the instanceIndex address parameter). */
+export const instanceIndexFromAddress = (): number | null => {
+  const text = new URLSearchParams(window.location.search).get('instanceIndex');
+  if (text === null || !/^\d+$/.test(text)) return null;
+  return Number(text);
+};
+
 /** The request body for the selected emulators: the LDPlayer indexes, or the serials. */
 export const targetsOf = (selected: EmulatorInstance[]): Pick<StartInstallRequest, 'instanceIndexes' | 'deviceSerials'> => (
   selected.every((item) => item.index != null)
@@ -88,8 +95,11 @@ export const GameInstallPage: React.FC = () => {
       setSelected((current) => {
         const keys = new Set(list.items.map(emulatorKey));
         const kept = new Set([...current].filter((key) => keys.has(key)));
-        // With only one emulator, the wizard selects it.
-        if (kept.size === 0 && list.items.length === 1) kept.add(emulatorKey(list.items[0]));
+        // The instanceIndex address parameter selects an emulator. With only one emulator, the wizard selects it.
+        const wanted = instanceIndexFromAddress();
+        const fromAddress = wanted === null ? undefined : list.items.find((item) => item.index === wanted);
+        if (kept.size === 0 && fromAddress) kept.add(emulatorKey(fromAddress));
+        else if (kept.size === 0 && list.items.length === 1) kept.add(emulatorKey(list.items[0]));
         return kept;
       });
     } catch (err) {

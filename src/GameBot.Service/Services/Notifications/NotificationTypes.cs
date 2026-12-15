@@ -81,6 +81,14 @@ internal sealed record QueueAlert(
   int Attempts = 0,
   Action<DateTimeOffset, bool, string?>? OnCompleted = null);
 
+/// <summary>
+/// An alert that is not about a queue, for example a failed emulator job (feature 234). The worker sends the text to all
+/// enabled targets and records an alert event. It is never dropped.
+/// </summary>
+/// <param name="Source">The source of the alert, for example <c>emulator</c>. It is the kind of the alert event.</param>
+/// <param name="Text">The text of the message.</param>
+internal sealed record SystemAlert(string Source, string Text);
+
 /// <summary>The state of a <see cref="TextSendOutcome"/> (issue #335).</summary>
 internal enum TextSendState {
   /// <summary>No enabled target exists, or the target list cannot be read.</summary>
@@ -119,12 +127,18 @@ internal sealed record TextSend(
 /// control message. A reset message, an alert, and a text send are never dropped.
 /// </summary>
 internal sealed class NotificationWork {
-  private NotificationWork(QueueNotificationJob? job, string? resetQueueId, QueueAlert? alert, TextSend? text) {
+  private NotificationWork(QueueNotificationJob? job, string? resetQueueId, QueueAlert? alert, TextSend? text, SystemAlert? system = null) {
     Job = job;
     ResetQueueId = resetQueueId;
     Alert = alert;
     Text = text;
+    SystemNotice = system;
   }
+
+  /// <summary>The system alert, or null (feature 234).</summary>
+  public SystemAlert? SystemNotice { get; }
+
+  public static NotificationWork ForSystemAlert(SystemAlert alert) => new(null, null, null, null, alert);
 
   public QueueNotificationJob? Job { get; }
 
@@ -185,6 +199,12 @@ internal interface INotificationDispatcher {
   /// and never blocks the caller thread. The task ends when the sends end.
   /// </summary>
   Task<TextSendOutcome> SendText(string text, string scopeKey, string sequenceId, CancellationToken ct);
+
+  /// <summary>
+  /// Hands one system alert to the worker (feature 234). The item is never dropped, never blocks, and never throws. The
+  /// default does nothing, so a fake of the dispatcher needs no change.
+  /// </summary>
+  void SendSystemAlert(SystemAlert alert) { }
 }
 
 /// <summary>Limits of the dispatcher and the send. The defaults are the values of the design.</summary>

@@ -179,6 +179,22 @@ describe('GameInstallPage', () => {
     await waitFor(() => expect(screen.getByLabelText('Game')).toHaveValue('g2'));
   });
 
+  it('selects the emulator of the instanceIndex address parameter (feature 234)', async () => {
+    window.history.replaceState(null, '', '/game-install?instanceIndex=1');
+    mockEmulators.mockResolvedValue({
+      ldPlayerFound: true,
+      items: [
+        { index: 0, name: 'Monday', state: 'running', deviceSerial: 'emulator-5554' },
+        { index: 1, name: 'Exo', state: 'running', deviceSerial: 'emulator-5556' }
+      ]
+    });
+
+    render(<GameInstallPage />);
+
+    expect(await screen.findByLabelText('Exo (running)')).toBeChecked();
+    expect(screen.getByLabelText('Monday (running)')).not.toBeChecked();
+  });
+
   it('shows the problem text and the fix steps when the start fails', async () => {
     mockEmulators.mockResolvedValue({ ldPlayerFound: true, items: [{ index: 0, name: 'Monday', state: 'running', deviceSerial: 'emulator-5554' }] });
     mockStart.mockRejectedValue(new InstallApiError(409, 'game_package_missing', 'GameBot does not know the Android name of this game.', ['Set it on the Games page.']));

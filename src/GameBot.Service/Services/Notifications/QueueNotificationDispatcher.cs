@@ -64,6 +64,16 @@ internal sealed partial class QueueNotificationDispatcher : INotificationDispatc
     }
   }
 
+  public void SendSystemAlert(SystemAlert alert) {
+    try {
+      ArgumentNullException.ThrowIfNull(alert);
+      _channel.Writer.TryWrite(NotificationWork.ForSystemAlert(alert));
+    }
+    catch (Exception ex) {
+      Log.EnqueueFaulted(_logger, ex.GetType().Name);
+    }
+  }
+
   /// <summary>
   /// The margin added to <see cref="NotificationDispatchLimits.SendTimeout"/> for the guard time limit
   /// of a caller that waits for a text send (FR-016).
