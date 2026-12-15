@@ -179,6 +179,10 @@ public sealed class LdPlayerEmulatorProvider : IEmulatorProvider {
       if (options.Length > 0) {
         var (code, _, _) = await _client.ModifyAsync(index, options, ct).ConfigureAwait(false);
         if (code != 0) return EmulatorOperationResult.Fail(EmulatorErrorCodes.CommandFailed, "modify ended with an error");
+        // "modify --resolution" writes -1 into the window size keys. Set them back to 0, as in the instances that work.
+        if (options.Contains("--resolution", StringComparison.Ordinal) && !LdInstanceConfigWriter.ResetWindowSize(_folder, index)) {
+          return EmulatorOperationResult.Fail(EmulatorErrorCodes.CommandFailed, "the window size was not reset");
+        }
       }
       if (change.FrameRate is int fps && !LdInstanceConfigWriter.WriteFrameRate(_folder, index, fps)) {
         return EmulatorOperationResult.Fail(EmulatorErrorCodes.CommandFailed, "the frame rate was not written");

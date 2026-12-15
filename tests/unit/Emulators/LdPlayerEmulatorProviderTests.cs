@@ -86,6 +86,29 @@ public sealed class LdPlayerEmulatorProviderTests : IDisposable {
   }
 
   [Fact]
+  public async Task AResolutionChangeSetsTheWindowSizeBackToZero() {
+    _runner.Instances.Add((4, "New", false));
+    WriteConfig(4, """{ "statusSettings.playerName": "New" }""");
+    // The fake tool writes the keys like the real tool: the resolution, and -1 for the window size.
+    _runner.OnModify = (index, _) => WriteConfig(index, """
+      {
+          "statusSettings.playerName": "New",
+          "advancedSettings.resolution": { "width": 540, "height": 960 },
+          "advancedSettings.resolutionDpi": 240,
+          "basicSettings.realHeigh": -1,
+          "basicSettings.realWidth": -1,
+          "basicSettings.height": -1,
+          "basicSettings.width": -1
+      }
+      """);
+    var result = await Build().WriteSettingsAsync(4, new EmulatorSettings { Width = 540, Height = 960, Dpi = 240 });
+    result.Success.Should().BeTrue();
+    var text = await File.ReadAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 4));
+    text.Should().NotContain("-1");
+    text.Should().Contain("\"basicSettings.width\": 0").And.Contain("\"basicSettings.realHeigh\": 0");
+  }
+
+  [Fact]
   public async Task ADifferenceAfterTheWriteGivesSettingsNotApplied() {
     _runner.Instances.Add((4, "LDPlayer-4", false));
     WriteConfig(4, LdInstanceSettingsReaderTests.Config);
