@@ -224,7 +224,7 @@ Status vocabulary:
 | 194 | Fix Disabled Tests | Implemented |
 | 195 | Fix TextInput Characters | Implemented |
 | 196 | Booked run uses the current entry parameter values | Implemented |
-| 197 | Do not read a stale capture frame in a step | Implemented (iterated by 223, 232) |
+| 197 | Do not read a stale capture frame in a step | Implemented (iterated by 223, 232, 234) |
 | 198 | Show the newest runs of a running queue in the execution log | Implemented |
 | 199 | Device Recovery Option in the Queue Form | Implemented |
 | 200 | Reschedule-Self Cancel step status in the execution log | Implemented |
@@ -241,7 +241,7 @@ Status vocabulary:
 | 220 | Read more damaged countdown forms by position (hh:mm:ss-lenient parser) | Implemented (iterated by 221) |
 | 221 | Read 3 or 4 digits before the last colon as hours and minutes (hh:mm:ss-lenient parser) | Implemented (iterated by 227) |
 | 222 | A commandOutcome reference to a step that did not run reads as not_executed | Implemented |
-| 223 | A screen condition reads a frame from after the previous step, and the guard trace shows each operand result | Implemented (iterated by 224) |
+| 223 | A screen condition reads a frame from after the previous step, and the guard trace shows each operand result | Implemented (iterated by 224, 234) |
 | 224 | The condition trace shows operand results for requireDispatch failure steps, If steps, and Break steps | Implemented |
 | 225 | commandStepOutcome reads image_detected for a WaitForImage step that found its image | Implemented |
 | 226 | A resume after a service restart does not run again the work that is done | Implemented |
@@ -250,8 +250,9 @@ Status vocabulary:
 | 229 | Reduce the idle memory: log summaries in memory, workstation garbage collector, capture pause after idle time | Implemented |
 | 230 | Game install in the emulator: Google Play wizard with the sign-in wait, install without Google (APKPure) with a certificate check and a risk override, Advanced (package folder, saved sources) | Implemented (the manual checks on a test emulator are pending) |
 | 231 | Game account backups: back up the account files of a game from one LDPlayer emulator and restore them on the same or a different emulator, with a root change on request, an undo of a failed restore, and download and import | Implemented |
+| 234 | When the frame is stale, get a new capture (B-053) | Implemented |
 | 233 | Read a 9-character countdown by position, and N as 0, in hh:mm:ss-lenient | Implemented |
-| 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented |
+| 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented (iterated by 234) |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

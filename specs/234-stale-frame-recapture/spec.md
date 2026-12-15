@@ -2,7 +2,7 @@
 
 **Feature Branch**: `234-stale-frame-recapture`  
 **Created**: 2026-12-15  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "Fix B-053: when the frame is stale, get a new capture. Do not fail the step at once. Issue #465: a condition that finds only an old frame fails its step with `stale_frame`. The platform does not take a new capture. Closes #465."
 
 ## Background

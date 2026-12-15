@@ -364,7 +364,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     scope = new GameBot.Domain.Sessions.FrameReadScope(maxAgeMs, TimeProvider.System,
       token => WaitForFreshFrameAsync(() => captureService.GetCachedFrame(resolved), scope!, intervalMs, token),
       () => captureService.GetTransparentState(resolved),
-      options.TransparentWaitMs);
+      options.TransparentWaitMs,
+      () => captureService.RequestCapture(resolved),
+      options.StaleFrameWaitMs);
     // Feature 223: the start of the run is the first not-before time.
     scope.MarkStepEnded();
     return GameBot.Domain.Sessions.FrameReadScope.Push(scope);
@@ -376,6 +378,10 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
   /// false only when the frame is still stale at the end. A stale frame is recorded in the scope.
   /// Feature 223: a frame that was captured before <see cref="GameBot.Domain.Sessions.FrameReadScope.NotBefore"/>
   /// is also not ready. The wait delay and the limit use the clock of the scope.
+  /// Feature 234: the wait starts at <see cref="GameBot.Domain.Sessions.FrameReadScope.CheckStartedAt"/> when it is
+  /// set, and the limit is <c>max(MaxAgeMs, StaleFrameWaitMs)</c>. At the first refused poll, the wait asks for a
+  /// new capture one time. With no frame and no capture loop, the wait ends at once. The time between refused polls
+  /// adds to the wait sum of the scope.
   /// </summary>
   /// <param name="frameSource">Gives the frame in memory, or null when none exists. It is a test seam.</param>
   /// <param name="scope">The frame gate of the run.</param>
@@ -396,36 +402,58 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
       Func<GameBot.Domain.Sessions.TransparentCaptureState?>? transparentState = null) {
     scope.TransparentBlocked = false;
     var stateSource = transparentState ?? scope.CurrentTransparentState;
-    var start = scope.Clock.GetUtcNow();
+    // Feature 234: the wait counts from the start of the check, so a second wait has only the rest of the limit.
+    var start = scope.CheckStartedAt ?? scope.Clock.GetUtcNow();
     DateTimeOffset? previousNow = null;
+    DateTimeOffset? previousRefusedAt = null;
     var previousTransparent = false;
+    var captureRequested = false;
     while (true) {
       var frame = frameSource();
       var now = scope.Clock.GetUtcNow();
       // The time between two checks counts as transparent wait when the earlier check saw a transparent capture.
       if (previousTransparent && previousNow is { } before) scope.AddTransparentWait((long)(now - before).TotalMilliseconds);
+      // Feature 234: the time between two refused polls is the wait of the check.
+      if (previousRefusedAt is { } refusedBefore) scope.AddFrameWait((long)(now - refusedBefore).TotalMilliseconds);
       var transparentNewer = stateSource()?.IsNewerThan(frame) == true;
       previousNow = now;
       previousTransparent = transparentNewer;
+      var refused = false;
       if (frame is null) {
-        if (!transparentNewer) return true;
+        // Feature 234: ask for a new capture one time for each wait. A session with no capture loop has no frame
+        // to wait for, so the wait ends (the behavior before feature 234).
+        if (!captureRequested) {
+          captureRequested = true;
+          var requested = scope.RequestCapture();
+          if (!requested && !transparentNewer) return true;
+        }
+
+        refused = true;
       }
       else {
         var info = GameBot.Domain.Sessions.FrameFreshness.Describe(frame, now, scope.MaxAgeMs);
         if (!info.Stale && !scope.IsBeforeNotBefore(info)) return true;
         scope.LastRead = info;
+        refused = true;
+        if (!captureRequested) {
+          captureRequested = true;
+          scope.RequestCapture();
+        }
       }
 
-      double limitMs = scope.MaxAgeMs;
-      if (transparentNewer) {
-        limitMs = scope.TransparentWaitMs == 0 ? 0 : Math.Max(scope.MaxAgeMs, scope.TransparentWaitMs);
-      }
+      if (refused) previousRefusedAt = now;
+      double limitMs = scope.WaitLimitMs(transparentNewer);
+      scope.FrameWaitLimitMs = (long)limitMs;
 
       if ((now - start).TotalMilliseconds >= limitMs) {
         if (transparentNewer) {
           // Feature 232: no normal frame came in the limit. With no frame, the message has no frame data.
           if (frame is null) scope.LastRead = null;
           scope.TransparentBlocked = true;
+        }
+        else if (frame is null) {
+          // Feature 234: no frame came in the limit.
+          scope.LastRead = null;
         }
 
         return false;
