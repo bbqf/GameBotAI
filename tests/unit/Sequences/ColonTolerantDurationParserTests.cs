@@ -6,7 +6,7 @@ using Xunit;
 
 namespace GameBot.UnitTests.Sequences;
 
-/// <summary>Issues #442, #444, #447, and #454: the rules of the hh:mm:ss-lenient parser.</summary>
+/// <summary>Issues #442, #444, #447, #454, and #463: the rules of the hh:mm:ss-lenient parser.</summary>
 public sealed class ColonTolerantDurationParserTests {
   [Theory]
   [InlineData("00721720)", 0, 21, 20)]
@@ -181,5 +181,67 @@ public sealed class ColonTolerantDurationParserTests {
   public void ReadsNoDayPartAfterALetter() {
     ColonTolerantDurationParser.TryParse("in 1d 02:00:00", out var value).Should().BeTrue();
     value.Should().Be(new TimeSpan(2, 0, 0));
+  }
+
+  [Theory]
+  [InlineData("007227317", 0, 22, 31)]
+  [InlineData("700722731", 0, 22, 31)]
+  public void ReadsNineCharactersByPosition(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Theory]
+  [InlineData("ON207:41", 0, 7, 41)]
+  public void ReadsNAsZeroAtADigitPosition(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Theory]
+  [InlineData("012918737)")]
+  [InlineData("000000000")]
+  [InlineData("((00721720)")]
+  [InlineData("01704735\")")]
+  [InlineData("01704735a")]
+  [InlineData("032000: 27")]
+  public void GivesNoValueForNineCharactersWithNoSingleWindow(string text) {
+    ColonTolerantDurationParser.TryParse(text, out _).Should().BeFalse();
+  }
+
+  [Theory]
+  [InlineData("OORI8AT8)")]
+  [InlineData("On207:41")]
+  public void GivesNoValueForOtherLettersAtADigitPosition(string text) {
+    ColonTolerantDurationParser.TryParse(text, out _).Should().BeFalse();
+  }
+
+  [Fact]
+  public void ReadsNAtADigitPositionOfANineCharacterWindow() {
+    ColonTolerantDurationParser.TryParse("0N7227317", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(0, 22, 31));
+  }
+
+  [Theory]
+  [InlineData("00722731N")]
+  [InlineData("00N220317")]
+  public void ReadsNOnlyAtADigitPositionOfANineCharacterWindow(string text) {
+    ColonTolerantDurationParser.TryParse(text, out _).Should().BeFalse();
+  }
+
+  [Theory]
+  [InlineData("(00700726)", 0, 0, 26)]
+  [InlineData("00721720)", 0, 21, 20)]
+  [InlineData("01206722)", 1, 6, 22)]
+  [InlineData("01=06:22", 1, 6, 22)]
+  [InlineData("901:47:53", 1, 47, 53)]
+  [InlineData("701: 24:27", 1, 24, 27)]
+  [InlineData("0156:11", 1, 56, 11)]
+  [InlineData("mmO300:26", 3, 0, 26)]
+  [InlineData("03200: 27", 3, 0, 27)]
+  [InlineData("2158: 20", 21, 58, 20)]
+  public void KeepsTheValuesOfTheDocExamples(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
   }
 }

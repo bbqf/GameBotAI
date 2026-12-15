@@ -245,11 +245,12 @@ Status vocabulary:
 | 224 | The condition trace shows operand results for requireDispatch failure steps, If steps, and Break steps | Implemented |
 | 225 | commandStepOutcome reads image_detected for a WaitForImage step that found its image | Implemented |
 | 226 | A resume after a service restart does not run again the work that is done | Implemented |
-| 227 | Remove all white space from the OCR text in hh:mm:ss-lenient | Implemented |
+| 227 | Remove all white space from the OCR text in hh:mm:ss-lenient | Implemented (iterated by 233) |
 | 228 | Standard and verbose execution logs: an always-on standard log, and a verbose log that a checkbox turns on | Implemented |
 | 229 | Reduce the idle memory: log summaries in memory, workstation garbage collector, capture pause after idle time | Implemented |
 | 230 | Game install in the emulator: Google Play wizard with the sign-in wait, install without Google (APKPure) with a certificate check and a risk override, Advanced (package folder, saved sources) | Implemented (the manual checks on a test emulator are pending) |
 | 231 | Game account backups: back up the account files of a game from one LDPlayer emulator and restore them on the same or a different emulator, with a root change on request, an undo of a failed restore, and download and import | Implemented |
+| 233 | Read a 9-character countdown by position, and N as 0, in hh:mm:ss-lenient | Implemented |
 | 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |

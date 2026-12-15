@@ -10,6 +10,13 @@ namespace GameBot.UnitTests.Sequences;
 /// <summary>Feature 068: tolerant extraction of a countdown duration from noisy OCR text.</summary>
 public sealed class CooldownDurationParserTests {
   [Fact]
+  public void DoesNotReadNAsZero() {
+    // Feature 233: only the lenient parser reads N as 0. The rules of hh:mm:ss read 207:41 as minutes and seconds.
+    CooldownDurationParser.TryParse("ON207:41", out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(3, 27, 41));
+  }
+
+  [Fact]
   public void ParsesHhMmSs() {
     CooldownDurationParser.TryParse("00:05:42", out var value).Should().BeTrue();
     value.Should().Be(new TimeSpan(0, 5, 42));
