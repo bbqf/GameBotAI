@@ -102,6 +102,7 @@ internal static class ConditionOperandEntries {
     entry["captureId"] = frame?.FrameId;
     entry["frameAgeMs"] = frame?.AgeMs;
     if (failureReason is not null) entry["failureReason"] = failureReason;
+    AddFrameWait(entry);
     // A check that throws gives no leaf result, so the result stays false.
     if (thrown) entry["result"] = false;
     scope.Add(entry);
@@ -128,8 +129,17 @@ internal static class ConditionOperandEntries {
     entry["frameAgeMs"] = frameAgeMs;
     entry["ocrConfidence"] = confidence;
     entry["failureReason"] = failureReason;
+    AddFrameWait(entry);
     if (thrown) entry["result"] = false;
     scope.Add(entry);
+  }
+
+  // Feature 234: a check that waited for a frame shows the wait and its limit. A check with no wait has no such keys.
+  private static void AddFrameWait(Dictionary<string, object?> entry) {
+    var frameScope = GameBot.Domain.Sessions.FrameReadScope.Current;
+    if (frameScope is null || frameScope.FrameWaitMs <= 0) return;
+    entry["frameWaitMs"] = frameScope.FrameWaitMs;
+    entry["frameWaitLimitMs"] = frameScope.FrameWaitLimitMs;
   }
 
   private static Dictionary<string, object?> Common(

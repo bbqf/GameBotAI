@@ -54,6 +54,20 @@ public sealed class DeviceLivenessOptions {
   /// </summary>
   public int TransparentWaitMs { get; set; } = 10000;
 
+  /// <summary>Minimum of <see cref="StaleFrameWaitMs"/>.</summary>
+  public const int MinStaleFrameWaitMs = 0;
+
+  /// <summary>Maximum of <see cref="StaleFrameWaitMs"/>.</summary>
+  public const int MaxStaleFrameWaitMs = 60000;
+
+  /// <summary>
+  /// The longest time that a screen condition leaf waits for a usable frame before it fails with
+  /// <c>stale_frame</c> (feature 234). The wait limit is <c>max(effective frame age limit, StaleFrameWaitMs)</c>.
+  /// During the wait, the leaf asks for a new capture. 0 keeps the limit of the frame age only.
+  /// Range 0 to 60000. Default 10000 (10 s).
+  /// </summary>
+  public int StaleFrameWaitMs { get; set; } = 10000;
+
   /// <summary>
   /// A step does not use a frame that is older than <c>max(FrameMaxAgeMs, 2 × capture interval)</c>
   /// (feature 197). It is also the longest time of a stale repeat run of the capture loop. Default 5000 (5 s).
@@ -126,6 +140,7 @@ public sealed class DeviceLivenessOptions {
     RecoveryStaggerMs = Math.Max(MinRecoveryStaggerMs, RecoveryStaggerMs),
     RebootReadyTimeoutMs = Math.Max(MinRebootReadyTimeoutMs, RebootReadyTimeoutMs),
     FrameMaxAgeMs = Math.Max(MinFrameMaxAgeMs, FrameMaxAgeMs),
-    TransparentWaitMs = Math.Clamp(TransparentWaitMs, MinTransparentWaitMs, MaxTransparentWaitMs)
+    TransparentWaitMs = Math.Clamp(TransparentWaitMs, MinTransparentWaitMs, MaxTransparentWaitMs),
+    StaleFrameWaitMs = Math.Clamp(StaleFrameWaitMs, MinStaleFrameWaitMs, MaxStaleFrameWaitMs)
   };
 }

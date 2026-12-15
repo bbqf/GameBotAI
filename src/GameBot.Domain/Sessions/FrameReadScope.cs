@@ -27,6 +27,11 @@ public sealed class FrameReadScope {
   private long _transparentBase;
   private long _transparentWaitMs;
   private int _transparentBlocked;
+  // Feature 234: the start of the current check, its wait sum, and its wait limit.
+  private readonly Func<bool>? _requestCapture;
+  private long _checkStartedTicks = long.MinValue;
+  private long _frameWaitMs;
+  private long _frameWaitLimitMs;
 
   /// <summary>Creates a scope.</summary>
   /// <param name="maxAgeMs">The effective limit (<see cref="FrameFreshness.EffectiveLimitMs"/>).</param>
@@ -44,13 +49,73 @@ public sealed class FrameReadScope {
       TimeProvider? clock = null,
       Func<CancellationToken, Task<bool>>? waitForFresh = null,
       Func<TransparentCaptureState?>? transparentState = null,
-      int transparentWaitMs = 0) {
+      int transparentWaitMs = 0,
+      Func<bool>? requestCapture = null,
+      int staleFrameWaitMs = 0) {
     MaxAgeMs = Math.Max(0, maxAgeMs);
     Clock = clock ?? TimeProvider.System;
     _waitForFresh = waitForFresh;
     _transparentState = transparentState;
     TransparentWaitMs = Math.Max(0, transparentWaitMs);
+    _requestCapture = requestCapture;
+    StaleFrameWaitMs = Math.Max(0, staleFrameWaitMs);
   }
+
+  /// <summary>
+  /// The longest wait of one screen leaf check for a usable frame, in milliseconds (feature 234). The wait
+  /// limit is <c>max(<see cref="MaxAgeMs"/>, StaleFrameWaitMs)</c>. 0 keeps the age limit only.
+  /// </summary>
+  public int StaleFrameWaitMs { get; }
+
+  /// <summary>
+  /// The wait limit of a check in milliseconds (feature 234). With <paramref name="transparentNewer"/>, the newest
+  /// capture is transparent: the limit is 0 when <see cref="TransparentWaitMs"/> is 0, and the longest of the
+  /// three limits otherwise.
+  /// </summary>
+  public int WaitLimitMs(bool transparentNewer) {
+    var limit = Math.Max(MaxAgeMs, StaleFrameWaitMs);
+    if (!transparentNewer) return limit;
+    return TransparentWaitMs == 0 ? 0 : Math.Max(limit, TransparentWaitMs);
+  }
+
+  /// <summary>The time when the current check started (feature 234). Null before the first <see cref="BeginCheck"/>.</summary>
+  public DateTimeOffset? CheckStartedAt {
+    get {
+      var ticks = Volatile.Read(ref _checkStartedTicks);
+      return ticks == long.MinValue ? null : new DateTimeOffset(ticks, TimeSpan.Zero);
+    }
+  }
+
+  /// <summary>The time that the frame gate waited in the current check, in milliseconds (feature 234).</summary>
+  public long FrameWaitMs => Interlocked.Read(ref _frameWaitMs);
+
+  /// <summary>The wait limit of the current check, in milliseconds (feature 234).</summary>
+  public long FrameWaitLimitMs {
+    get => Interlocked.Read(ref _frameWaitLimitMs);
+    set => Interlocked.Exchange(ref _frameWaitLimitMs, value);
+  }
+
+  /// <summary>Starts a screen leaf check: sets the start time, resets the wait sum, and sets the wait limit (feature 234).</summary>
+  public void BeginCheck() {
+    Volatile.Write(ref _checkStartedTicks, Clock.GetUtcNow().UtcTicks);
+    Interlocked.Exchange(ref _frameWaitMs, 0);
+    Interlocked.Exchange(ref _frameWaitLimitMs, WaitLimitMs(false));
+  }
+
+  /// <summary>Adds waited time to the wait sum of the current check (feature 234).</summary>
+  public void AddFrameWait(long ms) {
+    if (ms > 0) Interlocked.Add(ref _frameWaitMs, ms);
+  }
+
+  /// <summary>True when the current check has time left in its wait limit (feature 234).</summary>
+  public bool WaitTimeLeft() =>
+    CheckStartedAt is { } started && (Clock.GetUtcNow() - started).TotalMilliseconds < FrameWaitLimitMs;
+
+  /// <summary>
+  /// Asks the capture loop of the session for a new capture (feature 234). False when the scope has no such
+  /// function or the session has no capture loop.
+  /// </summary>
+  public bool RequestCapture() => _requestCapture?.Invoke() ?? false;
 
   /// <summary>The longest wait for a normal frame in a transparent period, in milliseconds (feature 232). 0 turns off the wait.</summary>
   public int TransparentWaitMs { get; }
@@ -178,7 +243,7 @@ public sealed class FrameReadScope {
     if (TransparentBlocked) {
       // Feature 232 (contract section 3): the newest captures are fully transparent.
       var count = CurrentTransparentState()?.CountSinceFrame ?? 0;
-      var limitMs = Math.Max(MaxAgeMs, TransparentWaitMs);
+      var limitMs = Math.Max(Math.Max(MaxAgeMs, StaleFrameWaitMs), TransparentWaitMs);
       return read is null
         ? string.Format(
           CultureInfo.InvariantCulture,
@@ -198,16 +263,29 @@ public sealed class FrameReadScope {
     if (IsBeforeNotBefore(read)) {
       return string.Format(
         CultureInfo.InvariantCulture,
-        "stale_frame: the frame {0} is {1} ms old (captured before the end of the previous step).",
+        "stale_frame: the frame {0} is {1} ms old (captured before the end of the previous step){2}.",
         read!.FrameId,
-        read.AgeMs);
+        read.AgeMs,
+        WaitSuffix());
     }
     return string.Format(
       CultureInfo.InvariantCulture,
-      "stale_frame: the frame {0} is {1} ms old (limit {2} ms).",
+      "stale_frame: the frame {0} is {1} ms old (limit {2} ms){3}.",
       read?.FrameId ?? "none",
       read?.AgeMs ?? 0,
-      MaxAgeMs);
+      MaxAgeMs,
+      WaitSuffix());
+  }
+
+  // Feature 234 (contract section 4): the wait data and the hint. Empty when the check did not wait.
+  private string WaitSuffix() {
+    var waited = FrameWaitMs;
+    if (waited <= 0) return string.Empty;
+    return string.Format(
+      CultureInfo.InvariantCulture,
+      "; no new frame in {0} ms (limit {1} ms). Check the screen capture of the device, or increase Service:DeviceLiveness:StaleFrameWaitMs",
+      waited,
+      FrameWaitLimitMs);
   }
 
   private sealed class Restore : IDisposable {

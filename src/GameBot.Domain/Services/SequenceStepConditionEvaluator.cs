@@ -306,28 +306,47 @@ public static class SequenceStepConditionEvaluator {
       ImageVisibleStepCondition image,
       CancellationToken ct) {
     var frameScope = GameBot.Domain.Sessions.FrameReadScope.Current;
-    if (frameScope is not null && !await frameScope.EnsureFreshAsync(ct).ConfigureAwait(false)) {
-      ConditionOperandEntries.AddImage(imageId, image, false, null, frameScope.LastRead, frameScope.StaleMessage(), thrown: true);
-      throw StaleFrameFailure(frameScope);
+    // Feature 234: one wait budget for the check. An unusable read starts a new wait and a new read while time is left.
+    frameScope?.BeginCheck();
+    while (true) {
+      if (frameScope is not null && !await frameScope.EnsureFreshAsync(ct).ConfigureAwait(false)) {
+        ConditionOperandEntries.AddImage(imageId, image, false, null, frameScope.LastRead, frameScope.StaleMessage(), thrown: true);
+        throw StaleFrameFailure(frameScope);
+      }
+
+      if (frameScope is not null) frameScope.LastRead = null;
+
+      // The inner scope keeps the pass of this read only, for the log line and the matched image score.
+      using var passScope = GameBot.Domain.Vision.ImageDetectionPassScope.Push();
+      var seen = await imageEvaluator(NewImageCondition(imageId, image), ct).ConfigureAwait(false);
+      var lastPass = GameBot.Domain.Vision.ImageDetectionPassScope.Current?.LastPass;
+      var frame = frameScope?.LastRead ?? lastPass?.Frame;
+      if (frameScope is not null && IsFrameUnusable(frameScope, frame, lastPass)) {
+        if (await ShouldReadAgainAsync(frameScope, ct).ConfigureAwait(false)) continue;
+        CommandStepStateScope.Current?.AddLog(ImageVisibleLogLine(imageId, frame, lastPass?.BestScore, frameScope.FrameWaitMs));
+        ConditionOperandEntries.AddImage(imageId, image, false, lastPass?.BestScore, frame, frameScope.StaleMessage(), thrown: true);
+        throw StaleFrameFailure(frameScope);
+      }
+
+      CommandStepStateScope.Current?.AddLog(ImageVisibleLogLine(imageId, frame, lastPass?.BestScore, frameScope?.FrameWaitMs ?? 0));
+      ConditionOperandEntries.AddImage(imageId, image, seen, lastPass?.BestScore, frame, null, thrown: false);
+      if (seen) NoteImageMatch(imageId);
+      return seen;
     }
-
-    if (frameScope is not null) frameScope.LastRead = null;
-
-    // The inner scope keeps the pass of this check only, for the log line and the matched image score.
-    using var passScope = GameBot.Domain.Vision.ImageDetectionPassScope.Push();
-    var seen = await imageEvaluator(NewImageCondition(imageId, image), ct).ConfigureAwait(false);
-    var lastPass = GameBot.Domain.Vision.ImageDetectionPassScope.Current?.LastPass;
-    var frame = frameScope?.LastRead ?? lastPass?.Frame;
-    CommandStepStateScope.Current?.AddLog(ImageVisibleLogLine(imageId, frame, lastPass?.BestScore));
-    if (frameScope is not null && IsFrameUnusable(frameScope, frame, lastPass)) {
-      ConditionOperandEntries.AddImage(imageId, image, false, lastPass?.BestScore, frame, frameScope.StaleMessage(), thrown: true);
-      throw StaleFrameFailure(frameScope);
-    }
-
-    ConditionOperandEntries.AddImage(imageId, image, seen, lastPass?.BestScore, frame, null, thrown: false);
-    if (seen) NoteImageMatch(imageId);
-    return seen;
   }
+
+  /// <summary>
+  /// Feature 234: true when a leaf must wait and read again after an unusable read. The check must have time left,
+  /// and the session must have a capture loop that takes a new capture request. A short delay stops a tight loop.
+  /// </summary>
+  private static async Task<bool> ShouldReadAgainAsync(GameBot.Domain.Sessions.FrameReadScope frameScope, CancellationToken ct) {
+    if (!frameScope.WaitTimeLeft() || !frameScope.RequestCapture()) return false;
+    await Task.Delay(TimeSpan.FromMilliseconds(ReadAgainDelayMs), frameScope.Clock, ct).ConfigureAwait(false);
+    frameScope.AddFrameWait(ReadAgainDelayMs);
+    return true;
+  }
+
+  private const int ReadAgainDelayMs = 50;
 
   /// <summary>
   /// Feature 223: true when a screen read of a run with a frame gate must not be used. The frame is stale
@@ -345,12 +364,15 @@ public static class SequenceStepConditionEvaluator {
   /// <c>imageVisible(&lt;id&gt;) capture=&lt;frameId&gt; ageMs=&lt;n&gt; score=&lt;s&gt;</c>, or
   /// <c>imageVisible(&lt;id&gt;) capture=none score=&lt;s&gt;</c> with no frame data.
   /// </summary>
-  internal static string ImageVisibleLogLine(string imageId, GameBot.Domain.Sessions.FrameReadInfo? frame, double? score) {
+  internal static string ImageVisibleLogLine(
+      string imageId, GameBot.Domain.Sessions.FrameReadInfo? frame, double? score, long waitMs = 0) {
     var scoreText = score is { } s ? s.ToString("0.000", CultureInfo.InvariantCulture) : "none";
+    // Feature 234: the wait time shows only when the check waited.
+    var waitText = waitMs > 0 ? string.Format(CultureInfo.InvariantCulture, " waitMs={0}", waitMs) : string.Empty;
     return frame is null
-      ? string.Format(CultureInfo.InvariantCulture, "imageVisible({0}) capture=none score={1}", imageId, scoreText)
-      : string.Format(CultureInfo.InvariantCulture, "imageVisible({0}) capture={1} ageMs={2} score={3}",
-          imageId, frame.FrameId, frame.AgeMs, scoreText);
+      ? string.Format(CultureInfo.InvariantCulture, "imageVisible({0}) capture=none{1} score={2}", imageId, waitText, scoreText)
+      : string.Format(CultureInfo.InvariantCulture, "imageVisible({0}) capture={1} ageMs={2}{3} score={4}",
+          imageId, frame.FrameId, frame.AgeMs, waitText, scoreText);
   }
 
   private static ConditionEvaluationException StaleFrameFailure(GameBot.Domain.Sessions.FrameReadScope frameScope) =>
@@ -434,16 +456,23 @@ public static class SequenceStepConditionEvaluator {
 
     // Feature 197 (FR-006): wait for a fresh frame before the read. A frame that stays stale fails the step.
     var frameScope = GameBot.Domain.Sessions.FrameReadScope.Current;
-    if (frameScope is not null && !await frameScope.EnsureFreshAsync(ct).ConfigureAwait(false)) {
-      throw StaleOcrFailure(frameScope);
-    }
-    if (frameScope is not null) frameScope.LastRead = null;
+    // Feature 234: one wait budget for the check. An unusable read starts a new wait and a new read while time is left.
+    frameScope?.BeginCheck();
+    while (true) {
+      if (frameScope is not null && !await frameScope.EnsureFreshAsync(ct).ConfigureAwait(false)) {
+        throw StaleOcrFailure(frameScope);
+      }
+      if (frameScope is not null) frameScope.LastRead = null;
 
-    read = await scope.Reader(condition, ct).ConfigureAwait(false);
-    // The frame can become stale between the wait and the read. The reader then got no frame.
-    // Feature 223: a frame from before the end of the previous step is also not used.
-    if (frameScope is not null && (frameScope.LastRead is { Stale: true } || frameScope.IsBeforeNotBefore(frameScope.LastRead))) {
-      throw StaleOcrFailure(frameScope);
+      read = await scope.Reader(condition, ct).ConfigureAwait(false);
+      // The frame can become stale between the wait and the read. The reader then got no frame.
+      // Feature 223: a frame from before the end of the previous step is also not used.
+      if (frameScope is not null && (frameScope.LastRead is { Stale: true } || frameScope.IsBeforeNotBefore(frameScope.LastRead))) {
+        if (await ShouldReadAgainAsync(frameScope, ct).ConfigureAwait(false)) continue;
+        throw StaleOcrFailure(frameScope);
+      }
+
+      break;
     }
 
     if (read.FailureReason is not null) {
