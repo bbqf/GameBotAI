@@ -190,6 +190,46 @@ describe('AccountBackupsPage: restore (US2)', () => {
     expect(await screen.findByText('Restored. The game on Exo now uses the account Main.')).toBeInTheDocument();
   });
 
+  it('opens the restore dialog as a modal dialog that is always in view, and Escape closes it', async () => {
+    mockPrecheck.mockResolvedValue({ instanceName: 'Exo', instanceStopped: false, needsConfirmation: [] });
+    const dialog = await openRestore();
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog.parentElement).toHaveClass('ui-dialog__backdrop');
+    expect(within(dialog).getByLabelText('Target emulator')).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Restore Main' })).not.toBeInTheDocument();
+  });
+
+  it('scrolls the restore progress into view when the restore starts', async () => {
+    const scroll = jest.fn();
+    Element.prototype.scrollIntoView = scroll;
+    mockPrecheck.mockResolvedValue({ instanceName: 'Exo', instanceStopped: false, needsConfirmation: [] });
+    mockRestore.mockResolvedValue(job({ kind: 'restore', instanceName: 'Exo', backupName: 'Main', state: 'copying' }));
+    mockJob.mockResolvedValue(job({ kind: 'restore', instanceName: 'Exo', backupName: 'Main', state: 'copying' }));
+    const dialog = await openRestore();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Restore' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+
+    const progress = await screen.findByRole('region', { name: 'Restore progress' });
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    expect(scroll.mock.contexts).toContain(progress);
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  it('scrolls the error into view when the restore does not start', async () => {
+    const scroll = jest.fn();
+    Element.prototype.scrollIntoView = scroll;
+    mockPrecheck.mockResolvedValue({ instanceName: 'Exo', instanceStopped: false, needsConfirmation: [] });
+    mockRestore.mockRejectedValue(new AccountApiError(409, 'emulator_busy', 'Exo is busy.'));
+    const dialog = await openRestore();
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Restore' })).toBeEnabled());
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }));
+
+    expect(await screen.findByText('Exo is busy.')).toBeInTheDocument();
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
   it('shows the version warning', async () => {
     mockPrecheck.mockResolvedValue({ instanceName: 'Exo', instanceStopped: false, backupVersionName: '7.0.241', targetVersionName: '7.0.239', needsConfirmation: ['replaceAccount', 'newerVersion'] });
     const dialog = await openRestore();

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -80,6 +80,18 @@ export const AccountBackupsPage: React.FC = () => {
 
   const running = job !== null && !isAccountJobEnded(job.state);
   const busy = running || starting;
+
+  // The progress and the errors are at the top of the page, and the Restore buttons are low in the list.
+  // Scroll them into view, or the operator does not see that something happened.
+  const jobRef = useRef<HTMLElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const jobId = job?.id;
+  useEffect(() => {
+    if (jobId) jobRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [jobId]);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [error]);
 
   const loadBackups = useCallback(async () => {
     try {
@@ -272,7 +284,7 @@ export const AccountBackupsPage: React.FC = () => {
           </p>
         )}
         {error && (
-          <div role="alert" className="account-backups__error">
+          <div ref={errorRef} role="alert" className="account-backups__error">
             <p className="error">{error.message}</p>
             {error.fixSteps.length > 0 && <ol>{error.fixSteps.map((step) => <li key={step}>{step}</li>)}</ol>}
           </div>
@@ -297,7 +309,7 @@ export const AccountBackupsPage: React.FC = () => {
         )}
 
         {job && (
-          <section className="ui-card-block account-backups-job" aria-label={job.kind === 'backup' ? 'Backup progress' : 'Restore progress'}>
+          <section ref={jobRef} className="ui-card-block account-backups-job" aria-label={job.kind === 'backup' ? 'Backup progress' : 'Restore progress'}>
             <h2 className="account-backups__title">{job.kind === 'backup' ? 'Backup' : 'Restore'}: {job.instanceName}</h2>
             {running && <p role="status">{job.stateText || job.state}</p>}
             {!running && (
