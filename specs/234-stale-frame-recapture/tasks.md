@@ -93,7 +93,7 @@
 ### Tests for User Story 3
 
 - [X] T018 [P] [US3] Add tests to `tests/unit/Sequences/StaleFrameConditionEvaluatorTests.cs` with a `ConditionOperandTraceScope`: a leaf that waited has `frameWaitMs` (above 0) and `frameWaitLimitMs` (10000) in its operand result, and the `captureId` and `frameAgeMs` of the new frame; a leaf that failed has both keys and the `failureReason` of contract section 4; a leaf that did not wait has neither key; the same for an `ocrText` leaf; `ImageVisibleLogLine` gives `waitMs=<w>` only when the check waited.
-- [ ] T019 [P] [US3] Add an integration test in `tests/integration/ExecutionLogs/ExecutionLogStaleFrameWaitTests.cs` (follow `tests/integration/ExecutionLogs/ExecutionLogTransparentCaptureTests.cs` for the setup): a stored condition trace with an operand result that has `frameWaitMs` and `frameWaitLimitMs` comes back from the execution log endpoint with both keys and their values.
+- [X] T019 [P] [US3] Add an integration test in `tests/integration/ExecutionLogs/ExecutionLogStaleFrameWaitTests.cs` (follow `tests/integration/ExecutionLogs/ExecutionLogTransparentCaptureTests.cs` for the setup): a stored condition trace with an operand result that has `frameWaitMs` and `frameWaitLimitMs` comes back from the execution log endpoint with both keys and their values.
 
 ### Implementation for User Story 3
 
@@ -114,7 +114,7 @@
 - [X] T027 [P] Add an entry to `CHANGELOG.md` in STE: a condition leaf that gets a stale frame now requests a new capture and waits up to `StaleFrameWaitMs` (default 10 s) before it fails with `stale_frame`; the trace shows `frameWaitMs` and `frameWaitLimitMs`; closes #465. The version line comes in phase 2, step 10 of the pipeline.
 - [X] T028 Build the solution with `dotnet build "<repository root>\GameBot.sln" -c Debug` (the root of the current checkout or worktree) and fix all errors and analyzer warnings (CA rules, no underscores in method names).
 - [X] T029 Run all unit, integration, and contract tests (`dotnet test` for each project in `tests/`). Fix each failure, also in old code. Run the quickstart filters of `specs/234-stale-frame-recapture/quickstart.md`. Collect the coverage of the touched files (`dotnet test --collect:"XPlat Code Coverage"`) and make sure that it is at least 80% for lines and 70% for branches (Constitution Principle II). Add tests where it is lower.
-- [ ] T030 Measure the CI test shards with `scripts/ci/measure-shards.ps1`. If a shard is more than 20% above the average of its project, split it as described in `docs/ci-time.md` ("Shard balance rule"). Add the new test classes to a shard if the shard files list classes by name.
+- [X] T030 Measure the CI test shards with `scripts/ci/measure-shards.ps1`. If a shard is more than 20% above the average of its project, split it as described in `docs/ci-time.md` ("Shard balance rule"). Add the new test classes to a shard if the shard files list classes by name. Result (unit, Release): unit-1 108.1 s, unit-2 103.1 s, unit-3 99.4 s; average 103.5 s, limit 124.2 s. No shard is above the limit. No split is necessary.
 - [X] T031 Write the perf note for the PR: the time from `RequestCapture` to the start of the next capture from T007, and the statement that a check with an admissible frame at the first poll does no new work.
 
 ---
