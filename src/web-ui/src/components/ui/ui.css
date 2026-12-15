@@ -1317,7 +1317,7 @@ tr.ui-list__row.ui-list__row--selected {
   color: var(--gb-color-text-muted);
 }
 
-.ui-form .ui-checklist__row {
+.ui-checklist .ui-checklist__row {
   display: flex;
   align-items: center;
   box-sizing: border-box;
@@ -1330,11 +1330,11 @@ tr.ui-list__row.ui-list__row--selected {
   cursor: pointer;
 }
 
-.ui-form .ui-checklist__row--all {
+.ui-checklist .ui-checklist__row--all {
   font-weight: 600;
 }
 
-.ui-form .ui-checklist__row input[type="checkbox"] {
+.ui-checklist .ui-checklist__row input[type="checkbox"] {
   flex: none;
   width: 18px;
   height: 18px;
@@ -1356,7 +1356,7 @@ tr.ui-list__row.ui-list__row--selected {
 }
 
 @media (max-width: 768px), (max-height: 500px) {
-  .ui-form .ui-checklist__row {
+  .ui-checklist .ui-checklist__row {
     min-height: 44px;
   }
 }

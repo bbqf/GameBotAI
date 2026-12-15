@@ -40,24 +40,34 @@ const job = (sourceType: string, state: string, extra: Record<string, unknown> =
   ...extra
 });
 
+/** A long Android text, to check that the result shows all of it. */
+export const LONG_FAILURE_DETAILS =
+  'config.arm64_v8a.apk has version 385. The base file has version 154618823041. The certificates must also agree. END-OF-TEXT';
+
 const view = (j: ReturnType<typeof job>) => {
-  const done = j.state === 'installed';
+  const installed = j.state === 'installed';
+  const failed = j.state === 'failed';
   return {
     run: {
       id: 'run-1',
       gameId: 'g1',
       sourceType: j.sourceType,
       jobIds: ['job-1'],
-      state: done ? 'completed' : 'running',
-      summary: { installed: done ? 1 : 0, upToDate: 0, failed: 0, cancelled: 0, total: 1 },
+      state: installed || failed ? 'completed' : 'running',
+      summary: { installed: installed ? 1 : 0, upToDate: 0, failed: failed ? 1 : 0, cancelled: 0, total: 1 },
       createdAtUtc: NOW,
-      endedAtUtc: done ? NOW : null
+      endedAtUtc: installed || failed ? NOW : null
     },
     jobs: [j]
   };
 };
 
-export const mockGameInstallApi = async (page: Page): Promise<GameInstallMockState> => {
+export type GameInstallMockOptions = {
+  /** The install without Google fails at once with `split_set_invalid` and a long Android text. */
+  failWithoutGoogle?: boolean;
+};
+
+export const mockGameInstallApi = async (page: Page, options: GameInstallMockOptions = {}): Promise<GameInstallMockState> => {
   await mockAuthoringApi(page);
   const state: GameInstallMockState = { calls: [], starts: [], acceptedRisk: false };
   let current: ReturnType<typeof job> | null = null;
@@ -94,7 +104,15 @@ export const mockGameInstallApi = async (page: Page): Promise<GameInstallMockSta
     if (path === '/api/installs' && method === 'POST') {
       const body = request.postDataJSON() as { sourceType: string };
       state.starts.push(body);
-      current = body.sourceType === 'apkPure'
+      current = body.sourceType === 'apkPure' && options.failWithoutGoogle
+        ? job('apkPure', 'failed', {
+          errorCode: 'split_set_invalid',
+          userMessage: 'The selected files do not belong together.',
+          fixSteps: ['Select the files of one version of the game.'],
+          details: LONG_FAILURE_DETAILS,
+          endedAtUtc: NOW
+        })
+        : body.sourceType === 'apkPure'
         ? job('apkPure', 'awaitingRiskDecision', {
           stateText: 'Waiting for your decision',
           decisionDeadlineUtc: LATER,

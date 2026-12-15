@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- Game install: **Install without Google** failed with "The selected files do not belong together" for Puzzles & Survival. GameBot read the `compileSdkVersion` of the base file as its `versionCodeMajor`, so the version of the base file did not agree with the version of its split files. GameBot now reads the correct attribute. The full error text in **Details** is no longer cut off, and the emulator list on the Game install page now has the check box row style. The patch version is now 1.13.6.
 - Account backups: a click on **Restore** in the backup list seemed to do nothing. The restore dialog, the progress and the errors opened at the top of the page, out of view. The restore dialog is now a pop-up window in the middle of the screen, and the page scrolls the progress and the errors into view. The patch version is now 1.13.5.
 
 ### Added

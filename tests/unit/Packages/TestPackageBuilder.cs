@@ -16,6 +16,7 @@ internal sealed record TestPackage {
   public string PackageName { get; init; } = "com.global.ztmslg";
   public long? VersionCode { get; init; } = 70159;
   public long? VersionCodeMajor { get; init; }
+  public int? CompileSdk { get; init; }
   public string? VersionName { get; init; } = "7.0.159";
   public string? Split { get; init; }
   public int? MinSdk { get; init; } = 21;
@@ -142,8 +143,8 @@ internal static class TestPackageBuilder {
   /// <summary>Makes a binary AndroidManifest.xml.</summary>
   public static byte[] Manifest(TestPackage p) {
     // Attribute names with resource IDs come first, in the order of the resource map.
-    var strings = new List<string> { "versionCode", "versionName", "minSdkVersion", "versionCodeMajor", "package", "split", "manifest", "uses-sdk", "http://schemas.android.com/apk/res/android", "android" };
-    uint[] resIds = [0x0101021b, 0x0101021c, 0x0101020c, 0x01010572];
+    var strings = new List<string> { "versionCode", "versionName", "minSdkVersion", "versionCodeMajor", "compileSdkVersion", "package", "split", "manifest", "uses-sdk", "http://schemas.android.com/apk/res/android", "android" };
+    uint[] resIds = [0x0101021b, 0x0101021c, 0x0101020c, 0x01010576, 0x01010572];
     int Index(string s) {
       var i = strings.IndexOf(s);
       if (i >= 0) return i;
@@ -155,15 +156,16 @@ internal static class TestPackageBuilder {
     if (p.VersionCode is { } vc) manifestAttrs.Add(IntAttr(0, (uint)vc));
     if (p.VersionName is { } vn) manifestAttrs.Add(StringAttr(1, Index(vn)));
     if (p.VersionCodeMajor is { } major) manifestAttrs.Add(IntAttr(3, (uint)major));
-    manifestAttrs.Add(StringAttr(4, Index(p.PackageName), ns: false));
-    if (p.Split is { } split) manifestAttrs.Add(StringAttr(5, Index(split), ns: false));
+    if (p.CompileSdk is { } compileSdk) manifestAttrs.Add(IntAttr(4, (uint)compileSdk));
+    manifestAttrs.Add(StringAttr(5, Index(p.PackageName), ns: false));
+    if (p.Split is { } split) manifestAttrs.Add(StringAttr(6, Index(split), ns: false));
 
     var chunks = new List<byte[]> {
       StringPool(strings, p.Utf16),
       ResourceMap(resIds),
-      StartElement(6, manifestAttrs)
+      StartElement(7, manifestAttrs)
     };
-    if (p.MinSdk is { } min) chunks.Add(StartElement(7, [IntAttr(2, (uint)min)]));
+    if (p.MinSdk is { } min) chunks.Add(StartElement(8, [IntAttr(2, (uint)min)]));
 
     var body = chunks.SelectMany(c => c).ToArray();
     var result = new byte[8 + body.Length];
