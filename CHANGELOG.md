@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Account backups: a click on **Restore** in the backup list seemed to do nothing. The restore dialog, the progress and the errors opened at the top of the page, out of view. The restore dialog is now a pop-up window in the middle of the screen, and the page scrolls the progress and the errors into view. The patch version is now 1.13.5.
+
 ### Added
 - GameBot can back up and restore game accounts (feature 231). The new page "Account backups" (Settings on the desktop, More on the phone) backs up the login data of the game account on one LDPlayer emulator, and restores it on the same or a different emulator. The Games page has a **Backups** action in the row menu of each game that GameBot can back up.
   - **Puzzles & Survival**: GameBot knows the account files of the game (`com.global.ztmslg`). A gamepack can give the account files of other games with the new optional member `games[].accountData` (see `docs/gamepacks.md`, "Account data of a game").
