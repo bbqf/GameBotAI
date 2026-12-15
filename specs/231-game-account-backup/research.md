@@ -20,7 +20,7 @@ This file records the decisions of the plan. The examination of the LDPlayer ins
 - `adb backup`: Android 9 ignores apps that do not allow a backup, and the command needs a tap on the device. Rejected.
 - `adb exec-out su -c cat`: it works for a read, but not for a write. One method for the two directions is simpler. Rejected.
 
-**Status**: Open. Task T073 closes it with the real test.
+**Status**: Confirmed by the real test (T073, see R-014).
 
 **Check in the implementation**: The exact `su` form (`su -c '<command>'` or `su 0 <command>`) MUST be confirmed on a real LDPlayer 9 instance with root on (task of the real test, FR-021). The shell class has one method that builds the `su` command, thus a change has one place.
 
@@ -140,3 +140,8 @@ For a stopped instance, the precheck cannot read the device. It gives all confir
 When the game does not start with the account, the declaration gets the missing files (candidates: other files of `shared_prefs`, and the device identity settings). The feature is not complete before this test passes. The task also confirms the `su` form (R-001) and the `ldconsole modify --root` steps (R-003).
 
 **Rationale**: The user's manual copy worked, but the exact steps of that copy are not known. Automatic tests use a fake device shell, thus only a real test can prove SC-002.
+
+**Result (2026-12-15, version 1.13.5)**: Passed. The user made a backup of the PNS account on Farm-2 with the installed service, restored it, and reports that the restore works. Thus the built-in PNS declaration needs no more files. The `su` form (R-001) and the root steps (R-003) work.
+- Backup on Farm-2: 27 s, from the start to the end of the job (job record).
+- The restore time was not recorded.
+- Version 1.13.4 had a UI problem: the restore dialog opened out of view. PR #468 (version 1.13.5) fixed it.
