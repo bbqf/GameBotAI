@@ -231,11 +231,7 @@ public sealed class CaptureHeadersContractTests : IDisposable {
 
     public Task<byte[]?> CaptureScreenshotPngAsync(CancellationToken ct) => Task.FromResult<byte[]?>(Png);
 
-    private static byte[] CreatePng() {
-      using var bmp = new System.Drawing.Bitmap(2, 2);
-      using var ms = new System.IO.MemoryStream();
-      bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
-      return ms.ToArray();
-    }
+    // Feature 232: the frame must not be fully transparent, or the capture loop discards it.
+    private static byte[] CreatePng() => GameBot.UnitTests.Helpers.TransparentPngFactory.Opaque(System.Drawing.Color.Gray, 2, 2);
   }
 }

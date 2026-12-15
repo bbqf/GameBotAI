@@ -152,6 +152,8 @@ file sealed class SizedCaptureProvider : IAdbScreenCaptureProvider {
 
   public SizedCaptureProvider(int width) {
     using var bmp = new Bitmap(width, 4);
+    // Feature 232: one opaque pixel, so the capture loop does not discard the PNG as fully transparent.
+    bmp.SetPixel(0, 0, Color.Black);
     using var ms = new MemoryStream();
     bmp.Save(ms, ImageFormat.Png);
     _png = ms.ToArray();

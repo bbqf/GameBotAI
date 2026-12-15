@@ -127,6 +127,8 @@ file sealed class TinyPngProvider : IAdbScreenCaptureProvider {
   public Task<byte[]?> CaptureScreenshotPngAsync(CancellationToken ct) => Task.FromResult<byte[]?>(Png);
   private static byte[] MakePng() {
     using var bmp = new Bitmap(2, 2);
+    // Feature 232: one opaque pixel, so the capture loop does not discard the PNG as fully transparent.
+    bmp.SetPixel(0, 0, Color.Black);
     using var ms = new System.IO.MemoryStream();
     bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
     return ms.ToArray();
@@ -143,6 +145,8 @@ file sealed class TrackingPngProvider : IAdbScreenCaptureProvider {
   }
   private static byte[] MakePng() {
     using var bmp = new Bitmap(2, 2);
+    // Feature 232: one opaque pixel, so the capture loop does not discard the PNG as fully transparent.
+    bmp.SetPixel(0, 0, Color.Black);
     using var ms = new System.IO.MemoryStream();
     bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
     return ms.ToArray();

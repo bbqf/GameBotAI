@@ -26,6 +26,9 @@ internal sealed class LivenessFakeSessionManager : ISessionManager {
   /// <summary>When true, <see cref="GetSnapshotAsync"/> hangs until its token is cancelled.</summary>
   public bool HangSnapshots { get; set; }
 
+  /// <summary>Feature 232: gives the PNG of a direct capture. Null means <see cref="TinyPng"/>.</summary>
+  public Func<byte[]>? SnapshotSource { get; set; }
+
   public int ActiveCount => _sessions.Count;
   public bool CanCreateSession => true;
 
@@ -58,12 +61,11 @@ internal sealed class LivenessFakeSessionManager : ISessionManager {
   public async Task<byte[]> GetSnapshotAsync(string id, CancellationToken ct = default) {
     if (GetSession(id) is null) throw new KeyNotFoundException("Session not found");
     if (HangSnapshots) await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
-    return TinyPng;
+    return SnapshotSource?.Invoke() ?? TinyPng;
   }
 
-  /// <summary>A valid 1x1 PNG.</summary>
-  public static readonly byte[] TinyPng = Convert.FromBase64String(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=");
+  /// <summary>A valid 1x1 PNG with one opaque pixel. Feature 232: it must not be fully transparent, or the endpoints discard it.</summary>
+  public static readonly byte[] TinyPng = GameBot.UnitTests.Helpers.TransparentPngFactory.Opaque(System.Drawing.Color.Black, 1, 1);
 }
 
 internal sealed class FixedTransportCheck : ISessionTransportCheck {

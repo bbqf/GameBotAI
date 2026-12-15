@@ -108,19 +108,37 @@ internal static class SessionsEndpoints {
       // Feature 106 (FR-011): the direct capture gets the limit CaptureTimeoutMs. A cancel by the
       // client (ct) is not a 504 and keeps its current behavior.
       var limitMs = liveness.Options.CaptureTimeoutMs;
-      using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-      limit.CancelAfter(limitMs);
+      var intervalMs = ctx.RequestServices.GetService<GameBot.Domain.Config.AppConfig>()?.CaptureIntervalMs ?? 500;
       try {
-        var png = await mgr.GetSnapshotAsync(id, limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+        // Feature 232: a fully transparent capture is discarded and captured again, up to TransparentWaitMs.
+        var result = await TransparentCaptureRetry.CaptureAsync(
+          token => mgr.GetSnapshotAsync(id, token),
+          liveness.Options.TransparentWaitMs,
+          intervalMs,
+          limitMs,
+          TimeProvider.System,
+          ct).ConfigureAwait(false);
+        if (result.Png is null) {
+          MonitoringLog.ScreenshotFailed(monitoringLogger, id, "capture_transparent");
+          return Results.Json(new {
+            error = new {
+              code = "capture_transparent",
+              message = string.Format(System.Globalization.CultureInfo.InvariantCulture, "The device returned only fully transparent screenshots for {0} ms.", liveness.Options.TransparentWaitMs),
+              hint = "Wait some seconds and retry, or restart the emulator."
+            }
+          }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
         ApplySnapshotHeaders(ctx.Response, mgr, liveness, tracker, id);
-        return Results.File(png, contentType: "image/png");
+        CaptureHeaders.ApplyTransparent(ctx.Response, false);
+        return Results.File(result.Png, contentType: "image/png");
       }
       catch (KeyNotFoundException) {
         // Feature 141 (FR-017): each failed screenshot request is logged. A successful one is not.
         MonitoringLog.ScreenshotFailed(monitoringLogger, id, "not_found");
         return Results.NotFound(new { error = new { code = "not_found", message = "Session not found", hint = (string?)null } });
       }
-      catch (OperationCanceledException) when (limit.IsCancellationRequested && !ct.IsCancellationRequested) {
+      catch (OperationCanceledException) when (!ct.IsCancellationRequested) {
         MonitoringLog.ScreenshotFailed(monitoringLogger, id, "capture_timeout");
         return Results.Json(new {
           error = new {
