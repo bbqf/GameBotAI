@@ -5,7 +5,7 @@ using Xunit;
 
 namespace GameBot.UnitTests.Emulators;
 
-/// <summary>Feature 234 (research.md R-004): the writer changes only <c>basicSettings.fps</c>.</summary>
+/// <summary>Feature 234 (research.md R-004): the writer changes only <c>basicSettings.fps</c> and <c>basicSettings.adbDebug</c>.</summary>
 public sealed class LdInstanceConfigWriterTests : IDisposable {
   private readonly string _folder = Path.Combine(Path.GetTempPath(), "gb-ldwrite-" + Guid.NewGuid().ToString("N"));
 
@@ -38,5 +38,36 @@ public sealed class LdInstanceConfigWriterTests : IDisposable {
     LdInstanceConfigWriter.WriteFrameRate(_folder, 2, 30).Should().BeFalse();
     (await File.ReadAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 2))).Should().Be("{ damaged");
     LdInstanceConfigWriter.WriteFrameRate(_folder, 7, 30).Should().BeFalse();
+  }
+
+  [Fact]
+  public async Task AdbDebugIsAddedToTheFileOfANewInstance() {
+    // A file like the one that "ldconsole add" makes: it has no ADB key.
+    await File.WriteAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 5), """{ "statusSettings.playerName": "Ready 1", "basicSettings.width": 0 }""");
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 5).Should().BeFalse();
+    LdInstanceConfigWriter.EnableAdbDebug(_folder, 5).Should().BeTrue();
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 5).Should().BeTrue();
+    var text = await File.ReadAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 5));
+    text.Should().Contain("\"statusSettings.playerName\": \"Ready 1\"").And.Contain("\"basicSettings.adbDebug\": 1");
+  }
+
+  [Fact]
+  public async Task AdbDebugZeroIsChangedToOneAndOtherTextStays() {
+    const string config = "{\n    \"basicSettings.adbDebug\": 0,\n    \"basicSettings.fps\": 60\n}";
+    await File.WriteAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 3), config);
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 3).Should().BeFalse();
+    LdInstanceConfigWriter.EnableAdbDebug(_folder, 3).Should().BeTrue();
+    (await File.ReadAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 3))).Should().Be(config.Replace("\"basicSettings.adbDebug\": 0", "\"basicSettings.adbDebug\": 1", StringComparison.Ordinal));
+  }
+
+  [Fact]
+  public async Task AdbDebugStateIsNotKnownForAMissingOrDamagedFile() {
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 9).Should().BeNull();
+    LdInstanceConfigWriter.EnableAdbDebug(_folder, 9).Should().BeFalse();
+    await File.WriteAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 8), "{ damaged");
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 8).Should().BeNull();
+    await File.WriteAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 8), "[1]");
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 8).Should().BeNull();
+    LdInstanceConfigWriter.ChangeInt("[1]", "a", 1).Should().BeNull();
   }
 }

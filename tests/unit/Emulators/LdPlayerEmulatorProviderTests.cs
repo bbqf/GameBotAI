@@ -112,6 +112,31 @@ public sealed class LdPlayerEmulatorProviderTests : IDisposable {
   }
 
   [Fact]
+  public async Task CreateWorksWhenTheToolGivesTheNewIndexAsTheExitCodeAndTurnsAdbOn() {
+    // LDPlayer 9 gives the new index (here 5) as the exit code of add. This is not an error.
+    for (var i = 0; i < 5; i++) _runner.Instances.Add((i, "I" + i, true));
+    _runner.OnAdd = index => WriteConfig(index, """{ "statusSettings.playerName": "Ready 1" }""");
+    var result = await Build().CreateAsync("Ready 1");
+    result.Index.Should().Be(5);
+    result.ErrorCode.Should().BeNull();
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 5).Should().BeTrue();
+  }
+
+  [Fact]
+  public async Task StartTurnsAdbOnForAStoppedInstanceOnly() {
+    _runner.Instances.Add((5, "Ready 1", false));
+    _runner.Instances.Add((6, "Other", true));
+    WriteConfig(5, """{ "statusSettings.playerName": "Ready 1" }""");
+    WriteConfig(6, """{ "basicSettings.adbDebug": 0 }""");
+    var provider = Build();
+    (await provider.StartAsync(new EmulatorInstanceRef("ldplayer", null, "Ready 1"))).Should().BeTrue();
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 5).Should().BeTrue();
+    // GameBot does not write the file of a running instance.
+    (await provider.StartAsync(Ref(6))).Should().BeTrue();
+    LdInstanceConfigWriter.IsAdbDebugOn(_folder, 6).Should().BeFalse();
+  }
+
+  [Fact]
   public async Task CopyUsesTheSourceIndexAndFindsTheNewInstance() {
     _runner.Instances.Add((0, "Monday", false));
     var result = await Build().CopyAsync("Farm-4", 0);
