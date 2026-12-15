@@ -18,6 +18,8 @@ export { SidePanel } from './SidePanel';
 export { Toggle } from './Toggle';
 export { SectionHeader } from './SectionHeader';
 export { SubTabs } from './SubTabs';
+export { SideNav } from './SideNav';
+export type { SideNavProps, SideNavGroup } from './SideNav';
 export type { SubTabsProps } from './SubTabs';
 export { SegmentedControl } from './SegmentedControl';
 export type { SegmentedControlProps, SegmentedOption } from './SegmentedControl';

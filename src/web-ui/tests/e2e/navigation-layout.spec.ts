@@ -48,19 +48,20 @@ test.describe('Navigation layout (desktop)', () => {
     await expect(page.locator('header.ui-appbar').getByRole('status')).toHaveText('Connection lost');
   });
 
-  test('D-05, D-11, D-14: Settings opens Execution logs with 8 sub-tabs and one title', async ({ page }) => {
+  test('D-05, D-11, D-14: Settings opens Emulators with 9 pages in 2 groups and one title', async ({ page }) => {
     await open(page);
 
     await topTab(page, 'Settings').click();
 
     const sub = page.getByRole('navigation', { name: 'Settings Navigation' });
-    near((await sub.boundingBox())!.height, 44);
-    await expect(sub.getByRole('tab')).toHaveText(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Game install', 'Account backups', 'Update']);
-    await expect(sub.getByRole('tab', { name: 'Execution logs' })).toHaveAttribute('aria-selected', 'true');
-    await expect(titles(page)).toHaveText(['Execution logs']);
+    await expect(sub.getByRole('tab')).toHaveText(['Emulators', 'Game install', 'Account backups', 'Gamepacks', 'Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Update']);
+    await expect(sub.getByText('Emulators and games')).toBeVisible();
+    await expect(sub.getByText('System')).toBeVisible();
+    await expect(sub.getByRole('tab', { name: 'Emulators' })).toHaveAttribute('aria-selected', 'true');
+    await expect(titles(page)).toHaveText(['Emulators']);
     await expect(topTab(page, 'Settings')).toHaveAttribute('aria-selected', 'true');
 
-    for (const [name, title] of [['Execution', 'Execution'], ['Configuration', 'Configuration'], ['Gamepacks', 'Gamepacks'], ['Game install', 'Game install'], ['Account backups', 'Account backups'], ['Update', 'Update']]) {
+    for (const [name, title] of [['Execution logs', 'Execution logs'], ['Execution', 'Execution'], ['Configuration', 'Configuration'], ['Gamepacks', 'Gamepacks'], ['Game install', 'Game install'], ['Account backups', 'Account backups'], ['Update', 'Update']]) {
       await sub.getByRole('tab', { name, exact: true }).click();
       await expect(sub.getByRole('tab', { name, exact: true })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('heading', { name: title, exact: true })).toHaveCount(1);
@@ -82,7 +83,7 @@ test.describe('Navigation layout (desktop)', () => {
       await expect(page.getByRole('navigation', { name: 'Settings Navigation' }).locator('[aria-selected="true"]')).toHaveCount(1);
     }
     await open(page, '/?area=more');
-    await expect(page.getByRole('navigation', { name: 'Settings Navigation' }).getByRole('tab', { name: 'Execution logs' }))
+    await expect(page.getByRole('navigation', { name: 'Settings Navigation' }).getByRole('tab', { name: 'Emulators' }))
       .toHaveAttribute('aria-selected', 'true');
   });
 
@@ -133,7 +134,7 @@ test.describe('Navigation layout (desktop)', () => {
       await topTab(page, name).click();
       await expect(topTab(page, name)).toHaveAttribute('aria-selected', 'true');
     }
-    for (const sub of ['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Update']) {
+    for (const sub of ['Emulators', 'Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Update']) {
       await topTab(page, 'Queues').click();
       await topTab(page, 'Settings').click();
       await page.getByRole('navigation', { name: 'Settings Navigation' }).getByRole('tab', { name: sub, exact: true }).click();
@@ -161,14 +162,15 @@ test.describe('Navigation layout (desktop)', () => {
     }
     for (const top of topAreas) near(top, topAreas[0]);
 
-    // The areas with sub-tabs have their title at the same height.
+    // Authoring has a row of sub-tabs. Settings has a side navigation.
     await topTab(page, 'Authoring').click();
     await expect(titles(page).first()).toBeVisible();
     expect(await surface()).toEqual({ image: 'none', shadow: 'none' });
-    const authoringTop = await titleTop();
+    await titleTop();
     await topTab(page, 'Settings').click();
-    await expect(titles(page)).toHaveText(['Execution logs']);
+    await expect(titles(page)).toHaveText(['Emulators']);
     expect(await surface()).toEqual({ image: 'none', shadow: 'none' });
-    near(await titleTop(), authoringTop);
+    // Feature 234: the Settings pages have a side navigation and no sub-tab row, so the title is at the height of the Queues title.
+    near(await titleTop(), topAreas[0]);
   });
 });

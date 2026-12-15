@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.Versioning;
-using System.Text;
+using GameBot.Emulator.LdPlayer;
 using Microsoft.Extensions.Logging;
 
 namespace GameBot.Emulator.Adb;
@@ -21,14 +19,20 @@ public enum LdConsoleRunState {
 /// action (feature 070). Mirrors <see cref="AdbClient"/>: process-exec + <see cref="LoggerMessage"/>
 /// logging. Instances are addressed by name (<c>--name</c>) or index (<c>--index</c>).
 /// </summary>
-[SupportedOSPlatform("windows")]
 public sealed class LdConsoleClient {
-  private readonly string _ldconsole;
-  private readonly ILogger? _logger;
+  private readonly ILdConsoleRunner _runner;
 
-  public LdConsoleClient(string ldconsolePath, ILogger? logger = null) {
-    _ldconsole = ldconsolePath;
-    _logger = logger;
+  /// <summary>Creates a client that runs <c>ldconsole.exe</c> as a process.</summary>
+  /// <param name="ldconsolePath">The path of <c>ldconsole.exe</c>.</param>
+  /// <param name="logger">The logger, or null.</param>
+  public LdConsoleClient(string ldconsolePath, ILogger? logger = null) : this(new ProcessLdConsoleRunner(ldconsolePath, logger)) {
+  }
+
+  /// <summary>Creates a client over a runner. Tests use a fake runner.</summary>
+  /// <param name="runner">The runner.</param>
+  public LdConsoleClient(ILdConsoleRunner runner) {
+    ArgumentNullException.ThrowIfNull(runner);
+    _runner = runner;
   }
 
   /// <summary>Returns the run state of the addressed instance, or <see cref="LdConsoleRunState.NotFound"/>.</summary>
@@ -117,45 +121,54 @@ public sealed class LdConsoleClient {
     return LdConsoleRunState.NotFound;
   }
 
-  public async Task<(int ExitCode, string StdOut, string StdErr)> ExecAsync(string arguments, CancellationToken ct = default) {
-    Log.ExecStart(_logger, _ldconsole, arguments);
-    var psi = new ProcessStartInfo {
-      FileName = _ldconsole,
-      Arguments = arguments,
-      RedirectStandardOutput = true,
-      RedirectStandardError = true,
-      UseShellExecute = false,
-      CreateNoWindow = true,
-    };
-    using var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
-    var stdout = new StringBuilder();
-    var stderr = new StringBuilder();
-    proc.OutputDataReceived += (_, e) => { if (e.Data is not null) stdout.AppendLine(e.Data); };
-    proc.ErrorDataReceived += (_, e) => { if (e.Data is not null) stderr.AppendLine(e.Data); };
+  /// <summary>Makes an empty instance with <c>ldconsole add --name</c>.</summary>
+  /// <param name="name">The name. The name rules of the domain keep it free of quotes.</param>
+  /// <param name="ct">Cancels the command.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> AddAsync(string name, CancellationToken ct = default) =>
+    ExecAsync($"add --name {Quote(name)}", ct);
 
-    if (!proc.Start()) throw new InvalidOperationException("Failed to start ldconsole process");
-    proc.BeginOutputReadLine();
-    proc.BeginErrorReadLine();
+  /// <summary>Copies an instance with <c>ldconsole copy --name --from</c>.</summary>
+  /// <param name="name">The name of the new instance.</param>
+  /// <param name="fromIndex">The index of the source.</param>
+  /// <param name="ct">Cancels the command.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> CopyAsync(string name, int fromIndex, CancellationToken ct = default) =>
+    ExecAsync($"copy --name {Quote(name)} --from {fromIndex.ToString(CultureInfo.InvariantCulture)}", ct);
 
-    await proc.WaitForExitAsync(ct).ConfigureAwait(false);
-    var so = stdout.ToString().TrimEnd();
-    var se = stderr.ToString().TrimEnd();
-    Log.ExecEnd(_logger, proc.ExitCode, arguments, Trunc(so));
-    return (proc.ExitCode, so, se);
+  /// <summary>Deletes an instance with <c>ldconsole remove --index</c>.</summary>
+  /// <param name="index">The index.</param>
+  /// <param name="ct">Cancels the command.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> RemoveAsync(int index, CancellationToken ct = default) =>
+    ExecAsync($"remove --index {index.ToString(CultureInfo.InvariantCulture)}", ct);
+
+  /// <summary>Runs <c>ldconsole modify --index N</c> with the given options.</summary>
+  /// <param name="index">The index.</param>
+  /// <param name="options">The options, for example <c>--cpu 4</c>.</param>
+  /// <param name="ct">Cancels the command.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> ModifyAsync(int index, string options, CancellationToken ct = default) =>
+    ExecAsync($"modify --index {index.ToString(CultureInfo.InvariantCulture)} {options}", ct);
+
+  /// <summary>Gives the version of LDPlayer from the first line of the help text, or null.</summary>
+  /// <param name="ct">Cancels the command.</param>
+  public async Task<string?> GetVersionAsync(CancellationToken ct = default) {
+    var (_, stdout, _) = await ExecAsync(string.Empty, ct).ConfigureAwait(false);
+    return ParseVersion(stdout);
   }
 
-  private static string Trunc(string s) => string.IsNullOrEmpty(s) || s.Length <= 200 ? s : string.Concat(s.AsSpan(0, 200), "...");
-
-  private static class Log {
-    private static readonly Action<ILogger, string, string, Exception?> _execStart =
-        LoggerMessage.Define<string, string>(LogLevel.Debug, new EventId(1101, nameof(ExecStart)),
-            "ldconsole exec start: {Tool} {Args}");
-
-    private static readonly Action<ILogger, int, string, string, Exception?> _execEnd =
-        LoggerMessage.Define<int, string, string>(LogLevel.Debug, new EventId(1102, nameof(ExecEnd)),
-            "ldconsole exec end ({ExitCode}): cmd={Args} out={Stdout}");
-
-    public static void ExecStart(ILogger? l, string tool, string args) { if (l != null) _execStart(l, tool, args, null); }
-    public static void ExecEnd(ILogger? l, int exit, string args, string stdout) { if (l != null) _execEnd(l, exit, args, stdout, null); }
+  /// <summary>Reads the version from the help text of <c>ldconsole</c>.</summary>
+  /// <param name="stdout">The help text.</param>
+  /// <returns>The version, for example <c>9.2.6.1</c>, or null.</returns>
+  public static string? ParseVersion(string? stdout) {
+    var line = (stdout ?? string.Empty).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
+    if (line is null) return null;
+    var match = System.Text.RegularExpressions.Regex.Match(line, @"\d+(\.\d+)+", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+    return match.Success ? match.Value : null;
   }
+
+  /// <summary>Runs <c>ldconsole</c> with the arguments.</summary>
+  /// <param name="arguments">The command line.</param>
+  /// <param name="ct">Cancels the command.</param>
+  public Task<(int ExitCode, string StdOut, string StdErr)> ExecAsync(string arguments, CancellationToken ct = default) =>
+    _runner.RunAsync(arguments, ct);
+
+  private static string Quote(string name) => "\"" + (name ?? throw new ArgumentNullException(nameof(name))).Replace("\"", string.Empty, StringComparison.Ordinal) + "\"";
 }

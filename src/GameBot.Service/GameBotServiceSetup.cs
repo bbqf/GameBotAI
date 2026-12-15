@@ -79,6 +79,7 @@ internal static class GameBotServiceSetup {
     GameBot.Service.Services.GameInstall.GameInstallRegistration.AddGameInstall(builder.Services, storageRoot);
     // Feature 231: the backup and restore of game accounts.
     GameBot.Service.Services.AccountBackups.AccountBackupRegistration.AddAccountBackups(builder.Services, storageRoot);
+    GameBot.Service.Services.Emulators.EmulatorRegistration.AddEmulatorManagement(builder.Services, storageRoot);
     ConfigureWebHostUrls(builder, storageRoot);
 
     return storageRoot;
@@ -261,7 +262,7 @@ internal static class GameBotServiceSetup {
           sp.GetService<GameBot.Domain.Triggers.Evaluators.IScreenSourceFactory>(),
           sp.GetService<GameBot.Domain.Images.IImageAlternatesRepository>()));
     }
-    builder.Services.AddSingleton<GameBot.Service.Services.EnsureEmulatorRunning.IEmulatorControl, GameBot.Service.Services.EnsureEmulatorRunning.LdConsoleEmulatorControl>();
+    builder.Services.AddSingleton<GameBot.Service.Services.EnsureEmulatorRunning.IEmulatorControl, GameBot.Service.Services.EnsureEmulatorRunning.ProviderEmulatorControl>();
     builder.Services.AddSingleton<GameBot.Service.Services.EnsureEmulatorRunning.IEmulatorDeviceProbe, GameBot.Service.Services.EnsureEmulatorRunning.AdbEmulatorDeviceProbe>();
     builder.Services.AddSingleton<GameBot.Service.Services.EnsureEmulatorRunning.IEnsureEmulatorRunningActionHandler, GameBot.Service.Services.EnsureEmulatorRunning.EnsureEmulatorRunningActionHandler>();
     RegisterMonitoringServices(builder);

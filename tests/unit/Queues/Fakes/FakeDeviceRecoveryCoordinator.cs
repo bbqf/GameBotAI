@@ -2,7 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 using GameBot.Service.Services.EnsureEmulatorRunning;
 using GameBot.Service.Services.QueueExecution;
 
@@ -61,8 +61,8 @@ internal sealed class FakeEmulatorControl : IEmulatorControl {
 
   public bool IsAvailable => true;
 
-  public Task<LdConsoleRunState> GetRunStateAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) =>
-    Task.FromResult(LdConsoleRunState.Running);
+  public Task<EmulatorRunState> GetRunStateAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) =>
+    Task.FromResult(EmulatorRunState.Running);
 
   public Task LaunchAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default) => Task.CompletedTask;
 

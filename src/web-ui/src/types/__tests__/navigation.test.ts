@@ -7,6 +7,8 @@ import {
   PHONE_TABS,
   SETTINGS_FIRST,
   SETTINGS_SUB_TABS,
+  SETTINGS_GROUPS,
+  MORE_GROUPS,
   desktopArea,
   hasMoreBack,
   isPhoneVisible,
@@ -40,8 +42,8 @@ describe('navigationAreas phone support level', () => {
     expect(monitoring).toMatchObject({ label: 'Monitor', path: '/monitoring', order: 1, group: 'main', icon: 'monitor' });
   });
 
-  it('has 13 areas with the agreed labels, icons, and groups', () => {
-    expect(navigationAreas).toHaveLength(13);
+  it('has 14 areas with the agreed labels, icons, and groups', () => {
+    expect(navigationAreas).toHaveLength(14);
     expect(navigationAreas.map((a) => [a.id, a.label, a.icon, a.group])).toEqual([
       ['queues', 'Queues', 'queue', 'main'],
       ['monitoring', 'Monitor', 'monitor', 'main'],
@@ -55,6 +57,7 @@ describe('navigationAreas phone support level', () => {
       ['game-install', 'Game install', 'download', 'settings'],
       ['account-backups', 'Account backups', 'save', 'settings'],
       ['update', 'Update', 'update', 'settings'],
+      ['emulators', 'Emulators', 'emulator', 'settings'],
       ['more', 'More', 'more', 'settings']
     ]);
   });
@@ -112,22 +115,24 @@ describe('navigation groups (feature 205)', () => {
 
   it('hasMoreBack is true only for the pages and notices that the More page lists', () => {
     const withBack = navigationAreas.filter((a) => hasMoreBack(a.id)).map((a) => a.id);
-    expect(withBack).toEqual(['authoring', 'execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update']);
+    expect(withBack).toEqual(['authoring', 'execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update', 'emulators']);
   });
 
-  it('desktopArea maps more to execution-logs and keeps any other area', () => {
-    expect(desktopArea('more')).toBe('execution-logs');
+  it('desktopArea maps more to emulators and keeps any other area', () => {
+    expect(desktopArea('more')).toBe('emulators');
     expect(desktopArea('queues')).toBe('queues');
     expect(desktopArea('update')).toBe('update');
   });
 
   it('lists the Settings sub-tabs in order', () => {
-    expect(SETTINGS_SUB_TABS).toEqual(['execution-logs', 'notifications', 'execution', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update']);
-    expect(SETTINGS_FIRST).toBe('execution-logs');
+    expect(SETTINGS_SUB_TABS).toEqual(['emulators', 'game-install', 'account-backups', 'gamepacks', 'execution-logs', 'notifications', 'execution', 'configuration', 'update']);
+    expect(SETTINGS_FIRST).toBe('emulators');
+    expect(SETTINGS_GROUPS.map((g) => g.title)).toEqual(['Emulators and games', 'System']);
   });
 
   it('lists the More rows in order', () => {
-    expect(MORE_ROWS).toEqual(['execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update']);
+    expect(MORE_ROWS).toEqual(['emulators', 'game-install', 'account-backups', 'gamepacks', 'execution-logs', 'notifications', 'configuration', 'update']);
+    expect(MORE_GROUPS.map((g) => g.title)).toEqual(['Emulators and games', 'System']);
     expect(MORE_DESKTOP_ONLY_ROWS).toEqual(['authoring']);
   });
 

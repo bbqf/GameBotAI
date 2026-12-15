@@ -14,7 +14,7 @@ namespace GameBot.IntegrationTests;
 
 /// <summary>
 /// Exercises the ensure-emulator-running handler wired to its REAL adapters
-/// (<see cref="LdConsoleEmulatorControl"/> + <see cref="AdbEmulatorDeviceProbe"/>) against a
+/// (<see cref="ProviderEmulatorControl"/> + <see cref="AdbEmulatorDeviceProbe"/>) against a
 /// nonexistent instance/serial. Validates the graceful-degradation contract (SC-007 / FR-011): the
 /// step never throws or hangs and returns a defined neutral/failure outcome — whether ldconsole is
 /// absent (CI: ControlUnavailable) or present with a bogus instance (dev host: InstanceNotFound), or
@@ -25,7 +25,7 @@ public sealed class EnsureEmulatorRunningIntegrationTests {
   [Fact]
   public async Task RealAdaptersDegradeGracefullyForUnknownInstance() {
     var config = new AppConfig { EmulatorProbeTimeoutMs = 200, EmulatorBootWaitMs = 200, EmulatorPollIntervalMs = 50 };
-    var control = new LdConsoleEmulatorControl(NullLogger<LdConsoleEmulatorControl>.Instance);
+    var control = new ProviderEmulatorControl(new GameBot.Emulator.Management.EmulatorProviderRegistry([new GameBot.Emulator.LdPlayer.LdPlayerEmulatorProvider(NullLogger<GameBot.Emulator.LdPlayer.LdPlayerEmulatorProvider>.Instance)]));
     var probe = new AdbEmulatorDeviceProbe(config);
     var handler = new EnsureEmulatorRunningActionHandler(control, probe, config);
     var args = new EnsureEmulatorRunningArgs {

@@ -1,0 +1,60 @@
+/* Feature 234: the side navigation of the Settings pages (desktop). */
+
+.ui-sidenav {
+  flex: 0 0 200px;
+  padding: var(--gb-space-3) var(--gb-space-2);
+  border-right: 1px solid var(--gb-color-border, #d0d0d0);
+  overflow-y: auto;
+}
+
+.ui-sidenav__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ui-sidenav__group {
+  margin: var(--gb-space-3) 0 var(--gb-space-1);
+  padding: 0 var(--gb-space-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--gb-color-text-muted, #666);
+}
+
+.ui-sidenav__group:first-child { margin-top: 0; }
+
+.ui-sidenav .ui-sidenav__item {
+  min-height: 36px;
+  padding: 0 var(--gb-space-2);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  justify-content: flex-start;
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+
+.ui-sidenav .ui-sidenav__item:hover { background: var(--gb-color-hover, rgba(0, 0, 0, 0.06)); }
+
+.ui-sidenav .ui-sidenav__item[aria-selected='true'] {
+  background: var(--gb-color-selected, rgba(26, 115, 232, 0.12));
+  font-weight: 600;
+}
+
+.ui-sidenav .ui-sidenav__item:focus-visible { outline: 2px solid var(--gb-color-primary, #1a73e8); outline-offset: 1px; }
+
+/* The Settings pages on the desktop: the side navigation is left of the content, under the app bar. */
+.app.app--settings {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+}
+.app.app--settings > :not(.ui-sidenav):not(.content) { grid-column: 1 / -1; }
+.app.app--settings > .ui-sidenav { grid-column: 1; grid-row: 2; }
+.app.app--settings > .content { grid-column: 2; grid-row: 2; margin-left: var(--gb-space-4); margin-right: var(--gb-space-4); max-width: none; width: auto; }

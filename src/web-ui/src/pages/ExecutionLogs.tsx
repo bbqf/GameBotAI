@@ -110,6 +110,7 @@ export const ExecutionLogsPage: React.FC = () => {
         <select value={filterKind} onChange={(e) => setFilterKind(e.target.value as StandardLogKind)} aria-label="Kind">
           <option value="sequence">Sequence runs</option>
           <option value="install">Install</option>
+          <option value="emulator">Emulator</option>
         </select>
       )}
       <select value={filterOrigin} onChange={(e) => setFilterOrigin(e.target.value)} aria-label="Origin">

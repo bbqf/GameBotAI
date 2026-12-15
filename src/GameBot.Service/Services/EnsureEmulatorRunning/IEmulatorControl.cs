@@ -1,18 +1,18 @@
-using GameBot.Emulator.Adb;
+using GameBot.Emulator.Management;
 
 namespace GameBot.Service.Services.EnsureEmulatorRunning;
 
 /// <summary>
-/// Narrow seam over LDPlayer's <c>ldconsole</c> instance control used by
-/// <see cref="EnsureEmulatorRunningActionHandler"/>. Isolates the Windows/ldconsole dependency from
+/// Narrow seam over the instance control of the default emulator provider, used by
+/// <see cref="EnsureEmulatorRunningActionHandler"/>. Isolates the emulator dependency from
 /// the handler's decision logic and enables fakes in tests.
 /// </summary>
 internal interface IEmulatorControl {
-  /// <summary><c>true</c> when <c>ldconsole</c> could be located (control is possible on this host).</summary>
+  /// <summary><c>true</c> when an emulator provider is available (control is possible on this host).</summary>
   bool IsAvailable { get; }
 
-  /// <summary>Returns the instance run state, or <see cref="LdConsoleRunState.NotFound"/>.</summary>
-  Task<LdConsoleRunState> GetRunStateAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default);
+  /// <summary>Returns the instance run state, or <see cref="EmulatorRunState.NotFound"/>.</summary>
+  Task<EmulatorRunState> GetRunStateAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default);
 
   /// <summary>Starts the addressed instance.</summary>
   Task LaunchAsync(string? instanceName, int? instanceIndex, CancellationToken ct = default);

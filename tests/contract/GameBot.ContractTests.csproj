@@ -42,6 +42,8 @@
     <Compile Include="..\unit\GameInstall\GameInstallTestKit.cs" Link="GameInstall\GameInstallTestKit.cs" />
     <!-- Feature 231: the account backup fakes are shared with the unit tests. -->
     <Compile Include="..\unit\AccountBackups\AccountBackupTestKit.cs" Link="AccountBackups\AccountBackupTestKit.cs" />
+    <!-- Feature 234: the fake emulator provider is shared with the unit tests. -->
+    <Compile Include="..\unit\Emulators\FakeEmulatorProvider.cs" Link="Emulators\FakeEmulatorProvider.cs" />
     <!-- Feature 232: the transparent PNG factory is shared with the unit tests. -->
     <Compile Include="..\unit\Helpers\TransparentPngFactory.cs" Link="Helpers\TransparentPngFactory.cs" />
   </ItemGroup>

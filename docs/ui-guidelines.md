@@ -75,11 +75,13 @@ The buttons are flat. They have no gradient and do not move on hover.
   gear icon. The More tab uses the three-dots icon.
 - **N2. Phone.** A bottom tab bar with 4 tabs: Queues, Monitor, Alerts, More.
 - **N3. Desktop.** Top tabs with an icon and a name, in the app bar.
-- **N4. Second level.** On the desktop, sub-tabs go in a second row under the app bar.
+- **N4. Second level.** On the desktop, the sub-tabs of Authoring go in a second row under the app bar. The pages of Settings go
+  in a side navigation at the left (feature 234).
   - Authoring: Commands, Games, Sequences, Images, Backup & Restore.
-  - Settings: Execution logs, Alert settings, Execution, Configuration, Gamepacks, Update. A click on the Settings tab opens
-    Execution logs.
-- **N5. More.** On the phone, More is a page of menu rows: Alert settings, Configuration, Gamepacks, and Update (56 px high). A menu
+  - Settings, group "Emulators and games": Emulators, Game install, Account backups, Gamepacks. Group "System": Execution logs,
+    Alert settings, Execution, Configuration, Update. A click on the Settings tab opens Emulators.
+- **N5. More.** On the phone, More is a page of menu rows in the same two groups, with a heading for each group: Emulators, Game
+  install, Account backups, Gamepacks, Execution logs, Alert settings, Configuration, and Update (56 px high). A menu
   row has an icon, a name, and a chevron. The group "Desktop only" follows, with the dimmed rows Execution logs and
   Authoring and the text "Use a computer". A dimmed row is not a button. A page opened from More shows a back arrow
   that returns to More.
@@ -319,6 +321,13 @@ only the tokens of section 1, and each hover rule is inside `@media (hover: hove
   close. Escape closes it. Rule: D2.
 - **Toggle**: an on/off switch with a label (40 x 24 px, a 44 px hit area on the phone). Rule: F6.
 - **SectionHeader**: the title (`h3`) of a section of a page, with optional actions on the right.
+- **SideNav** (feature 234): the vertical navigation of the Settings pages (desktop, 200 px wide). Props: `ariaLabel`, `groups`
+  (each with a `title` and `items`), `active`, and `onSelect`. It has the roles `tablist` and `tab`. ArrowUp, ArrowDown, Home, and
+  End move the focus. The group heading is small capital text. The class `app--settings` of `.app` puts it left of the content.
+- **Emulators page** (feature 234, `components/emulators/`): `EmulatorList` (cards with a state chip, the settings in one line, the
+  match with the recommended settings, and icon buttons), `EmulatorSettingsForm` (the settings in a `SidePanel`),
+  `CreateEmulatorForm`, `DeleteEmulatorDialog`, `BulkApplyDialog`, and `RecommendedSettingsCard`. A change of a running emulator
+  asks in a `ConfirmDialog` first. The text of each dialog says what GameBot does.
 - **SubTabs**: the row of sub-tabs under the app bar (desktop, 44 px high). Props: `ariaLabel`, `tabs`, `active`, and
   `onSelect`. The active tab is in the tab order. ArrowLeft, ArrowRight, Home, and End move the focus only. Enter and
   Space select. Authoring and Settings use it.

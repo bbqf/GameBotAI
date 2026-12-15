@@ -16,9 +16,9 @@ internal static class AccountBackupRegistration {
     services.AddSingleton<IRootChangeStore>(_ => new FileRootChangeStore(storageRoot));
     services.AddSingleton<IRestoreRecordStore>(_ => new FileRestoreRecordStore(storageRoot));
     services.AddSingleton<IAccountDeviceShellFactory, AdbAccountDeviceShellFactory>();
-    services.AddSingleton<ILdRootConsole, LdRootConsole>();
+    services.AddSingleton<IRootConsole, ProviderRootConsole>();
     services.AddSingleton<IRootControl>(sp => new LdPlayerRootControl(
-      sp.GetRequiredService<ILdRootConsole>(),
+      sp.GetRequiredService<IRootConsole>(),
       sp.GetRequiredService<IRootChangeStore>(),
       sp.GetRequiredService<IInstallEmulatorLocator>(),
       sp.GetRequiredService<IAccountDeviceShellFactory>(),

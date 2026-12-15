@@ -43,6 +43,7 @@ The level is the field `phone` in `src/types/navigation.ts`. A new area cannot c
 | Execution logs | `reduced` (the phone shows the standard log only) |
 | Game install (feature 230: the wizard, the sign-in step with the live screen, the risk warning, Advanced) | `full` |
 | Account backups (feature 231: backup, restore with the warnings, the list as cards, rename, delete, download, import) | `full` |
+| Emulators (feature 234: the list as cards, the settings panel, create and copy, delete, apply the recommended settings) | `full` |
 
 The Game install page opens from Settings on the desktop and from a row of More on the phone, with a back arrow. All
 parts are one column at 375 px, with controls of at least 44 px and no horizontal scroll. The phone cannot put a file into
@@ -51,6 +52,10 @@ the package folder of the service computer, so a local install from Advanced nee
 The Account backups page (feature 231) opens from Settings on the desktop and from a row of More on the phone, with a back
 arrow. The form, the restore dialog, and the list are one column at 375 px. Each backup is a card with its buttons below it.
 The controls are at least 44 px, and the page does not scroll sideways.
+
+The Emulators page (feature 234) opens from Settings on the desktop and from the first row of More on the phone, with a back
+arrow. More has two groups with headings: "Emulators and games" and "System". Each emulator is a card with its state, its settings,
+and 3 icon buttons of 44 px. The settings form and the create form are full pages. The page does not scroll sideways.
 
 The value form of a parameter (feature 168) is a component, not an area. It works at 375 px: one column,
 controls of at least 44 px, no horizontal scroll, and an image grid that wraps. The parameter editor
@@ -113,7 +118,7 @@ The queue detail shows what the queue does now and what it will do next.
 - Each screen has its own history entry (`pushState`). The address holds `area`, for a queue detail `queue`, and for an entry page `entry`.
 - Back and forward restore the screen of the entry. They add no entry.
 - The bottom bar has 4 icon tabs: Queues, Monitor, Alerts, and More. More opens the More page (`?area=more`). A page that
-  More lists (Alert settings, Configuration, Gamepacks, Update) shows a back arrow that opens More with one new history entry
+  More lists (Emulators, Game install, Account backups, Gamepacks, Execution logs, Alert settings, Configuration, Update) shows a back arrow that opens More with one new history entry
   (feature 205).
 - Feature 212: Configuration, Gamepacks, and Update use the shared parts. Rows are 64 px. The Configuration edit panel is a full page with the app bar back arrow and a footer bar. Update has the footer bar "Check" and "Install <version>". Gamepacks has "Refresh" at the top of the page.
 - The first screen of the session has `history.state.idx` = 0. Back from it leaves the application.

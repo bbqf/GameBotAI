@@ -15,7 +15,7 @@ public class InstallEmulatorLocatorTests {
   private readonly DeviceClaimRegistry _claims = new();
   private readonly FakeStarter _starter = new();
 
-  private InstallEmulatorLocator Build() => new(_inventory, _claims, _starter);
+  private InstallEmulatorLocator Build() => new(_inventory, _claims, _starter, new GameBot.Emulator.Management.EmulatorProviderRegistry([new GameBot.Emulator.LdPlayer.LdPlayerEmulatorProvider(null, null)]));
 
   [Fact]
   public async Task ListGivesTheLdPlayerInstancesWithSerialStateAndBusyBy() {

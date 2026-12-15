@@ -10,6 +10,9 @@ public static class AlertEventKinds {
 
   /// <summary>The text of a notify step.</summary>
   public const string Notify = "notify";
+
+  /// <summary>A failure of an emulator job or an emulator change (feature 234).</summary>
+  public const string Emulator = "emulator";
 }
 
 /// <summary>The status keys of an alert event and the text that the UI shows for each key.</summary>

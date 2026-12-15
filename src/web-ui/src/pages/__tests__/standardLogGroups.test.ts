@@ -5,6 +5,7 @@ import {
   groupStandardLogs,
   standardDurationText,
   standardMessageText,
+  standardNameText,
   standardResultChip
 } from '../standardLogGroups';
 import type { StandardLogEntryDto } from '../../services/executionLogsApi';
@@ -91,5 +92,14 @@ describe('standard log row text', () => {
     expect(standardDurationText(entry({}))).toBe('42 s');
     expect(standardDurationText(entry({ endedAtUtc: '2026-12-08T10:03:05Z' }))).toBe('3 min 5 s');
     expect(standardDurationText(entry({ endedAtUtc: null, result: 'running' }))).toBe('');
+  });
+});
+
+describe('emulator entries (feature 234)', () => {
+  it('names the row Emulator and always shows the message', () => {
+    const e = entry({ kind: 'emulator', sequenceName: null, result: 'success', message: 'Settings of Monday: memory 2048 -> 4096.' });
+    expect(standardNameText(e)).toBe('Emulator');
+    expect(standardMessageText(e)).toBe('Settings of Monday: memory 2048 -> 4096.');
+    expect(standardMessageText(entry({ kind: 'emulator', result: 'failure', message: null }))).toBe(NO_ERROR_MESSAGE);
   });
 });

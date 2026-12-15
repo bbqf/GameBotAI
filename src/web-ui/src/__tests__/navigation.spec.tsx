@@ -124,14 +124,16 @@ describe('Desktop Settings and Authoring sub-tabs (feature 205)', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('opens Execution logs from the Settings tab and shows 8 sub-tabs', () => {
+  it('opens Emulators from the Settings tab and shows 9 pages in 2 groups (feature 234)', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
     const nav = screen.getByRole('navigation', { name: 'Settings Navigation' });
     const labels = within(nav).getAllByRole('tab').map((t) => t.textContent);
-    expect(labels).toEqual(['Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Gamepacks', 'Game install', 'Account backups', 'Update']);
-    expect(within(nav).getByRole('tab', { name: 'Execution logs' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('heading', { name: 'Execution logs' })).toBeInTheDocument();
+    expect(labels).toEqual(['Emulators', 'Game install', 'Account backups', 'Gamepacks', 'Execution logs', 'Alert settings', 'Execution', 'Configuration', 'Update']);
+    expect(within(nav).getByText('Emulators and games')).toBeInTheDocument();
+    expect(within(nav).getByText('System')).toBeInTheDocument();
+    expect(within(nav).getByRole('tab', { name: 'Emulators' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Emulators' })).toBeInTheDocument();
   });
 
   it('opens the event table from the Alerts tab and Alert settings from ?area=notifications (feature 215)', () => {
@@ -166,11 +168,11 @@ describe('Desktop Settings and Authoring sub-tabs (feature 205)', () => {
     }
   );
 
-  it('opens Execution logs for ?area=more', () => {
+  it('opens Emulators for ?area=more', () => {
     window.history.replaceState(null, '', '/?area=more');
     render(<App />);
-    expect(screen.getByRole('tab', { name: 'Execution logs' })).toHaveAttribute('aria-selected', 'true');
-    expect(window.location.search).toContain('area=execution-logs');
+    expect(screen.getByRole('tab', { name: 'Emulators' })).toHaveAttribute('aria-selected', 'true');
+    expect(window.location.search).toContain('area=emulators');
   });
 
   it('shows the Authoring sub-tabs and no Authoring heading', () => {

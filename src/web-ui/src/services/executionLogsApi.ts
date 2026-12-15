@@ -195,7 +195,7 @@ export const getExecutionSubtree = (executionId: string) =>
 export type StandardLogResult = 'running' | 'success' | 'failure' | 'cancelled';
 
 /** Feature 230: the standard log has sequence runs and game installs. */
-export type StandardLogKind = 'sequence' | 'install';
+export type StandardLogKind = 'sequence' | 'install' | 'emulator';
 
 export type StandardLogEntryDto = {
   id: string;

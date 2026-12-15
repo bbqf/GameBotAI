@@ -253,6 +253,7 @@ Status vocabulary:
 | 234 | When the frame is stale, get a new capture (B-053) | Implemented |
 | 233 | Read a 9-character countdown by position, and N as 0, in hh:mm:ss-lenient | Implemented |
 | 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented (iterated by 234) |
+| 234 | Emulator management: list, settings, start and stop, create, copy, and delete (with an account backup), recommended settings, one provider contract for emulator types, and a grouped Settings navigation (folder `234-emulator-management`) | Implemented (manual test with a real LDPlayer open) |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |

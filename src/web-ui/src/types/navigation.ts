@@ -1,6 +1,6 @@
 import type { IconName } from '../components/ui/icons';
 
-export type NavigationAreaId = 'authoring' | 'queues' | 'monitoring' | 'configuration' | 'execution' | 'execution-logs' | 'alerts' | 'notifications' | 'update' | 'gamepacks' | 'game-install' | 'account-backups' | 'more';
+export type NavigationAreaId = 'authoring' | 'queues' | 'monitoring' | 'configuration' | 'execution' | 'execution-logs' | 'alerts' | 'notifications' | 'update' | 'gamepacks' | 'game-install' | 'account-backups' | 'emulators' | 'more';
 
 /**
  * How much of an area works on a phone.
@@ -44,8 +44,10 @@ export const navigationAreas: NavigationArea[] = [
   // Feature 231: back up and restore the game accounts.
   { id: 'account-backups', label: 'Account backups', path: '/account-backups', order: 6, phone: 'full', icon: 'save', group: 'settings' },
   { id: 'update', label: 'Update', path: '/update', order: 7, phone: 'full', icon: 'update', group: 'settings' },
+  // Feature 234: the list of the emulator instances, their settings, and the create and delete actions.
+  { id: 'emulators', label: 'Emulators', path: '/emulators', order: 8, phone: 'full', icon: 'emulator', group: 'settings' },
   // The More page exists on the phone only. The desktop shows the top tabs and the sub-tabs instead.
-  { id: 'more', label: 'More', path: '/more', order: 8, phone: 'full', icon: 'more', group: 'settings' }
+  { id: 'more', label: 'More', path: '/more', order: 9, phone: 'full', icon: 'more', group: 'settings' }
 ];
 
 /** True when the phone UI lists the area. */
@@ -77,14 +79,26 @@ export const PHONE_TABS: { id: PhoneTabId; label: string; icon: IconName }[] = [
   { id: 'more', label: 'More', icon: 'more' }
 ];
 
+/** Feature 234: a group of pages under the Settings tab (desktop side navigation). */
+export type SettingsGroup = { id: string; title: string; areas: NavigationAreaId[] };
+
+/** The groups of the Settings pages, in order. */
+export const SETTINGS_GROUPS: SettingsGroup[] = [
+  { id: 'emulators-and-games', title: 'Emulators and games', areas: ['emulators', 'game-install', 'account-backups', 'gamepacks'] },
+  { id: 'system', title: 'System', areas: ['execution-logs', 'notifications', 'execution', 'configuration', 'update'] }
+];
+
 /** The pages under the Settings tab, in order. */
-export const SETTINGS_SUB_TABS: NavigationAreaId[] = ['execution-logs', 'notifications', 'execution', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update'];
+export const SETTINGS_SUB_TABS: NavigationAreaId[] = SETTINGS_GROUPS.flatMap((g) => g.areas);
 
 /** A click on the Settings tab opens this page. */
-export const SETTINGS_FIRST: NavigationAreaId = 'execution-logs';
+export const SETTINGS_FIRST: NavigationAreaId = 'emulators';
+
+/** The groups of the More page (phone). The page Execution is not part of the phone UI. */
+export const MORE_GROUPS: SettingsGroup[] = SETTINGS_GROUPS.map((g) => ({ ...g, areas: g.areas.filter((id) => id !== 'execution') }));
 
 /** The rows of the More page that open a page. */
-export const MORE_ROWS: NavigationAreaId[] = ['execution-logs', 'notifications', 'configuration', 'gamepacks', 'game-install', 'account-backups', 'update'];
+export const MORE_ROWS: NavigationAreaId[] = MORE_GROUPS.flatMap((g) => g.areas);
 
 /** The dimmed rows of the More page (the areas that need a computer). */
 export const MORE_DESKTOP_ONLY_ROWS: NavigationAreaId[] = ['authoring'];
@@ -103,7 +117,7 @@ export const phoneTabOf = (area: NavigationAreaId): PhoneTabId => (
 
 /** True when the phone page of the area shows a back arrow to the More page. */
 export const hasMoreBack = (area: NavigationAreaId): boolean => (
-  area === 'configuration' || area === 'notifications' || area === 'gamepacks' || area === 'game-install' || area === 'account-backups' || area === 'update' || area === 'execution-logs' || area === 'authoring'
+  area === 'emulators' || area === 'configuration' || area === 'notifications' || area === 'gamepacks' || area === 'game-install' || area === 'account-backups' || area === 'update' || area === 'execution-logs' || area === 'authoring'
 );
 
 /** The area that the desktop shows for a requested area. The desktop has no More page. */

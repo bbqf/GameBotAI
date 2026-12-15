@@ -77,8 +77,8 @@ public sealed class FileStandardLogRepository : IStandardLogRepository, IStandar
         if (!string.IsNullOrWhiteSpace(query.FilterObjectName)
             && !ContainsIgnoreCase(item.SequenceName, query.FilterObjectName)
             && !ContainsIgnoreCase(item.QueueName, query.FilterObjectName)
-            // An install entry has no sequence name. Its message starts with the game name and the emulator.
-            && !(string.Equals(item.Kind, StandardLogKinds.Install, StringComparison.OrdinalIgnoreCase) && ContainsIgnoreCase(item.Message, query.FilterObjectName))) continue;
+            // An install or emulator entry has no sequence name. Its message has the game name or the emulator name.
+            && !((string.Equals(item.Kind, StandardLogKinds.Install, StringComparison.OrdinalIgnoreCase) || string.Equals(item.Kind, StandardLogKinds.Emulator, StringComparison.OrdinalIgnoreCase)) && ContainsIgnoreCase(item.Message, query.FilterObjectName))) continue;
         if (!string.IsNullOrWhiteSpace(query.FilterStatus) && !MatchesStatus(item, query.FilterStatus)) continue;
         if (!string.IsNullOrWhiteSpace(query.FilterTimestamp) && !ContainsIgnoreCase(FormatTimestampSearchText(item.StartedAtUtc), query.FilterTimestamp)) continue;
         matches.Add(item);
