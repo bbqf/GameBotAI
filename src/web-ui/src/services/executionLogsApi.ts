@@ -119,6 +119,10 @@ export type ExecutionLogWaitForImageDetailAttributesDto = {
   exitCondition?: 'image_detected' | 'image_absent' | 'timeout_elapsed' | 'image_unavailable';
   imageLoadStatus?: string;
   matchedImageId?: string;
+  // Feature 232: transparent captures of the step.
+  captureEvent?: string;
+  transparentCaptureCount?: number;
+  transparentWaitMs?: number;
 };
 
 export type ExecutionLogStepDeepLinkDto = {

@@ -1396,8 +1396,16 @@ internal sealed partial class ExecutionLogService : IExecutionLogService {
     Dictionary<string, object?>? attributes,
     string? stepType,
     string? reasonCode) {
+    var transparentCount = TryGetInt(attributes, "transparentCaptureCount");
     if (!string.Equals(stepType, "waitForImage", StringComparison.OrdinalIgnoreCase)) {
-      return null;
+      // Feature 232: a step that is not a wait step has detail attributes only when it saw transparent captures.
+      return transparentCount is > 0
+        ? new WaitForImageDetailAttributes(
+          null, null, null, null, null, null,
+          CaptureEvent: TryGetString(attributes, "captureEvent"),
+          TransparentCaptureCount: transparentCount,
+          TransparentWaitMs: TryGetLong(attributes, "transparentWaitMs"))
+        : null;
     }
 
     return new WaitForImageDetailAttributes(
@@ -1413,7 +1421,10 @@ internal sealed partial class ExecutionLogService : IExecutionLogService {
       TryGetDouble(attributes, "bestScore"),
       TryGetInt(attributes, "passCount"),
       TryGetInt(attributes, "stalePassCount"),
-      TryGetString(attributes, "staleReason"));
+      TryGetString(attributes, "staleReason"),
+      TryGetString(attributes, "captureEvent"),
+      transparentCount,
+      TryGetLong(attributes, "transparentWaitMs"));
   }
 
   private static long? TryGetLong(Dictionary<string, object?>? attributes, string key) {

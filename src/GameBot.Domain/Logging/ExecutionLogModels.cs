@@ -48,7 +48,14 @@ public sealed record WaitForImageDetailAttributes(
   [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
   int? StalePassCount = null,
   [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-  string? StaleReason = null);
+  string? StaleReason = null,
+  // Feature 232: the transparent captures of the step. Omitted from JSON when null.
+  [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+  string? CaptureEvent = null,
+  [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+  int? TransparentCaptureCount = null,
+  [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+  long? TransparentWaitMs = null);
 
 public sealed record ExecutionStepOutcome(
   int StepOrder,

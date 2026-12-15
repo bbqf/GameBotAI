@@ -19,8 +19,14 @@ namespace GameBot.Domain.Sessions;
 public sealed class FrameReadScope {
   private static readonly AsyncLocal<FrameReadScope?> Ambient = new();
   private readonly Func<CancellationToken, Task<bool>>? _waitForFresh;
+  private readonly Func<TransparentCaptureState?>? _transparentState;
   private FrameReadInfo? _lastRead;
   private long _notBeforeTicks = long.MinValue;
+  // Feature 232: the TotalCount of the transparent state at the end of the previous step, the wait sum of the
+  // current step, and the result of the last wait.
+  private long _transparentBase;
+  private long _transparentWaitMs;
+  private int _transparentBlocked;
 
   /// <summary>Creates a scope.</summary>
   /// <param name="maxAgeMs">The effective limit (<see cref="FrameFreshness.EffectiveLimitMs"/>).</param>
@@ -29,10 +35,64 @@ public sealed class FrameReadScope {
   /// Waits for a fresh frame. Returns true when the frame is fresh or no frame exists, and false when the
   /// frame is still stale after <paramref name="maxAgeMs"/>. Null: no wait.
   /// </param>
-  public FrameReadScope(int maxAgeMs, TimeProvider? clock = null, Func<CancellationToken, Task<bool>>? waitForFresh = null) {
+  /// <param name="transparentState">
+  /// Gives the transparent capture data of the session of the run (feature 232). Null: no transparent data.
+  /// </param>
+  /// <param name="transparentWaitMs">The longest wait for a normal frame in a transparent period (feature 232). 0 turns off the wait.</param>
+  public FrameReadScope(
+      int maxAgeMs,
+      TimeProvider? clock = null,
+      Func<CancellationToken, Task<bool>>? waitForFresh = null,
+      Func<TransparentCaptureState?>? transparentState = null,
+      int transparentWaitMs = 0) {
     MaxAgeMs = Math.Max(0, maxAgeMs);
     Clock = clock ?? TimeProvider.System;
     _waitForFresh = waitForFresh;
+    _transparentState = transparentState;
+    TransparentWaitMs = Math.Max(0, transparentWaitMs);
+  }
+
+  /// <summary>The longest wait for a normal frame in a transparent period, in milliseconds (feature 232). 0 turns off the wait.</summary>
+  public int TransparentWaitMs { get; }
+
+  /// <summary>
+  /// True when the last wait for a frame ended because the newest capture stayed transparent (feature 232).
+  /// The next wait resets it.
+  /// </summary>
+  public bool TransparentBlocked {
+    get => Volatile.Read(ref _transparentBlocked) == 1;
+    set => Volatile.Write(ref _transparentBlocked, value ? 1 : 0);
+  }
+
+  /// <summary>The transparent capture data of the session now, or null when the scope has no such data (feature 232).</summary>
+  public TransparentCaptureState? CurrentTransparentState() => _transparentState?.Invoke();
+
+  /// <summary>
+  /// The count of transparent captures since the end of the previous step, with no reset (feature 232).
+  /// 0 when the scope has no transparent data.
+  /// </summary>
+  public int TransparentCountSinceStepEnd {
+    get {
+      var state = CurrentTransparentState();
+      if (state is null) return 0;
+      var count = state.TotalCount - Interlocked.Read(ref _transparentBase);
+      return count <= 0 ? 0 : (int)Math.Min(int.MaxValue, count);
+    }
+  }
+
+  /// <summary>Adds time that the frame gate waited because of transparent captures to the sum of the current step (feature 232).</summary>
+  public void AddTransparentWait(long ms) {
+    if (ms > 0) Interlocked.Add(ref _transparentWaitMs, ms);
+  }
+
+  /// <summary>
+  /// The count of transparent captures and the wait sum since the end of the previous step (feature 232).
+  /// It resets the wait sum. Call it before <see cref="MarkStepEnded"/>.
+  /// </summary>
+  public (int Count, long WaitMs) TakeStepTransparency() {
+    var count = TransparentCountSinceStepEnd;
+    var wait = Interlocked.Exchange(ref _transparentWaitMs, 0);
+    return (count, wait);
   }
 
   /// <summary>The effective limit of the frame age, in milliseconds.</summary>
@@ -60,8 +120,11 @@ public sealed class FrameReadScope {
   }
 
   /// <summary>Sets <see cref="NotBefore"/> to the time of the clock. Call it when a step ends.</summary>
-  public void MarkStepEnded() =>
+  public void MarkStepEnded() {
     Volatile.Write(ref _notBeforeTicks, Clock.GetUtcNow().UtcTicks);
+    // Feature 232: the next step counts the transparent captures from here.
+    Interlocked.Exchange(ref _transparentBase, CurrentTransparentState()?.TotalCount ?? 0);
+  }
 
   /// <summary>
   /// True when <see cref="NotBefore"/> is set, the capture time of <paramref name="read"/> is known, and
@@ -112,6 +175,26 @@ public sealed class FrameReadScope {
   /// </summary>
   public string StaleMessage() {
     var read = LastRead;
+    if (TransparentBlocked) {
+      // Feature 232 (contract section 3): the newest captures are fully transparent.
+      var count = CurrentTransparentState()?.CountSinceFrame ?? 0;
+      var limitMs = Math.Max(MaxAgeMs, TransparentWaitMs);
+      return read is null
+        ? string.Format(
+          CultureInfo.InvariantCulture,
+          "capture_transparent: no normal frame, {0} transparent captures (limit {1} ms).",
+          count,
+          limitMs)
+        : string.Format(
+          CultureInfo.InvariantCulture,
+          "capture_transparent: the newest normal frame {0} is {1} ms old, and {2} transparent captures came after it (limit {3} ms).",
+          read.FrameId,
+          read.AgeMs,
+          count,
+          limitMs);
+    }
+
+
     if (IsBeforeNotBefore(read)) {
       return string.Format(
         CultureInfo.InvariantCulture,

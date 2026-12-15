@@ -288,6 +288,28 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
     operation.Responses["504"].Description =
       "capture_timeout: the direct capture did not complete in CaptureTimeoutMs (configuration Service:DeviceLiveness). "
       + "The service stopped the adb process.";
+
+    // Feature 232: a fully transparent capture is never returned.
+    ok.Headers["X-Capture-Transparent"] = CaptureHeader(
+      "'true' when a fully transparent capture came after the returned frame, else 'false'. The body is never a fully "
+      + "transparent frame. A direct capture has 'false'.", "string");
+    var transparentExample = isScreenshot
+      ? new OpenApiObject {
+        ["error"] = new OpenApiString("capture_transparent"),
+        ["hint"] = new OpenApiString("The emulator returns only fully transparent screenshots. Wait some seconds and retry, or restart the emulator.")
+      }
+      : SessionError("capture_transparent", "The device returned only fully transparent screenshots for 10000 ms.", "Wait some seconds and retry, or restart the emulator.");
+    var transparentText = "capture_transparent: the device returned only fully transparent screenshots for TransparentWaitMs "
+      + "(configuration Service:DeviceLiveness, default 10000, range 0 to 60000).";
+    if (operation.Responses.TryGetValue("503", out var unavailable)) {
+      unavailable.Description = string.IsNullOrWhiteSpace(unavailable.Description)
+        ? transparentText
+        : unavailable.Description + " " + transparentText;
+    }
+    else {
+      SetResponseExample(operation, "503", transparentExample, context);
+      operation.Responses["503"].Description = transparentText;
+    }
   }
 
   // ── Feature 187: sign-in API examples ───────────────────────────────────────────────────────

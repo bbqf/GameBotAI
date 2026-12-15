@@ -403,6 +403,8 @@ public sealed class EmulatorScreenshotCaptureTests {
 
     private static byte[] CreatePng() {
       using var bmp = new System.Drawing.Bitmap(64, 64);
+      // Feature 232: one opaque pixel, so the capture loop does not discard the PNG as fully transparent.
+      bmp.SetPixel(0, 0, System.Drawing.Color.Black);
       using var ms = new MemoryStream();
       bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
       return ms.ToArray();

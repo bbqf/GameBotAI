@@ -403,6 +403,8 @@ file sealed class HangOnceProvider : IAdbScreenCaptureProvider {
       }
     }
     using var bmp = new System.Drawing.Bitmap(2, 2);
+    // Feature 232: one opaque pixel, so the capture loop does not discard the PNG as fully transparent.
+    bmp.SetPixel(0, 0, System.Drawing.Color.Black);
     using var ms = new System.IO.MemoryStream();
     bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
     return ms.ToArray();
@@ -452,6 +454,8 @@ file sealed class FakeCaptureProvider : IAdbScreenCaptureProvider {
   private static byte[] CreateMinimalPng() {
     // Create a tiny 1x1 Bitmap and encode as PNG
     using var bmp = new System.Drawing.Bitmap(2, 2);
+    // Feature 232: one opaque pixel, so the capture loop does not discard the PNG as fully transparent.
+    bmp.SetPixel(0, 0, System.Drawing.Color.Black);
     using var ms = new System.IO.MemoryStream();
     bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
     return ms.ToArray();
@@ -469,6 +473,8 @@ file sealed class FailThenSucceedProvider : IAdbScreenCaptureProvider {
       throw new InvalidOperationException("Simulated ADB failure");
 
     using var bmp = new System.Drawing.Bitmap(2, 2);
+    // Feature 232: one opaque pixel, so the capture loop does not discard the PNG as fully transparent.
+    bmp.SetPixel(0, 0, System.Drawing.Color.Black);
     using var ms = new System.IO.MemoryStream();
     bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
     return Task.FromResult<byte[]?>(ms.ToArray());

@@ -58,7 +58,20 @@ public sealed class CaptureHeadersTests {
   }
 
   [Fact]
-  public void TheExposedHeadersAreTheFourNames() {
-    CaptureHeaders.ExposedHeaders.Should().Equal("X-Capture-Id", "X-Capture-Age-Ms", "X-Capture-Unchanged-Ms", "X-Capture-Stale");
+  public void TheExposedHeadersAreTheFiveNames() {
+    // Feature 232 adds X-Capture-Transparent.
+    CaptureHeaders.ExposedHeaders.Should().Equal(
+      "X-Capture-Id", "X-Capture-Age-Ms", "X-Capture-Unchanged-Ms", "X-Capture-Stale", "X-Capture-Transparent");
+  }
+
+  [Theory]
+  [InlineData(true, "true")]
+  [InlineData(false, "false")]
+  public void ApplyTransparentWritesALowerCaseBoolean(bool transparent, string expected) {
+    var context = new DefaultHttpContext();
+
+    CaptureHeaders.ApplyTransparent(context.Response, transparent);
+
+    context.Response.Headers[CaptureHeaders.Transparent].ToString().Should().Be(expected);
   }
 }

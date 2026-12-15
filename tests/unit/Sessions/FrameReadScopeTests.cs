@@ -132,4 +132,76 @@ public sealed class FrameReadScopeTests {
     (await scope.EnsureFreshAsync(CancellationToken.None)).Should().BeFalse();
     calls.Should().Be(1);
   }
+
+  // Feature 232: the transparent capture data of the frame gate.
+
+  private static TransparentCaptureState State(long total, int sinceFrame) =>
+    new(total, sinceFrame, sinceFrame > 0 ? T0 : null, sinceFrame > 0 ? T0 : null);
+
+  [Fact]
+  public void MarkStepEndedStoresTheTotalCountAsTheBase() {
+    var state = State(5, 0);
+    var scope = new FrameReadScope(5000, new FakeTimeProvider(T0), transparentState: () => state);
+    scope.MarkStepEnded();
+
+    scope.TransparentCountSinceStepEnd.Should().Be(0);
+    state = State(9, 4);
+    scope.TransparentCountSinceStepEnd.Should().Be(4);
+  }
+
+  [Fact]
+  public void TakeStepTransparencyGivesTheCountAndTheWaitSumAndResetsTheWaitSum() {
+    var state = State(0, 0);
+    var scope = new FrameReadScope(5000, new FakeTimeProvider(T0), transparentState: () => state);
+    scope.MarkStepEnded();
+    state = State(3, 3);
+    scope.AddTransparentWait(1000);
+    scope.AddTransparentWait(500);
+
+    scope.TakeStepTransparency().Should().Be((3, 1500L));
+    scope.TakeStepTransparency().Should().Be((3, 0L));
+    scope.TransparentCountSinceStepEnd.Should().Be(3);
+  }
+
+  [Fact]
+  public void AScopeWithNoTransparentStateHasACountOfZero() {
+    var scope = new FrameReadScope(5000, new FakeTimeProvider(T0));
+    scope.MarkStepEnded();
+    scope.AddTransparentWait(0);
+
+    scope.TransparentCountSinceStepEnd.Should().Be(0);
+    scope.TakeStepTransparency().Should().Be((0, 0L));
+    scope.CurrentTransparentState().Should().BeNull();
+  }
+
+  [Fact]
+  public void StaleMessageGivesTheTransparentTextsWhenTheScopeIsBlocked() {
+    var state = State(4, 4);
+    var scope = new FrameReadScope(5000, new FakeTimeProvider(T0), transparentState: () => state, transparentWaitMs: 10000) {
+      TransparentBlocked = true
+    };
+
+    scope.StaleMessage().Should().Be("capture_transparent: no normal frame, 4 transparent captures (limit 10000 ms).");
+
+    scope.LastRead = new FrameReadInfo("f1", 7000, true, T0);
+    scope.StaleMessage().Should().Be(
+      "capture_transparent: the newest normal frame f1 is 7000 ms old, and 4 transparent captures came after it (limit 10000 ms).");
+  }
+
+  [Fact]
+  public void StaleMessageKeepsTheStaleFrameTextWhenTheScopeIsNotBlocked() {
+    var scope = new FrameReadScope(5000, new FakeTimeProvider(T0), transparentState: () => State(4, 4), transparentWaitMs: 10000);
+    scope.LastRead = new FrameReadInfo("f1", 7000, true, T0);
+
+    scope.StaleMessage().Should().Be("stale_frame: the frame f1 is 7000 ms old (limit 5000 ms).");
+  }
+
+  [Fact]
+  public void TheLimitOfTheTransparentTextIsTheLargerValue() {
+    var scope = new FrameReadScope(5000, new FakeTimeProvider(T0), transparentState: () => State(1, 1), transparentWaitMs: 1000) {
+      TransparentBlocked = true
+    };
+
+    scope.StaleMessage().Should().Contain("(limit 5000 ms)");
+  }
 }

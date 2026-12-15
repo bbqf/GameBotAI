@@ -1302,7 +1302,8 @@ value below its minimum is set to the minimum): `StaleLimitMs` 300000, `CaptureS
 `InputTimeoutMs` 10000, `CaptureTimeoutMs` 10000, `TransportCheckTimeoutMs` 5000,
 `QueueGracePeriodMs` 120000, `QueueCheckIntervalMs` 30000. Feature 121 adds `AlertAfterMs`,
 `RecoveryStaggerMs` and `RebootReadyTimeoutMs` (see below). Feature 197 adds `FrameMaxAgeMs` 5000
-(minimum 1000; see "Frame freshness").
+(minimum 1000; see "Frame freshness"). Feature 232 adds `TransparentWaitMs` 10000 (range 0 to 60000;
+0 turns off the wait; see "Transparent captures" in the frame freshness block).
 
 **Session API.** `GET /api/sessions/{id}/health` adds a `liveness` block. `SessionLivenessService`
 runs `adb get-state` with `TransportCheckTimeoutMs`, evaluates the data, and, for rule 7, does one
@@ -1409,6 +1410,36 @@ it. Now:
   (`CaptureSessionStore.GetOrAdd`), so two calls on the same frame give the same id, and the crop endpoint
   accepts it. `X-Capture-Stale` is also `true` when the frame is older than the effective limit or is a
   stale repeat.
+- **Transparent captures (feature 232, issue 462, B-052).** Sometimes an emulator gives a screenshot in
+  which each pixel has the alpha value 0. Each image check on it scored 0, so waits timed out and recovery
+  steps pressed BACK on a correct screen. Now:
+  - **Detector and loop.** `TransparentFrameDetector` (Domain) decides with the pixels (alpha format and each
+    alpha byte 0; a normal frame ends the check at the first opaque pixel). `SessionCaptureLoop` checks each
+    decoded capture. A transparent capture does not replace the current frame, does not change
+    `_lastCaptureFailed`, does not add to the frame count, and is a capture with no change for the liveness
+    tracker (`RecordCapture(changed: false)`), so the stall rule does not fire. The loop keeps a
+    `TransparentCaptureState` (`TotalCount`, `CountSinceFrame`, `FirstAt`, `LastAt`). A normal capture and an
+    idle pause (feature 229) reset the run, and a new loop starts empty.
+    `BackgroundScreenCaptureService.GetTransparentState` reads it and is not a frame request. The log events
+    5009 (warning, the first transparent capture of a period) and 5010 (information, the first normal capture
+    after it, with the count and the duration) mark a period.
+  - **Gate.** `FrameReadScope` gets the transparent state and `TransparentWaitMs`. When no admissible frame
+    exists and a transparent capture is the newest capture, `SequenceExecutionService.WaitForFreshFrameAsync`
+    waits up to `max(MaxAgeMs, TransparentWaitMs)` for a normal frame (an admissible frame ends the wait at
+    once). At the limit, the leaf fails with the `StaleFrame` kind and a message that starts with
+    `capture_transparent:` and reports no score. `TransparentWaitMs` 0 fails at once. A `WaitForImage` step
+    keeps its own timeout; at the timeout, its `staleReason` is `capture_transparent` when the step saw
+    transparent captures and the last pass had no usable frame.
+  - **Step records.** `SequenceExecutionResult.Record` takes the count and the wait sum of the step from
+    `FrameReadScope.TakeStepTransparency`. The step attributes `captureEvent` (`capture_transparent`),
+    `transparentCaptureCount`, and `transparentWaitMs` are in the execution log (omitted when no transparent
+    capture occurred).
+  - **Endpoints.** `GET /api/emulator/screenshot` never returns a transparent frame. It has the header
+    `X-Capture-Transparent` (CORS exposes it): `true` when a transparent capture came after the returned
+    frame. With no normal frame in `TransparentWaitMs`, it gives `503 capture_transparent`. The direct path
+    and `GET /api/sessions/{id}/snapshot` use `TransparentCaptureRetry`: they capture again at each capture
+    interval, each attempt with the limit `CaptureTimeoutMs`, and give `503 capture_transparent` when all
+    captures stay transparent. See `specs/232-transparent-capture-retry/contracts/transparent-capture.md`.
 - **Liveness watch.** `QueueLivenessWatch` runs every `QueueCheckIntervalMs` for the whole run, also while
   a step runs.
 

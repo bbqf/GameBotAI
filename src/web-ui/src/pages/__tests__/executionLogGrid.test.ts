@@ -49,6 +49,16 @@ describe('executionLogGrid helpers', () => {
       expect(info).toBe('executed Parameters: buttonToTap = img-1; difficulty = 3 (Hard mode).');
     });
 
+    it('shows the transparent captures of a step that is not a wait step, with no wait settings', () => {
+      const info = composeInfo(
+        makeNode({
+          message: 'executed',
+          detailAttributes: { captureEvent: 'capture_transparent', transparentCaptureCount: 3, transparentWaitMs: 1500 }
+        })
+      );
+      expect(info).toBe('executed Transparent captures: 3, wait 1500 ms.');
+    });
+
     it('adds nothing for an empty parameter list', () => {
       expect(composeInfo(makeNode({ message: 'ran ok', parameters: [] }))).toBe('ran ok');
     });

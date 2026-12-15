@@ -444,15 +444,37 @@ internal sealed class WaitForImageCaptureTestHost : IDisposable {
     return doc.RootElement.GetProperty("id").GetString()!;
   }
 
-  public Task<string> CreateInlineWaitSequenceAsync(string imageId, int timeoutMs, double confidence) =>
+  public Task<string> CreateInlineWaitSequenceAsync(string imageId, int timeoutMs, double confidence, string? until = null) =>
     SaveSequenceAsync(new {
       stepId = "wait-step",
       primitiveAction = new {
         type = "WaitForImage",
         schemaVersion = "v1",
-        payload = new { timeoutMs, detectionTarget = new { referenceImageId = imageId, confidence } }
+        payload = new Dictionary<string, object?> {
+          ["timeoutMs"] = timeoutMs,
+          ["detectionTarget"] = new { referenceImageId = imageId, confidence },
+          ["until"] = until
+        }
       }
     });
+
+  /// <summary>Feature 232: a sequence with one tap step that has an <c>imageVisible</c> guard.</summary>
+  public Task<string> CreateGuardedTapSequenceAsync(string imageId, double minSimilarity) =>
+    SaveSequenceAsync(new {
+      stepId = "gated-tap",
+      label = "Gated Tap",
+      stepType = "Action",
+      primitiveAction = new { type = "tap", schemaVersion = "v1", payload = new { x = 5, y = 5 } },
+      condition = new { type = "imageVisible", imageId, minSimilarity }
+    });
+
+  /// <summary>Feature 232: sends <c>POST /api/sequences/{id}/execute</c>. Returns the whole result.</summary>
+  public async Task<JsonElement> ExecuteSequenceAsync(string sequenceId, string sessionId) {
+    var resp = await Client.PostAsJsonAsync(new Uri($"/api/sequences/{sequenceId}/execute", UriKind.Relative), new { sessionId }).ConfigureAwait(false);
+    resp.StatusCode.Should().Be(HttpStatusCode.OK);
+    using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync().ConfigureAwait(false));
+    return doc.RootElement.Clone();
+  }
 
   public Task<string> CreateCommandStepSequenceAsync(string commandId) =>
     SaveSequenceAsync(new {
@@ -563,5 +585,8 @@ internal sealed class CaptureFakeSessionManager : ISessionManager {
   public Task<int> SendInputsAsync(string id, IEnumerable<InputAction> actions, CancellationToken ct = default) => Task.FromResult(0);
   public Task<SessionInputDispatchResult> SendInputsWithResultsAsync(string id, IEnumerable<InputAction> actions, CancellationToken ct = default) =>
     Task.FromResult(new SessionInputDispatchResult(true, Array.Empty<InputActionResult>()));
-  public Task<byte[]> GetSnapshotAsync(string id, CancellationToken ct = default) => Task.FromResult(Array.Empty<byte>());
+  /// <summary>Feature 232: gives the PNG of a direct capture. The default is an empty array.</summary>
+  public Func<byte[]> SnapshotSource { get; set; } = Array.Empty<byte>;
+
+  public Task<byte[]> GetSnapshotAsync(string id, CancellationToken ct = default) => Task.FromResult(SnapshotSource());
 }

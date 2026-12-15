@@ -124,6 +124,15 @@ public sealed class BackgroundScreenCaptureService : IDisposable {
   }
 
   /// <summary>
+  /// Returns the transparent capture data of a session (feature 232), or null when the session has no loop.
+  /// The call is not a frame request: it does not reset the idle time of the loop.
+  /// </summary>
+  public TransparentCaptureState? GetTransparentState(string sessionId) {
+    if (string.IsNullOrWhiteSpace(sessionId)) return null;
+    return _loops.TryGetValue(sessionId, out var loop) ? loop.TransparentState : null;
+  }
+
+  /// <summary>
   /// Keeps the capture loop of a session active until the lease is disposed (feature 229). A sequence run or an open
   /// step-through holds a lease, so the loop does not pause during a step that reads no frame, such as a long delay.
   /// When the loop is paused, the call starts it again. Returns an empty lease when the session has no loop.
@@ -302,6 +311,12 @@ internal sealed class SessionCaptureLoop : IDisposable {
 
   public CachedFrame? CurrentFrame => Volatile.Read(ref _currentFrame);
 
+  // Feature 232: the transparent capture data. Only the loop task writes it. Readers use Volatile.Read.
+  private TransparentCaptureState _transparentState = TransparentCaptureState.Empty;
+
+  /// <summary>The transparent capture data of the loop (feature 232). Reading it is not a frame request.</summary>
+  public TransparentCaptureState TransparentState => Volatile.Read(ref _transparentState);
+
   public SessionCaptureLoop(
       string sessionId,
       string deviceSerial,
@@ -413,6 +428,8 @@ internal sealed class SessionCaptureLoop : IDisposable {
     var idleSeconds = _idleStopMs / 1000;
     var lastFrame = Interlocked.Exchange(ref _currentFrame, null);
     lastFrame?.Bitmap.Dispose();
+    // Feature 232: the pause removes the frame, so old transparent data must not cause a wait after the pause.
+    Volatile.Write(ref _transparentState, TransparentState.WithNormal());
     Volatile.Write(ref _paused, 1);
     _tracker?.LoopStopped(_sessionId);
     BackgroundCaptureLog.LoopPaused(_logger, _sessionId, idleSeconds);
@@ -485,25 +502,17 @@ internal sealed class SessionCaptureLoop : IDisposable {
             throw;
           }
 
-          // Feature 106 (research R-003): "no change" means the same PNG bytes as the current frame.
-          // The first frame of a loop is always a change.
-          var previous = CurrentFrame;
-          var changed = previous is null || !previous.PngBytes.AsSpan().SequenceEqual(png);
           var now = DateTimeOffset.UtcNow;
-          if (!changed && TryKeepStaleRepeat(previous!, now)) {
-            // Feature 197 (FR-002, FR-011): a stale repeat keeps the frame, its id, and its capture time.
-            // It is not a completed capture for the liveness tracker. The new bitmap is not used.
+          // Feature 232: a fully transparent capture is not a frame. The current frame, the stale repeat
+          // data, and the frame count do not change. The device did answer, so the capture is complete
+          // for the gate (done above), and it is a capture with no change for the tracker.
+          if (TransparentFrameDetector.IsFullyTransparent(bitmap)) {
             bitmap.Dispose();
+            DiscardTransparentCapture(now);
           }
           else {
-            var frame = new CachedFrame(png, bitmap, now, bitmap.Width, bitmap.Height);
-            var oldFrame = Interlocked.Exchange(ref _currentFrame, frame);
-            // A stale repeat record shares its bitmap with the frame before it. Dispose a bitmap only
-            // when the new frame has a different instance.
-            if (oldFrame is not null && !ReferenceEquals(oldFrame.Bitmap, frame.Bitmap)) oldFrame.Bitmap.Dispose();
-            _lastCaptureFailed = false;
-            Interlocked.Increment(ref _frameCount);
-            _tracker?.RecordCapture(_sessionId, changed);
+            EndTransparentPeriod(now);
+            KeepCapture(png, bitmap, now);
           }
         }
       }
@@ -535,6 +544,48 @@ internal sealed class SessionCaptureLoop : IDisposable {
         catch (OperationCanceledException) { break; }
       }
     }
+  }
+
+  // Feature 232: a transparent capture is counted. It is not a frame, so the current frame, the stale repeat
+  // data, and the frame count do not change. The tracker gets a capture with no change.
+  private void DiscardTransparentCapture(DateTimeOffset now) {
+    var before = TransparentState;
+    Volatile.Write(ref _transparentState, before.WithTransparent(now));
+    _tracker?.RecordCapture(_sessionId, changed: false);
+    if (before.CountSinceFrame == 0) {
+      BackgroundCaptureLog.TransparentCaptureStarted(_logger, _sessionId, _deviceSerial);
+    }
+  }
+
+  // Feature 232: the first normal capture after a transparent period ends the period.
+  private void EndTransparentPeriod(DateTimeOffset now) {
+    var before = TransparentState;
+    if (before.CountSinceFrame == 0) return;
+    Volatile.Write(ref _transparentState, before.WithNormal());
+    var durationMs = before.FirstAt is { } first ? (long)(now - first).TotalMilliseconds : 0L;
+    BackgroundCaptureLog.TransparentCaptureEnded(_logger, _sessionId, _deviceSerial, before.CountSinceFrame, durationMs);
+  }
+
+  private void KeepCapture(byte[] png, Bitmap bitmap, DateTimeOffset now) {
+    // Feature 106 (research R-003): "no change" means the same PNG bytes as the current frame.
+    // The first frame of a loop is always a change.
+    var previous = CurrentFrame;
+    var changed = previous is null || !previous.PngBytes.AsSpan().SequenceEqual(png);
+    if (!changed && TryKeepStaleRepeat(previous!, now)) {
+      // Feature 197 (FR-002, FR-011): a stale repeat keeps the frame, its id, and its capture time.
+      // It is not a completed capture for the liveness tracker. The new bitmap is not used.
+      bitmap.Dispose();
+      return;
+    }
+
+    var frame = new CachedFrame(png, bitmap, now, bitmap.Width, bitmap.Height);
+    var oldFrame = Interlocked.Exchange(ref _currentFrame, frame);
+    // A stale repeat record shares its bitmap with the frame before it. Dispose a bitmap only
+    // when the new frame has a different instance.
+    if (oldFrame is not null && !ReferenceEquals(oldFrame.Bitmap, frame.Bitmap)) oldFrame.Bitmap.Dispose();
+    _lastCaptureFailed = false;
+    Interlocked.Increment(ref _frameCount);
+    _tracker?.RecordCapture(_sessionId, changed);
   }
 
   /// <summary>
@@ -626,4 +677,10 @@ internal static partial class BackgroundCaptureLog {
 
   [LoggerMessage(EventId = 5008, Level = LogLevel.Information, Message = "Background capture loop resumed for session {SessionId}.")]
   public static partial void LoopResumed(ILogger logger, string sessionId);
+
+  [LoggerMessage(EventId = 5009, Level = LogLevel.Warning, Message = "Capture of session {SessionId} device {DeviceSerial} is fully transparent. The frame is discarded.")]
+  public static partial void TransparentCaptureStarted(ILogger logger, string sessionId, string deviceSerial);
+
+  [LoggerMessage(EventId = 5010, Level = LogLevel.Information, Message = "Transparent captures of session {SessionId} device {DeviceSerial} ended after {Count} captures in {DurationMs} ms.")]
+  public static partial void TransparentCaptureEnded(ILogger logger, string sessionId, string deviceSerial, int count, long durationMs);
 }

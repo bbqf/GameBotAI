@@ -78,12 +78,21 @@ export const composeInfo = (node: ExecutionTreeNodeDto): string => {
   }
   if (node.detailAttributes) {
     const d = node.detailAttributes;
-    const timeout = typeof d.timeoutMs === 'number' ? `${d.timeoutMs} ms` : 'n/a';
-    const effective = typeof d.effectiveTimeoutMs === 'number' ? `${d.effectiveTimeoutMs} ms` : 'n/a';
-    const confidence = typeof d.confidence === 'number' ? d.confidence.toFixed(2) : 'default';
-    parts.push(`Wait settings: timeout ${timeout}, effective timeout ${effective}.`);
-    parts.push(`Image: ${d.referenceImageId ?? 'not configured'}; confidence ${confidence}; load status ${d.imageLoadStatus ?? 'n/a'}.`);
-    parts.push(`Exit condition: ${formatExitCondition(d.exitCondition)}.`);
+    // Feature 232: a step that is not a wait step can have detail attributes with transparent capture data only.
+    const isWaitStep =
+      d.timeoutMs != null || d.effectiveTimeoutMs != null || d.referenceImageId != null || d.exitCondition != null || d.imageLoadStatus != null;
+    if (isWaitStep) {
+      const timeout = typeof d.timeoutMs === 'number' ? `${d.timeoutMs} ms` : 'n/a';
+      const effective = typeof d.effectiveTimeoutMs === 'number' ? `${d.effectiveTimeoutMs} ms` : 'n/a';
+      const confidence = typeof d.confidence === 'number' ? d.confidence.toFixed(2) : 'default';
+      parts.push(`Wait settings: timeout ${timeout}, effective timeout ${effective}.`);
+      parts.push(`Image: ${d.referenceImageId ?? 'not configured'}; confidence ${confidence}; load status ${d.imageLoadStatus ?? 'n/a'}.`);
+      parts.push(`Exit condition: ${formatExitCondition(d.exitCondition)}.`);
+    }
+    if (typeof d.transparentCaptureCount === 'number' && d.transparentCaptureCount > 0) {
+      const waited = typeof d.transparentWaitMs === 'number' ? `, wait ${d.transparentWaitMs} ms` : '';
+      parts.push(`Transparent captures: ${d.transparentCaptureCount}${waited}.`);
+    }
   }
   return parts.join(' ');
 };

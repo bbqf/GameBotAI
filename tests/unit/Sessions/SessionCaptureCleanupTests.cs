@@ -103,6 +103,8 @@ public sealed class SessionCaptureCleanupTests {
 
     private static byte[] CreatePng() {
       using var bmp = new Bitmap(8, 8);
+      // Feature 232: one opaque pixel, so the capture loop does not discard the PNG as fully transparent.
+      bmp.SetPixel(0, 0, Color.Black);
       using var ms = new MemoryStream();
       bmp.Save(ms, ImageFormat.Png);
       return ms.ToArray();
