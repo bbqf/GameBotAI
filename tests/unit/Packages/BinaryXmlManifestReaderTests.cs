@@ -32,6 +32,14 @@ public sealed class BinaryXmlManifestReaderTests {
   }
 
   [Fact]
+  public void DoesNotUseCompileSdkVersionAsVersionCodeMajor() {
+    // A real base file of com.global.ztmslg has compileSdkVersion 36, and its split files do not.
+    var m = BinaryXmlManifestReader.Read(TestPackageBuilder.Manifest(new TestPackage { VersionCode = 385, CompileSdk = 36 }));
+
+    m.VersionCode.Should().Be(385);
+  }
+
+  [Fact]
   public void GivesNoMinSdkWhenUsesSdkIsMissing() {
     var m = BinaryXmlManifestReader.Read(TestPackageBuilder.Manifest(new TestPackage { MinSdk = null }));
 

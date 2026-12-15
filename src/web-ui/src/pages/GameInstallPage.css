@@ -69,7 +69,13 @@
 
 .game-install-result__details { margin-top: var(--gb-space-3); }
 .game-install-result__details summary { cursor: pointer; }
-.game-install-result__text { overflow-wrap: anywhere; }
+/* Show the full error text and code. The default key-value row cuts the text off at one line. */
+.game-install-result__details .ui-kv__row { align-items: start; padding: var(--gb-space-2) 0; }
+.game-install-result__details .ui-kv__value {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 .game-install-signin__screen img {
   display: block;
@@ -142,8 +148,6 @@
 /* Phone: large controls (at least 44 px) and no horizontal scroll. */
 @media (max-width: 768px), (max-height: 500px) {
   .game-install__content { max-width: none; }
-  /* A check box row is the tap area of its check box (44 px). */
-  .game-install .ui-checklist__row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
   .game-install .ui-button,
   .game-install select,
   .game-install-result__details summary,

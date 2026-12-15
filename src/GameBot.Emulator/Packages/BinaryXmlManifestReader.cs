@@ -22,7 +22,8 @@ public static class BinaryXmlManifestReader {
   internal const uint VersionCodeId = 0x0101021b;
   internal const uint VersionNameId = 0x0101021c;
   internal const uint MinSdkVersionId = 0x0101020c;
-  internal const uint VersionCodeMajorId = 0x01010572;
+  // android.R.attr.versionCodeMajor. 0x01010572 is compileSdkVersion: do not use it here.
+  internal const uint VersionCodeMajorId = 0x01010576;
 
   private const byte TypeString = 0x03;
   private const byte TypeIntDec = 0x10;
