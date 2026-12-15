@@ -292,6 +292,24 @@ public sealed class OcrReadServiceTests {
   }
 
   [Fact]
+  public void LenientParseReadsNineCharactersByPosition() {
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("007227317")).Read(Req(parser: "hh:mm:ss-lenient"));
+
+    outcome.Response!.Text.Should().Be("007227317");
+    outcome.Response.Parsed!.Value.Should().Be("00:22:31");
+    outcome.Response.Parsed.TotalSeconds.Should().Be(1351);
+  }
+
+  [Fact]
+  public void LenientParseReadsNAsZero() {
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("ON207:41")).Read(Req(parser: "hh:mm:ss-lenient"));
+
+    outcome.Response!.Text.Should().Be("ON207:41");
+    outcome.Response.Parsed!.Value.Should().Be("00:07:41");
+    outcome.Response.Parsed.TotalSeconds.Should().Be(461);
+  }
+
+  [Fact]
   public void LenientParseFailureGivesReason() {
     var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("00799700")).Read(Req(parser: "hh:mm:ss-lenient"));
 

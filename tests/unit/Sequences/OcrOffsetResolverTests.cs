@@ -176,11 +176,21 @@ public sealed class OcrOffsetResolverTests {
   [InlineData("mmO300:26", 3, 0, 26)]
   [InlineData("701: 24:27", 1, 24, 27)]
   [InlineData("701: 24:48", 1, 24, 48)]
+  [InlineData("007227317", 0, 22, 31)]
+  [InlineData("ON207:41", 0, 7, 41)]
   public void LenientParserReadsMisreadColons(string text, int hours, int minutes, int seconds) {
     var res = Resolver(new FakeFrameSource(), new FakeOcr(text))
       .Resolve("sess", Spec(parser: "hh:mm:ss-lenient"));
     res.Source.Should().Be(OcrOffsetSource.Ocr);
     res.EffectiveOffset.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Fact]
+  public void LenientParserRefusesAGarbledNineCharacterRead() {
+    var res = Resolver(new FakeFrameSource(), new FakeOcr("012918737)"))
+      .Resolve("sess", Spec(parser: "hh:mm:ss-lenient"));
+    res.Source.Should().Be(OcrOffsetSource.Fallback);
+    res.Reason.Should().Be("parse-failed");
   }
 
   [Fact]

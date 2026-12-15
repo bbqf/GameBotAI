@@ -90,7 +90,8 @@ internal sealed class DeviceLivenessSchemaFilter : ISchemaFilter {
     + "instance when deviceRecovery is on. The service sends one 'device not live' alert after AlertAfterMs, and "
     + "one 'device live again' message after the device is live. The queue checks the liveness every "
     + "QueueCheckIntervalMs for the whole run, also while a step runs. A step does not use a frame older than "
-    + "max(FrameMaxAgeMs, 2 x capture interval): it waits for a fresh frame, or it fails with stale_frame.";
+    + "max(FrameMaxAgeMs, 2 x capture interval): it asks for a new capture and waits for a fresh frame up to "
+    + "max(that limit, StaleFrameWaitMs, default 10000), or it fails with stale_frame (feature 234).";
 
   internal const string AlertSentDescription =
     "True when the 'device not live' alert was sent for the open episode (feature 121). False when no episode is open.";

@@ -124,6 +124,17 @@ public sealed class BackgroundScreenCaptureService : IDisposable {
   }
 
   /// <summary>
+  /// Asks the capture loop of a session for a new capture now (feature 234). Returns false when the session has no
+  /// loop. Otherwise it resets the idle time, starts a paused loop, and ends the interval delay of the loop.
+  /// </summary>
+  public bool RequestCapture(string sessionId) {
+    if (string.IsNullOrWhiteSpace(sessionId)) return false;
+    if (!_loops.TryGetValue(sessionId, out var loop)) return false;
+    loop.RequestCapture();
+    return true;
+  }
+
+  /// <summary>
   /// Returns the transparent capture data of a session (feature 232), or null when the session has no loop.
   /// The call is not a frame request: it does not reset the idle time of the loop.
   /// </summary>
@@ -295,6 +306,8 @@ internal sealed class SessionCaptureLoop : IDisposable {
   private int _paused;
   private volatile int _idleStopMs;
   private readonly SemaphoreSlim _wake = new(0, 1);
+  // Feature 234: the signal of a capture request. It ends the interval delay of the loop.
+  private readonly SemaphoreSlim _captureNow = new(0, 1);
 
   // Rolling FPS: circular buffer of last 10 capture durations
   private const int RollingWindowSize = 10;
@@ -364,6 +377,7 @@ internal sealed class SessionCaptureLoop : IDisposable {
     Stop();
     _cts.Dispose();
     _wake.Dispose();
+    _captureNow.Dispose();
   }
 
   /// <summary>Updates the capture interval for this loop. Takes effect on the next iteration.</summary>
@@ -400,6 +414,25 @@ internal sealed class SessionCaptureLoop : IDisposable {
   public void RemoveLease() {
     Interlocked.Exchange(ref _lastRequestTicks, Environment.TickCount64);
     Interlocked.Decrement(ref _activityLeases);
+  }
+
+  /// <summary>
+  /// Asks the loop for a new capture now (feature 234). It records a frame request, starts a paused loop, and ends
+  /// the interval delay of the loop. It never starts a second capture while one runs: the loop is one task.
+  /// </summary>
+  public void RequestCapture() {
+    Touch();
+    // A paused loop captures at once when it starts again, so it needs no signal.
+    if (Volatile.Read(ref _paused) == 1) return;
+    try {
+      if (_captureNow.CurrentCount == 0) _captureNow.Release();
+    }
+    catch (SemaphoreFullException) {
+      // Another request set the signal already.
+    }
+    catch (ObjectDisposedException) {
+      // The loop stopped.
+    }
   }
 
   // Releases the wait of a paused loop one time. A loop that does not wait ignores the call.
@@ -539,9 +572,15 @@ internal sealed class SessionCaptureLoop : IDisposable {
       // Delay remainder of interval (no overlapping captures)
       var elapsed = (int)sw.ElapsedMilliseconds;
       var delay = Math.Max(0, _intervalMs - elapsed);
+      // Feature 234: a capture request ends the delay at once.
       if (delay > 0 && !ct.IsCancellationRequested) {
-        try { await Task.Delay(delay, ct).ConfigureAwait(false); }
+        try { await _captureNow.WaitAsync(delay, ct).ConfigureAwait(false); }
         catch (OperationCanceledException) { break; }
+        catch (ObjectDisposedException) { break; }
+      }
+      else {
+        try { _captureNow.Wait(0, CancellationToken.None); }
+        catch (ObjectDisposedException) { break; }
       }
     }
   }
