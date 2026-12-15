@@ -13,6 +13,10 @@ namespace GameBot.Domain.Commands.SelfReschedule;
 /// with a minute field above 59 gives no value.
 /// For example, <c>01206722)</c> gives 01:06:22, <c>01=06:22</c> gives 01:06:22,
 /// <c>901:47:53</c> gives 01:47:53, and <c>0156:11</c> gives 01:56:11.
+/// Two more rules apply only when no other rule gives a value. First, 8 characters in the form HH?MM?SS
+/// with an uppercase N at a digit place read the N as 0 (<c>ON207:41</c> gives 00:07:41). Second, 9 characters
+/// give the value of the one window of 8 characters that has two equal separators and a digit as the extra
+/// character (<c>007227317</c> gives 00:22:31).
 /// </summary>
 public static class ColonTolerantDurationParser {
   private const int ExpectedLength = 8;
@@ -25,7 +29,24 @@ public static class ColonTolerantDurationParser {
     }
 
     var compact = RemoveWhiteSpace(ocrText);
-    var text = CooldownDurationParser.NormalizeDigits(compact);
+    if (TryParseExisting(compact, out var text, out value)) {
+      return true;
+    }
+
+    value = default;
+    if (TryReadWithNAsZero(text, out value)) {
+      return true;
+    }
+
+    value = default;
+    return TryReadNineCharacters(text, out value);
+  }
+
+  // The rules of earlier features. They run first, so a text that gives a value keeps it.
+  // The out value text is the prepared text (letter fix done, one end character removed at each end).
+  private static bool TryParseExisting(string compact, out string text, out TimeSpan value) {
+    value = default;
+    text = CooldownDurationParser.NormalizeDigits(compact);
     if (text.Length > 0 && !char.IsLetterOrDigit(text[0])) {
       text = text[1..];
     }
@@ -144,6 +165,59 @@ public static class ColonTolerantDurationParser {
 
     value = new TimeSpan(hours, minutes, seconds);
     return true;
+  }
+
+  // 8 characters, with an N at a digit place read as 0. No condition on the separators.
+  private static bool TryReadWithNAsZero(string text, out TimeSpan value) {
+    value = default;
+    return text.Length == ExpectedLength && TryReadWindow(text, 0, out value);
+  }
+
+  // 9 characters: one window of 8 characters with two equal separators and a digit as the extra
+  // character gives the value. Two windows or no window give no value.
+  private static bool TryReadNineCharacters(string text, out TimeSpan value) {
+    value = default;
+    if (text.Length != ExpectedLength + 1) {
+      return false;
+    }
+
+    var firstOk = TryReadNineWindow(text, 0, text[ExpectedLength], out var first);
+    var secondOk = TryReadNineWindow(text, 1, text[0], out var second);
+    if (firstOk == secondOk) {
+      return false;
+    }
+
+    value = firstOk ? first : second;
+    return true;
+  }
+
+  private static bool TryReadNineWindow(string text, int start, char extra, out TimeSpan value) {
+    value = default;
+    return IsDigit(extra) && text[start + 2] == text[start + 5] && TryReadWindow(text, start, out value);
+  }
+
+  // Reads a window of 8 characters. A digit place holds 0 to 9, or an uppercase N that is read as 0.
+  private static bool TryReadWindow(string text, int start, out TimeSpan value) {
+    value = default;
+    if (!TryDigit(text[start], out var h1) || !TryDigit(text[start + 1], out var h2)
+        || !TryDigit(text[start + 3], out var m1) || !TryDigit(text[start + 4], out var m2)
+        || !TryDigit(text[start + 6], out var s1) || !TryDigit(text[start + 7], out var s2)) {
+      return false;
+    }
+
+    var minutes = (m1 * 10) + m2;
+    var seconds = (s1 * 10) + s2;
+    if (minutes > 59 || seconds > 59) {
+      return false;
+    }
+
+    value = new TimeSpan((h1 * 10) + h2, minutes, seconds);
+    return true;
+  }
+
+  private static bool TryDigit(char c, out int digit) {
+    digit = c == 'N' ? 0 : c - '0';
+    return c == 'N' || IsDigit(c);
   }
 
   private static bool IsDigit(char c) => c is >= '0' and <= '9';
