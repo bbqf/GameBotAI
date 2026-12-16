@@ -227,11 +227,21 @@ public sealed partial class QueueExecutionServiceTests {
     public Func<int>? SessionCountProvider { get; set; }
     public int SessionCountAtCall { get; private set; } = -1;
 
-    public Task<EnsureEmulatorRunningActionResult> ExecuteAsync(GameBot.Domain.Actions.EnsureEmulatorRunningArgs args, CancellationToken ct = default) {
+    /// <summary>Outcomes for the next calls, in order. When it is empty, <see cref="Outcome"/> is used (issue #474).</summary>
+    public Queue<EnsureEmulatorRunningOutcome> Outcomes { get; } = new();
+    /// <summary>The numbers (1-based) of the calls that throw an exception (issue #474).</summary>
+    public HashSet<int> ThrowOnCalls { get; } = new();
+    /// <summary>When set, each call waits for this task before it returns (issue #474).</summary>
+    public TaskCompletionSource<bool>? Gate { get; set; }
+
+    public async Task<EnsureEmulatorRunningActionResult> ExecuteAsync(GameBot.Domain.Actions.EnsureEmulatorRunningArgs args, CancellationToken ct = default) {
       if (SessionCountAtCall < 0 && SessionCountProvider is not null) SessionCountAtCall = SessionCountProvider();
       Calls++;
       LastArgs = args;
-      return Task.FromResult(new EnsureEmulatorRunningActionResult(Outcome));
+      if (Gate is not null) await Gate.Task.ConfigureAwait(false);
+      if (ThrowOnCalls.Contains(Calls)) throw new InvalidOperationException("emulator start failed");
+      var outcome = Outcomes.Count > 0 ? Outcomes.Dequeue() : Outcome;
+      return new EnsureEmulatorRunningActionResult(outcome);
     }
   }
 
@@ -280,7 +290,7 @@ public sealed partial class QueueExecutionServiceTests {
     /// <summary>Non-null only when the harness was built with <c>autoApply: true</c> (feature 217).</summary>
     public QueueAutoApplyService? AutoApply { get; }
 
-    public Harness(FakeTimeProvider? clock = null, bool foregroundGuard = false, bool sequenceRepository = false, GameBot.Domain.Config.AppConfig? config = null, bool autoApply = false) {
+    public Harness(FakeTimeProvider? clock = null, bool foregroundGuard = false, bool sequenceRepository = false, GameBot.Domain.Config.AppConfig? config = null, bool autoApply = false, GameBot.Service.Services.Notifications.INotificationDispatcher? notifications = null) {
       Clock = clock;
       if (clock is not null) Log.Clock = clock;
       Coordinator = new SelfRescheduleCoordinator(Registry, clock);
@@ -296,7 +306,7 @@ public sealed partial class QueueExecutionServiceTests {
           NullLogger<QueueLiveApplyService>.Instance, clock);
         AutoApply = new QueueAutoApplyService(Queues, Registry, Runtime, live, NullLogger<QueueAutoApplyService>.Instance, clock);
       }
-      Service = new QueueExecutionService(Queues, Runtime, Templates, Sequences, Sessions, Log, NullLogger<QueueExecutionService>.Instance, Registry, timeProvider: clock, ensureGameRunning: EnsureGame, ensureEmulatorRunning: EnsureEmulator, foregroundGuard: ForegroundGuard, sequences: SequenceRepository, config: config, autoApply: AutoApply);
+      Service = new QueueExecutionService(Queues, Runtime, Templates, Sequences, Sessions, Log, NullLogger<QueueExecutionService>.Instance, Registry, timeProvider: clock, ensureGameRunning: EnsureGame, ensureEmulatorRunning: EnsureEmulator, foregroundGuard: ForegroundGuard, sequences: SequenceRepository, config: config, autoApply: AutoApply, notifications: notifications);
     }
 
     /// <param name="serial">

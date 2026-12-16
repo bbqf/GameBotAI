@@ -2,7 +2,7 @@
 
 **Feature Branch**: `235-fix-watchdog-restart-retry`
 **Created**: 2026-12-16
-**Status**: Draft
+**Status**: Implemented
 **Input**: User description: "Fix GitHub issue #474 (B-054): https://github.com/bbqf/GameBotAI/issues/474. Closes #474. A queue stays Stopped after a watchdog restart fails with `recovery_timed_out`. Expected: (1) after a failed start of a watchdog restart, the platform tries the start again after a delay, for a bounded number of attempts; (2) when the last attempt fails, the platform sends the 'recovery failed' alert; (3) a watchdog stop has its own stop reason (for example `StoppedByWatchdog`), not `StoppedManually`. Non-goals: no change to `EmulatorBootWaitMs`, the ADB probe, or the capture-stall detection; no retries for a start by a person."
 
 ## Background

@@ -222,7 +222,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   private static QueueStopReason AttributeCancellation(QueueRunHandle handle) =>
     handle.StopRequestedByPolicy
       ? QueueStopReason.StoppedByFailurePolicy
-      : QueueStopReason.StoppedManually;
+      : handle.StopRequestedByWatchdog
+        ? QueueStopReason.StoppedByWatchdog
+        : QueueStopReason.StoppedManually;
 
   public LiveScheduleResult ScheduleRelative(string queueId, string sequenceId, TimeSpan offset) {
     if (!_registry.TryGet(queueId, out var handle))
@@ -336,8 +338,24 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     return QueueStartOutcome.Started;
   }
 
+  public async Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default) {
+    if (_registry.TryGet(queueId, out var handle)) {
+      // The marker is set BEFORE the cancel, so the run reports the stop reason StoppedByWatchdog.
+      handle.MarkStopRequestedByWatchdog();
+      await CancelAndWaitAsync(handle).ConfigureAwait(false);
+    }
+    return await StartAsync(queueId, QueueStartMode.WatchdogRestart, ct).ConfigureAwait(false);
+  }
+
+  public bool IsStartingEmulator(string queueId) =>
+    _registry.TryGet(queueId, out var handle) && handle.IsStartingEmulator;
+
   public async Task StopAsync(string queueId, CancellationToken ct = default) {
     if (!_registry.TryGet(queueId, out var handle)) return; // not running → no-op (FR-022)
+    await CancelAndWaitAsync(handle).ConfigureAwait(false);
+  }
+
+  private static async Task CancelAndWaitAsync(QueueRunHandle handle) {
     try {
       await handle.Cts.CancelAsync().ConfigureAwait(false);
     }
@@ -418,7 +436,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
         // cold state (the emulator being closed would otherwise fail CreateSession below). A genuine
         // failure (recovery timeout / instance not found) fails the run here and skips session creation;
         // success or a neutral unsupported outcome proceeds exactly as today.
-        var emulatorFailure = await EnsureEmulatorBeforeSessionAsync(queue, ct).ConfigureAwait(false);
+        var emulatorFailure = await EnsureEmulatorWithRetryAsync(queue, handle, mode, ct).ConfigureAwait(false);
         if (emulatorFailure is not null) {
           reason = QueueStopReason.Failure;
           failureReason = emulatorFailure;
@@ -632,7 +650,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
 
             // Feature 226 (FR-007b): a manual start does not read the saved state. It deletes the old file first, so a crash
             // before the first save of this run cannot restore the state of an older run.
-            if (mode == QueueStartMode.Manual && _resumeState is not null) {
+            if (mode != QueueStartMode.Resume && _resumeState is not null) {
               await DeleteResumeStateAsync(queue.Id).ConfigureAwait(false);
             }
 
@@ -1482,9 +1500,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   /// create the session and fails the run. Runs before <see cref="ISessionManager.CreateSession"/> so a
   /// closed emulator no longer fails session creation.
   /// </summary>
-  private async Task<string?> EnsureEmulatorBeforeSessionAsync(ExecutionQueue queue, CancellationToken ct) {
-    if (_ensureEmulatorRunning is null) return null;
-    if (string.IsNullOrWhiteSpace(queue.EmulatorInstanceName) && queue.EmulatorInstanceIndex is null) return null;
+  private async Task<EmulatorStartResult> EnsureEmulatorBeforeSessionAsync(ExecutionQueue queue, CancellationToken ct) {
+    if (_ensureEmulatorRunning is null) return default;
+    if (string.IsNullOrWhiteSpace(queue.EmulatorInstanceName) && queue.EmulatorInstanceIndex is null) return default;
 
     var args = new GameBot.Domain.Actions.EnsureEmulatorRunningArgs {
       InstanceName = string.IsNullOrWhiteSpace(queue.EmulatorInstanceName) ? null : queue.EmulatorInstanceName,
@@ -1495,10 +1513,76 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     var result = await _ensureEmulatorRunning.ExecuteAsync(args, ct).ConfigureAwait(false);
     if (result.IsSuccess || result.IsUnsupported) {
       QueueExecutionLog.PreSessionEmulatorEnsured(_logger, queue.Id, target, result.ReasonCode);
-      return null;
+      return default;
     }
     QueueExecutionLog.PreSessionEmulatorFailed(_logger, queue.Id, target, result.ReasonCode);
-    return $"emulator instance ('{target}') could not be started: {result.ReasonCode}";
+    return new EmulatorStartResult($"emulator instance ('{target}') could not be started: {result.ReasonCode}", result.ReasonCode);
+  }
+
+  /// <summary>
+  /// The result of one emulator start step. <c>Failure</c> is null on success or on a neutral result.
+  /// <c>ReasonCode</c> is the code of the step when it failed.
+  /// </summary>
+  private readonly record struct EmulatorStartResult(string? Failure, string? ReasonCode);
+
+  private const string InstanceNotFoundReasonCode = "instance_not_found";
+
+  /// <summary>
+  /// Runs the emulator start step of the run (issue #474). It marks the handle while the step runs, so the device
+  /// watchdog does not restart a run that does the recovery already. A run in a mode other than
+  /// <see cref="QueueStartMode.WatchdogRestart"/> makes one attempt. A watchdog restart tries again after a failure,
+  /// up to the configured maximum, and sends the "recovery failed" alert when all attempts fail.
+  /// Returns the failure text, or null on success.
+  /// </summary>
+  private async Task<string?> EnsureEmulatorWithRetryAsync(ExecutionQueue queue, QueueRunHandle handle, QueueStartMode mode, CancellationToken ct) {
+    handle.IsStartingEmulator = true;
+    try {
+      if (mode != QueueStartMode.WatchdogRestart) {
+        return (await EnsureEmulatorBeforeSessionAsync(queue, ct).ConfigureAwait(false)).Failure;
+      }
+      return await EnsureEmulatorForWatchdogAsync(queue, handle, ct).ConfigureAwait(false);
+    }
+    finally {
+      handle.IsStartingEmulator = false;
+    }
+  }
+
+  private async Task<string?> EnsureEmulatorForWatchdogAsync(ExecutionQueue queue, QueueRunHandle handle, CancellationToken ct) {
+    var maxAttempts = GameBot.Domain.Config.AppConfig.NormalizeQueueDeviceWatchdogStartAttempts(_config.QueueDeviceWatchdogStartAttempts);
+    var delayMs = GameBot.Domain.Config.AppConfig.NormalizeQueueDeviceWatchdogStartRetryDelayMs(_config.QueueDeviceWatchdogStartRetryDelayMs);
+    var target = queue.EmulatorInstanceName ?? $"#{queue.EmulatorInstanceIndex}";
+    string? failure = null;
+    var attempt = 0;
+    while (attempt < maxAttempts) {
+      attempt++;
+      var result = await TryEmulatorStartAsync(target, queue, ct).ConfigureAwait(false);
+      if (result.Failure is null) return null;
+      failure = result.Failure;
+      QueueExecutionLog.WatchdogStartAttemptFailed(_logger, queue.Id, attempt, maxAttempts, failure);
+      if (result.ReasonCode == InstanceNotFoundReasonCode || attempt >= maxAttempts) break;
+      QueueExecutionLog.WatchdogStartRetryWait(_logger, queue.Id, delayMs, attempt + 1, maxAttempts);
+      await Task.Delay(TimeSpan.FromMilliseconds(delayMs), _timeProvider, ct).ConfigureAwait(false);
+    }
+
+    QueueExecutionLog.WatchdogStartGaveUp(_logger, queue.Id, attempt);
+    _notifications?.SendAlert(new QueueAlert(
+      queue.Id,
+      QueueAlertKind.RecoveryFailed,
+      null,
+      _timeProvider.GetLocalNow(),
+      attempt,
+      (at, ok, error) => handle.RecordNotification(at, ok, error)));
+    return failure;
+  }
+
+  private async Task<EmulatorStartResult> TryEmulatorStartAsync(string target, ExecutionQueue queue, CancellationToken ct) {
+    try {
+      return await EnsureEmulatorBeforeSessionAsync(queue, ct).ConfigureAwait(false);
+    }
+    catch (OperationCanceledException) { throw; }
+    catch (Exception ex) {
+      return new EmulatorStartResult($"emulator instance ('{target}') could not be started: {ex.Message}", null);
+    }
   }
 
   /// <summary>
@@ -1845,6 +1929,8 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
         $"Queue '{queueName}' completed full run: {r.SequencesExecuted} sequence(s) executed{failedNote}{cycleNote}.",
       QueueStopReason.StoppedManually =>
         $"Queue '{queueName}' stopped manually after {r.SequencesExecuted} sequence(s) executed{failedNote}.",
+      QueueStopReason.StoppedByWatchdog =>
+        $"Queue '{queueName}' stopped by the device watchdog after {r.SequencesExecuted} sequence(s) executed{failedNote}.",
       _ =>
         $"Queue '{queueName}' failed: {r.FailureReason ?? "unknown error"}."
     };
@@ -1945,6 +2031,15 @@ internal static partial class QueueExecutionLog {
 
   [LoggerMessage(EventId = 1146, Level = LogLevel.Debug, Message = "Queue {QueueId}: device {Serial} could not be bound again ({Error}).")]
   public static partial void LostSessionBindFailedAgain(ILogger logger, string QueueId, string Serial, string Error);
+
+  [LoggerMessage(EventId = 1147, Level = LogLevel.Warning, Message = "Queue {QueueId}: the emulator start of a watchdog restart failed (attempt {Attempt}/{MaxAttempts}): {Failure}.")]
+  public static partial void WatchdogStartAttemptFailed(ILogger logger, string QueueId, int Attempt, int MaxAttempts, string Failure);
+
+  [LoggerMessage(EventId = 1148, Level = LogLevel.Information, Message = "Queue {QueueId}: the watchdog restart tries the emulator start again in {DelayMs} ms (attempt {NextAttempt}/{MaxAttempts}).")]
+  public static partial void WatchdogStartRetryWait(ILogger logger, string QueueId, int DelayMs, int NextAttempt, int MaxAttempts);
+
+  [LoggerMessage(EventId = 1149, Level = LogLevel.Error, Message = "Queue {QueueId}: the watchdog restart could not start the emulator after {Attempts} attempt(s). The queue stops. The service sends the \"recovery failed\" alert.")]
+  public static partial void WatchdogStartGaveUp(ILogger logger, string QueueId, int Attempts);
 
   // Feature 226: the resume of done work after a service restart.
   [LoggerMessage(EventId = 7310, Level = LogLevel.Information, Message = "Queue {QueueId} resumed from the saved state of {SavedAt:u}: {Restored} entry states and {Bookings} bookings restored.")]

@@ -88,6 +88,15 @@ internal interface IQueueExecutionService {
   /// </summary>
   Task StopAsync(string queueId, CancellationToken ct = default);
 
+  /// <summary>
+  /// Stops the run of the queue for the device watchdog (stop reason <c>StoppedByWatchdog</c>), waits for it to end,
+  /// and starts it again in <see cref="QueueStartMode.WatchdogRestart"/>. Returns the start outcome.
+  /// </summary>
+  Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default);
+
+  /// <summary>True when the queue has a run that still tries to start its emulator.</summary>
+  bool IsStartingEmulator(string queueId);
+
   /// <summary>True iff a run is currently in progress for the queue.</summary>
   bool IsRunning(string queueId);
 

@@ -251,6 +251,7 @@ Status vocabulary:
 | 230 | Game install in the emulator: Google Play wizard with the sign-in wait, install without Google (APKPure) with a certificate check and a risk override, Advanced (package folder, saved sources) | Implemented (the manual checks on a test emulator are pending) |
 | 231 | Game account backups: back up the account files of a game from one LDPlayer emulator and restore them on the same or a different emulator, with a root change on request, an undo of a failed restore, and download and import | Implemented |
 | 234 | When the frame is stale, get a new capture (B-053) | Implemented |
+| 235 | Retry a failed watchdog restart, and give a watchdog stop its own reason (B-054, issue 474) | Implemented |
 | 233 | Read a 9-character countdown by position, and N as 0, in hh:mm:ss-lenient | Implemented |
 | 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented (iterated by 234) |
 | 234 | Emulator management: list, settings, start and stop, create, copy, and delete (with an account backup), recommended settings, one provider contract for emulator types, and a grouped Settings navigation (folder `234-emulator-management`) | Implemented (manual test with a real LDPlayer open) |

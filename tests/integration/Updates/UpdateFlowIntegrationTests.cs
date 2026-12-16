@@ -213,6 +213,8 @@ public sealed class UpdateFlowIntegrationTests : IDisposable {
       StartAsync(queueId, ct);
 
     public Task StopAsync(string queueId, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default) => Task.FromResult(QueueStartOutcome.Started);
+    public bool IsStartingEmulator(string queueId) => false;
     public bool IsRunning(string queueId) => false;
     public LiveScheduleResult ScheduleRelative(string queueId, string sequenceId, TimeSpan offset) => new(LiveScheduleOutcome.NotRunning, default);
     public RunNextResult RunNext(string queueId, string entryId) => new(RunNextOutcome.NotRunning);

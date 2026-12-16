@@ -101,6 +101,13 @@ internal sealed partial class QueueDeviceWatchdogService : BackgroundService {
         continue;
       }
 
+      // A run that still starts its emulator does the recovery already. A restart now would cancel it.
+      if (execution.IsStartingEmulator(queue.Id)) {
+        _strikes.Remove(queue.Id);
+        Log.SkippedWhileStarting(_logger, queue.Id, queue.EmulatorSerial);
+        continue;
+      }
+
       if (await probe.IsResponsiveAsync(queue.EmulatorSerial, ct).ConfigureAwait(false)) {
         _strikes.Remove(queue.Id);
         continue;
@@ -121,10 +128,10 @@ internal sealed partial class QueueDeviceWatchdogService : BackgroundService {
       _lastHeal[queue.Id] = now;
       Log.Healing(_logger, queue.Id, queue.EmulatorSerial);
       try {
-        // Stop first: the run is holding a device claim and a dead session, and the start path
-        // refuses a queue whose device is still claimed.
-        await execution.StopAsync(queue.Id, ct).ConfigureAwait(false);
-        var outcome = await execution.StartAsync(queue.Id, ct).ConfigureAwait(false);
+        // The restart stops the run first (the run holds a device claim and a dead session, and the start
+        // path refuses a queue whose device is still claimed). Then it starts the run in the watchdog mode,
+        // which tries the emulator start again and sends the "recovery failed" alert when all tries fail.
+        var outcome = await execution.RestartForWatchdogAsync(queue.Id, ct).ConfigureAwait(false);
         // Passed as the enum, not ToString(): the generated logger only formats it once it knows the
         // level is enabled (CA1873).
         Log.Healed(_logger, queue.Id, queue.EmulatorSerial, outcome);
@@ -157,5 +164,8 @@ internal sealed partial class QueueDeviceWatchdogService : BackgroundService {
 
     [LoggerMessage(EventId = 7206, Level = LogLevel.Warning, Message = "Queue device watchdog sweep failed.")]
     public static partial void SweepFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 7207, Level = LogLevel.Debug, Message = "Queue {QueueId} device {Serial}: the run still starts its emulator. The watchdog does not restart it.")]
+    public static partial void SkippedWhileStarting(ILogger logger, string queueId, string serial);
   }
 }

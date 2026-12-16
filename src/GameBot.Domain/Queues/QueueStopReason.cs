@@ -25,6 +25,13 @@ namespace GameBot.Domain.Queues {
     /// Here the run was working fine; its <i>content</i> kept failing.
     /// <para>Appended at the end of the enum so existing numeric values are unchanged.</para>
     /// </summary>
-    StoppedByFailurePolicy
+    StoppedByFailurePolicy,
+
+    /// <summary>
+    /// The device watchdog stopped the run to restart it (issue #474). Distinct from <see cref="StoppedManually"/>,
+    /// because no person stopped the run.
+    /// <para>Appended at the end of the enum so existing numeric values are unchanged.</para>
+    /// </summary>
+    StoppedByWatchdog
   }
 }

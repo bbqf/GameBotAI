@@ -157,6 +157,50 @@ public sealed class AppConfig {
   /// </summary>
   public int QueueDeviceWatchdogCooldownMs { get; set; } = 600000;
 
+  /// <summary>Default of <see cref="QueueDeviceWatchdogStartAttempts"/>.</summary>
+  public const int DefaultQueueDeviceWatchdogStartAttempts = 3;
+
+  /// <summary>Largest value of <see cref="QueueDeviceWatchdogStartAttempts"/>.</summary>
+  public const int MaxQueueDeviceWatchdogStartAttempts = 10;
+
+  /// <summary>Default of <see cref="QueueDeviceWatchdogStartRetryDelayMs"/>.</summary>
+  public const int DefaultQueueDeviceWatchdogStartRetryDelayMs = 60000;
+
+  /// <summary>Largest value of <see cref="QueueDeviceWatchdogStartRetryDelayMs"/>.</summary>
+  public const int MaxQueueDeviceWatchdogStartRetryDelayMs = 600000;
+
+  /// <summary>
+  /// How many times a watchdog restart tries the emulator start, the first try included. Maps to
+  /// <c>GAMEBOT_QUEUE_DEVICE_WATCHDOG_START_ATTEMPTS</c>. Default 3. Range 1 to 10.
+  /// </summary>
+  public int QueueDeviceWatchdogStartAttempts { get; set; } = DefaultQueueDeviceWatchdogStartAttempts;
+
+  /// <summary>
+  /// Wait in milliseconds between two tries of the emulator start of a watchdog restart. Maps to
+  /// <c>GAMEBOT_QUEUE_DEVICE_WATCHDOG_START_RETRY_DELAY_MS</c>. Default 60000. Range 0 to 600000.
+  /// </summary>
+  public int QueueDeviceWatchdogStartRetryDelayMs { get; set; } = DefaultQueueDeviceWatchdogStartRetryDelayMs;
+
+  /// <summary>
+  /// Puts a value of <c>GAMEBOT_QUEUE_DEVICE_WATCHDOG_START_ATTEMPTS</c> into the range 1 to 10.
+  /// Null or a value below 1 gives the default 3. A value above 10 gives 10.
+  /// </summary>
+  /// <param name="value">The value from the configuration, or null when it is absent or not a number.</param>
+  public static int NormalizeQueueDeviceWatchdogStartAttempts(int? value) {
+    if (value is not { } v || v < 1) return DefaultQueueDeviceWatchdogStartAttempts;
+    return Math.Min(v, MaxQueueDeviceWatchdogStartAttempts);
+  }
+
+  /// <summary>
+  /// Puts a value of <c>GAMEBOT_QUEUE_DEVICE_WATCHDOG_START_RETRY_DELAY_MS</c> into the range 0 to 600000.
+  /// Null gives the default 60000. A negative value gives 0. A value above 600000 gives 600000.
+  /// </summary>
+  /// <param name="value">The value from the configuration, or null when it is absent or not a number.</param>
+  public static int NormalizeQueueDeviceWatchdogStartRetryDelayMs(int? value) {
+    if (value is not { } v) return DefaultQueueDeviceWatchdogStartRetryDelayMs;
+    return Math.Clamp(v, 0, MaxQueueDeviceWatchdogStartRetryDelayMs);
+  }
+
   /// <summary>
   /// How long to wait, in milliseconds, before re-firing a time-of-day timer entry whose sequence
   /// failed. Maps to <c>GAMEBOT_QUEUE_DAILY_RETRY_DELAY_MS</c>. Default 1800000 (30 minutes).
