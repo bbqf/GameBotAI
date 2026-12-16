@@ -40,6 +40,8 @@ public sealed class UpdateQueueStopperTests {
       return Task.CompletedTask;
     }
 
+    public Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default) => Task.FromResult(QueueStartOutcome.Started);
+    public bool IsStartingEmulator(string queueId) => false;
     public bool IsRunning(string queueId) => Running.Contains(queueId);
 
     public LiveScheduleResult ScheduleRelative(string queueId, string sequenceId, TimeSpan offset) => throw new NotSupportedException();

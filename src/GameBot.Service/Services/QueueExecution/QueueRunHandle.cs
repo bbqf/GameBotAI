@@ -311,6 +311,28 @@ internal sealed class QueueRunHandle {
     lock (_policyLock) { _stopRequestedByPolicy = true; }
   }
 
+  private bool _stopRequestedByWatchdog;
+  private volatile bool _isStartingEmulator;
+
+  /// <summary>
+  /// True when the device watchdog requested the cancel of this run. It lets the terminating handler give the stop
+  /// reason <c>StoppedByWatchdog</c> and not <c>StoppedManually</c>.
+  /// </summary>
+  public bool StopRequestedByWatchdog {
+    get { lock (_policyLock) { return _stopRequestedByWatchdog; } }
+  }
+
+  /// <summary>Records that the device watchdog is about to cancel this run. Set BEFORE the cancel.</summary>
+  public void MarkStopRequestedByWatchdog() {
+    lock (_policyLock) { _stopRequestedByWatchdog = true; }
+  }
+
+  /// <summary>True while the run tries to start its emulator, before it binds a session.</summary>
+  public bool IsStartingEmulator {
+    get => _isStartingEmulator;
+    set => _isStartingEmulator = value;
+  }
+
   /// <summary>When the failure policy paused this run; null when not paused.</summary>
   public DateTimeOffset? PolicyPausedAt {
     get { lock (_policyLock) { return _policyPausedAt; } }

@@ -31,6 +31,8 @@ public sealed class QueueDeviceWatchdogServiceTests {
     public HashSet<string> Running { get; } = new(StringComparer.Ordinal);
     public List<string> Stopped { get; } = new();
     public List<string> Started { get; } = new();
+    public List<string> Restarted { get; } = new();
+    public HashSet<string> Starting { get; } = new(StringComparer.Ordinal);
 
     public Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default) {
       Started.Add(queueId);
@@ -46,6 +48,14 @@ public sealed class QueueDeviceWatchdogServiceTests {
       Running.Remove(queueId);
       return Task.CompletedTask;
     }
+
+    public Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default) {
+      Restarted.Add(queueId);
+      Running.Add(queueId);
+      return Task.FromResult(QueueStartOutcome.Started);
+    }
+
+    public bool IsStartingEmulator(string queueId) => Starting.Contains(queueId);
 
     public bool IsRunning(string queueId) => Running.Contains(queueId);
 
@@ -91,7 +101,7 @@ public sealed class QueueDeviceWatchdogServiceTests {
 
     for (var i = 0; i < 5; i++) await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
 
-    exec.Started.Should().BeEmpty();
+    exec.Restarted.Should().BeEmpty();
     exec.Stopped.Should().BeEmpty();
   }
 
@@ -105,7 +115,7 @@ public sealed class QueueDeviceWatchdogServiceTests {
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
 
-    exec.Started.Should().BeEmpty();
+    exec.Restarted.Should().BeEmpty();
   }
 
   [Fact]
@@ -115,8 +125,9 @@ public sealed class QueueDeviceWatchdogServiceTests {
 
     for (var i = 0; i < 3; i++) await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
 
-    exec.Stopped.Should().ContainSingle().Which.Should().Be("q1");
-    exec.Started.Should().ContainSingle().Which.Should().Be("q1");
+    exec.Restarted.Should().ContainSingle().Which.Should().Be("q1");
+    exec.Stopped.Should().BeEmpty();
+    exec.Started.Should().BeEmpty();
   }
 
   [Fact]
@@ -134,7 +145,7 @@ public sealed class QueueDeviceWatchdogServiceTests {
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
 
-    exec.Started.Should().BeEmpty();
+    exec.Restarted.Should().BeEmpty();
   }
 
   [Fact]
@@ -144,15 +155,15 @@ public sealed class QueueDeviceWatchdogServiceTests {
     probe.Responsive["emulator-5554"] = false;
 
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
-    exec.Started.Should().ContainSingle();
+    exec.Restarted.Should().ContainSingle();
 
     clock.Advance(TimeSpan.FromMinutes(5));
     for (var i = 0; i < 3; i++) await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
-    exec.Started.Should().ContainSingle("the cooldown has not elapsed");
+    exec.Restarted.Should().ContainSingle("the cooldown has not elapsed");
 
     clock.Advance(TimeSpan.FromMinutes(6));
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
-    exec.Started.Should().HaveCount(2);
+    exec.Restarted.Should().HaveCount(2);
   }
 
   [Fact]
@@ -163,7 +174,7 @@ public sealed class QueueDeviceWatchdogServiceTests {
 
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
 
-    exec.Started.Should().BeEmpty();
+    exec.Restarted.Should().BeEmpty();
   }
 
   [Fact]
@@ -174,6 +185,23 @@ public sealed class QueueDeviceWatchdogServiceTests {
 
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
 
-    exec.Started.Should().BeEmpty();
+    exec.Restarted.Should().BeEmpty();
+  }
+
+  [Fact]
+  public async Task DoesNotRestartAQueueWhoseRunStillStartsItsEmulator() {
+    var (svc, probe, exec, queues, _) = Build(strikes: 2);
+    probe.Responsive["emulator-5554"] = false;
+    exec.Starting.Add("q1");
+
+    for (var i = 0; i < 5; i++) await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+    exec.Restarted.Should().BeEmpty();
+
+    // The strikes start again from zero when the run ends its emulator start.
+    exec.Starting.Remove("q1");
+    await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+    exec.Restarted.Should().BeEmpty("one strike is below the limit");
+    await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+    exec.Restarted.Should().ContainSingle();
   }
 }

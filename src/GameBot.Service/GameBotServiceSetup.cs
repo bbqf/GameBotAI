@@ -1,4 +1,4 @@
-﻿using GameBot.Emulator.Session;
+using GameBot.Emulator.Session;
 using GameBot.Service.Middleware;
 using GameBot.Domain.Games;
 using GameBot.Domain.Triggers;
@@ -454,6 +454,13 @@ internal static class GameBotServiceSetup {
     var watchdogCooldownEnv = Environment.GetEnvironmentVariable("GAMEBOT_QUEUE_DEVICE_WATCHDOG_COOLDOWN_MS");
     var watchdogCooldown = int.TryParse(watchdogCooldownEnv, out var wcParsed) && wcParsed >= 0 ? wcParsed : 600000;
 
+    var watchdogStartAttemptsEnv = Environment.GetEnvironmentVariable("GAMEBOT_QUEUE_DEVICE_WATCHDOG_START_ATTEMPTS");
+    var watchdogStartAttempts = GameBot.Domain.Config.AppConfig.NormalizeQueueDeviceWatchdogStartAttempts(
+      int.TryParse(watchdogStartAttemptsEnv, out var wsaParsed) ? wsaParsed : null);
+    var watchdogStartDelayEnv = Environment.GetEnvironmentVariable("GAMEBOT_QUEUE_DEVICE_WATCHDOG_START_RETRY_DELAY_MS");
+    var watchdogStartDelay = GameBot.Domain.Config.AppConfig.NormalizeQueueDeviceWatchdogStartRetryDelayMs(
+      int.TryParse(watchdogStartDelayEnv, out var wsdParsed) ? wsdParsed : null);
+
     var dailyRetryDelayEnv = Environment.GetEnvironmentVariable("GAMEBOT_QUEUE_DAILY_RETRY_DELAY_MS");
     var dailyRetryDelay = int.TryParse(dailyRetryDelayEnv, out var drdParsed) && drdParsed > 0 ? drdParsed : 1800000;
 
@@ -492,6 +499,8 @@ internal static class GameBotServiceSetup {
       QueueDeviceWatchdogIntervalMs = watchdogInterval,
       QueueDeviceWatchdogStrikes = watchdogStrikes,
       QueueDeviceWatchdogCooldownMs = watchdogCooldown,
+      QueueDeviceWatchdogStartAttempts = watchdogStartAttempts,
+      QueueDeviceWatchdogStartRetryDelayMs = watchdogStartDelay,
       QueueDailyRetryDelayMs = dailyRetryDelay,
       QueueDailyRetryMaxAttempts = dailyRetryAttempts,
       QueueResumeFallbackWindowMinutes = resumeWindow,
