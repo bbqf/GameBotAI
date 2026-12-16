@@ -86,6 +86,29 @@ public sealed class LdPlayerEmulatorProviderTests : IDisposable {
   }
 
   [Fact]
+  public async Task AResolutionChangeSetsTheWindowSizeBackToZero() {
+    _runner.Instances.Add((4, "New", false));
+    WriteConfig(4, """{ "statusSettings.playerName": "New" }""");
+    // The fake tool writes the keys like the real tool: the resolution, and -1 for the window size.
+    _runner.OnModify = (index, _) => WriteConfig(index, """
+      {
+          "statusSettings.playerName": "New",
+          "advancedSettings.resolution": { "width": 540, "height": 960 },
+          "advancedSettings.resolutionDpi": 240,
+          "basicSettings.realHeigh": -1,
+          "basicSettings.realWidth": -1,
+          "basicSettings.height": -1,
+          "basicSettings.width": -1
+      }
+      """);
+    var result = await Build().WriteSettingsAsync(4, new EmulatorSettings { Width = 540, Height = 960, Dpi = 240 });
+    result.Success.Should().BeTrue();
+    var text = await File.ReadAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 4));
+    text.Should().NotContain("-1");
+    text.Should().Contain("\"basicSettings.width\": 0").And.Contain("\"basicSettings.realHeigh\": 0");
+  }
+
+  [Fact]
   public async Task ADifferenceAfterTheWriteGivesSettingsNotApplied() {
     _runner.Instances.Add((4, "LDPlayer-4", false));
     WriteConfig(4, LdInstanceSettingsReaderTests.Config);
@@ -164,6 +187,48 @@ public sealed class LdPlayerEmulatorProviderTests : IDisposable {
     _runner.IgnoreRemove = false;
     (await Build().DeleteAsync(2)).Success.Should().BeTrue();
     _runner.Instances.Should().BeEmpty();
+  }
+
+  [Fact]
+  public async Task StopWaitsUntilTheVmProcessHasEnded() {
+    _runner.Instances.Add((4, "LDPlayer-4", true));
+    _runner.VmProcessPollsAfterQuit = 3;
+    (await Build().StopAsync(Ref(4))).Should().BeTrue();
+    _runner.VmProcessPolls[4].Should().Be(0, "the stop ends only when list2 shows no VM process");
+  }
+
+  [Fact]
+  public async Task StopQuitsAnInstanceThatStillBoots() {
+    // Android has not started, so isrunning gives "stop", but the VM process runs.
+    _runner.Instances.Add((4, "LDPlayer-4", false));
+    _runner.VmProcessPolls[4] = 50;
+    (await Build().StopAsync(Ref(4))).Should().BeTrue();
+    _runner.Calls.Should().Contain("quit --index 4");
+  }
+
+  [Fact]
+  public async Task DeleteWaitsForTheVmProcessBeforeTheRemove() {
+    _runner.Instances.Add((4, "LDPlayer-4", false));
+    _runner.VmProcessPolls[4] = 3;
+    (await Build().DeleteAsync(4)).Success.Should().BeTrue();
+    _runner.Instances.Should().BeEmpty();
+    _runner.Calls.Count(c => c.StartsWith("remove", StringComparison.Ordinal)).Should().Be(1);
+  }
+
+  [Fact]
+  public async Task DeleteTriesTheRemoveThreeTimes() {
+    _runner.Instances.Add((4, "LDPlayer-4", false));
+    _runner.IgnoreRemove = true;
+    var result = await Build().DeleteAsync(4);
+    result.Success.Should().BeFalse();
+    result.Detail.Should().Contain("3 attempts");
+    _runner.Calls.Count(c => c.StartsWith("remove", StringComparison.Ordinal)).Should().Be(3);
+  }
+
+  [Fact]
+  public async Task DeleteOfAnInstanceThatDoesNotStopGivesStopFailed() {
+    var provider = new LdPlayerEmulatorProvider(Path.Combine(_folder, "ldconsole.exe"), new StuckRunner(), null, TimeProvider.System, TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(5));
+    (await provider.DeleteAsync(0)).ErrorCode.Should().Be(EmulatorErrorCodes.StopFailed);
   }
 
   [Fact]

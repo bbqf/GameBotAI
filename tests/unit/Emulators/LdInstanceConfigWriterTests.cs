@@ -61,6 +61,31 @@ public sealed class LdInstanceConfigWriterTests : IDisposable {
   }
 
   [Fact]
+  public async Task ResetWindowSizeChangesOnlyNegativeWindowKeys() {
+    // The keys as "ldconsole modify --resolution" writes them.
+    const string config = "{\n    \"basicSettings.realHeigh\": -1,\n    \"basicSettings.realWidth\": -1,\n    \"basicSettings.height\": -1,\n    \"basicSettings.width\": -1,\n    \"basicSettings.left\": -1,\n    \"advancedSettings.resolutionDpi\": 240\n}";
+    await File.WriteAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 4), config);
+    LdInstanceConfigWriter.ResetWindowSize(_folder, 4).Should().BeTrue();
+    var text = await File.ReadAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 4));
+    text.Should().Be(config
+      .Replace("\"basicSettings.realHeigh\": -1", "\"basicSettings.realHeigh\": 0", StringComparison.Ordinal)
+      .Replace("\"basicSettings.realWidth\": -1", "\"basicSettings.realWidth\": 0", StringComparison.Ordinal)
+      .Replace("\"basicSettings.height\": -1", "\"basicSettings.height\": 0", StringComparison.Ordinal)
+      .Replace("\"basicSettings.width\": -1", "\"basicSettings.width\": 0", StringComparison.Ordinal));
+  }
+
+  [Fact]
+  public async Task ResetWindowSizeKeepsAFileWithoutNegativeKeys() {
+    const string config = "{ \"basicSettings.width\": 900, \"basicSettings.fsAutoSize\": 1 }";
+    await File.WriteAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 4), config);
+    LdInstanceConfigWriter.ResetWindowSize(_folder, 4).Should().BeTrue();
+    (await File.ReadAllTextAsync(LdInstanceConfigReader.ConfigPath(_folder, 4))).Should().Be(config);
+    LdInstanceConfigWriter.ResetWindowSize(_folder, 9).Should().BeFalse();
+    LdInstanceConfigWriter.ResetWindowSize("{ damaged").Should().BeNull();
+    LdInstanceConfigWriter.ResetWindowSize("[1]").Should().BeNull();
+  }
+
+  [Fact]
   public async Task AdbDebugStateIsNotKnownForAMissingOrDamagedFile() {
     LdInstanceConfigWriter.IsAdbDebugOn(_folder, 9).Should().BeNull();
     LdInstanceConfigWriter.EnableAdbDebug(_folder, 9).Should().BeFalse();

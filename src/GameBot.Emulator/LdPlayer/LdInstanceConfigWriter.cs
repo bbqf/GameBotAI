@@ -21,6 +21,13 @@ public static class LdInstanceConfigWriter {
   /// </summary>
   public const string AdbDebugKey = "basicSettings.adbDebug";
 
+  /// <summary>
+  /// The keys of the player window size. <c>ldconsole modify --resolution</c> writes -1 into them (LDPlayer 9). Instances
+  /// that work have 0 (size from the resolution). With -1, a new instance opened a borderless window with a wrong size,
+  /// and Android did not finish its start.
+  /// </summary>
+  public static readonly IReadOnlyList<string> WindowSizeKeys = ["basicSettings.width", "basicSettings.height", "basicSettings.realWidth", "basicSettings.realHeigh"];
+
   private static readonly JsonDocumentOptions ParseOptions = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
 
   /// <summary>Changes <c>basicSettings.fps</c> in the configuration file of an instance.</summary>
@@ -35,6 +42,52 @@ public static class LdInstanceConfigWriter {
   /// <param name="index">The LDPlayer index.</param>
   /// <returns>True when the file has the value 1. False when the file is missing, damaged, or locked.</returns>
   public static bool EnableAdbDebug(string ldPlayerFolder, int index) => WriteInt(ldPlayerFolder, index, AdbDebugKey, 1);
+
+  /// <summary>Sets each window size key that has a value below 0 to 0. Keys that are missing or 0 or more stay.</summary>
+  /// <param name="ldPlayerFolder">The folder of <c>ldconsole.exe</c>.</param>
+  /// <param name="index">The LDPlayer index.</param>
+  /// <returns>True when no key has a value below 0 after the call. False when the file is missing, damaged, or locked.</returns>
+  public static bool ResetWindowSize(string ldPlayerFolder, int index) {
+    var path = LdInstanceConfigReader.ConfigPath(ldPlayerFolder, index);
+    try {
+      if (!File.Exists(path)) return false;
+      var text = File.ReadAllText(path);
+      var updated = ResetWindowSize(text);
+      if (updated is null) return false;
+      if (updated != text) {
+        var temp = path + ".gamebot.tmp";
+        File.WriteAllText(temp, updated);
+        File.Move(temp, path, overwrite: true);
+      }
+      return true;
+    }
+    catch (IOException) {
+      return false;
+    }
+    catch (UnauthorizedAccessException) {
+      return false;
+    }
+  }
+
+  /// <summary>Sets each window size key with a value below 0 to 0 in the text of a configuration file.</summary>
+  /// <param name="json">The file text.</param>
+  /// <returns>The new text, or null when the text is not a JSON object.</returns>
+  public static string? ResetWindowSize(string json) {
+    try {
+      if (JsonNode.Parse(json, documentOptions: ParseOptions) is not JsonObject obj) return null;
+      var text = json;
+      foreach (var key in WindowSizeKeys) {
+        if (obj[key] is JsonValue value && value.TryGetValue<int>(out var number) && number < 0) {
+          text = ChangeInt(text, key, 0);
+          if (text is null) return null;
+        }
+      }
+      return text;
+    }
+    catch (JsonException) {
+      return null;
+    }
+  }
 
   /// <summary>Tells if ADB debugging is on in the configuration file of an instance.</summary>
   /// <param name="ldPlayerFolder">The folder of <c>ldconsole.exe</c>.</param>
