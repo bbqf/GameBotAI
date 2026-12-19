@@ -1399,8 +1399,10 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       ParameterScope queueScope,
       QueueStartMode mode) {
     var result = QueueResumeStateMapper.Restore(state, schedule, handle, entryScope, queueScope);
-    QueueExecutionLog.ResumeFromState(_logger, queue.Id, mode.ToString(), state.SavedAt, result.RestoredEntryKeys.Count, result.RestoredBookings);
-    foreach (var item in result.Dropped) QueueExecutionLog.ResumeItemDropped(_logger, queue.Id, mode.ToString(), item.Item, item.Id, item.Reason);
+    var modeText = mode.ToString();
+    var restoredCount = result.RestoredEntryKeys.Count;
+    QueueExecutionLog.ResumeFromState(_logger, queue.Id, modeText, state.SavedAt, restoredCount, result.RestoredBookings);
+    foreach (var item in result.Dropped) QueueExecutionLog.ResumeItemDropped(_logger, queue.Id, modeText, item.Item, item.Id, item.Reason);
     LogSkippedEntries(queue.Id, schedule, result.RestoredEntryKeys, "saved state", mode);
   }
 
@@ -1434,6 +1436,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   private void LogSkippedEntries(string queueId, QueueRunSchedule schedule, IReadOnlyList<string> keys, string reason, QueueStartMode mode) {
     var plan = schedule.Plan;
     var now = _timeProvider.GetLocalNow();
+    var modeText = mode.ToString();
     foreach (var key in keys) {
       var index = plan.IndexOfKey(key);
       if (index < 0) continue;
@@ -1446,7 +1449,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       else if (!IsDoneRelativeOrOncePerRun(schedule, entry, index)) {
         continue;
       }
-      QueueExecutionLog.ResumeEntryDone(_logger, queueId, mode.ToString(), key, entry.SequenceId, reason, nextDue);
+      QueueExecutionLog.ResumeEntryDone(_logger, queueId, modeText, key, entry.SequenceId, reason, nextDue);
     }
   }
 
