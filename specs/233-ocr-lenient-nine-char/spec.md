@@ -2,7 +2,7 @@
 
 **Feature Branch**: `233-ocr-lenient-nine-char`
 **Created**: 2026-12-15
-**Status**: Implemented
+**Status**: Implemented (iterated by 236)
 **Input**: GitHub issue #463, "FR-052: hh:mm:ss-lenient: read a 9-character countdown by position, and O as 0". Closes #463. Follow-up to FR-049 (feature 220-ocr-positional-countdown, #444). Related features: 219-ocr-colon-tolerant-countdown (#442), 221-ocr-hhmm-lenient-countdown (#447), 227-fix-lenient-ocr-whitespace (#454).
 
 ## Background

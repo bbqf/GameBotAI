@@ -252,7 +252,7 @@ Status vocabulary:
 | 231 | Game account backups: back up the account files of a game from one LDPlayer emulator and restore them on the same or a different emulator, with a root change on request, an undo of a failed restore, and download and import | Implemented |
 | 234 | When the frame is stale, get a new capture (B-053) | Implemented |
 | 235 | Retry a failed watchdog restart, and give a watchdog stop its own reason (B-054, issue 474) | Implemented |
-| 233 | Read a 9-character countdown by position, and N as 0, in hh:mm:ss-lenient | Implemented |
+| 233 | Read a 9-character countdown by position, and N as 0, in hh:mm:ss-lenient | Implemented (iterated by 236) |
 | 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented (iterated by 234) |
 | 234 | Emulator management: list, settings, start and stop, create, copy, and delete (with an account backup), recommended settings, one provider contract for emulator types, and a grouped Settings navigation (folder `234-emulator-management`) | Implemented (manual test with a real LDPlayer open) |
 | 204 | Monitoring area on the shared UI components | Implemented |
@@ -264,6 +264,7 @@ Status vocabulary:
 | 210 | Queue detail and edit pages on the shared UI components (desktop and phone) | Implemented |
 | 211 | Fields of the step side panels on the shared UI components | Implemented |
 | 212 | Settings pages (Execution logs, Configuration, Gamepacks, Update, Execution) on the shared UI components | Implemented |
+| 236 | Read O as 0 and I as 1 at a digit position in hh:mm:ss-lenient | Implemented |
 
 ## Numbering notes
 

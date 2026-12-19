@@ -8,6 +8,7 @@ internal static class OcrParserDescriptions {
   internal const string ParserField =
     "A parser name: hh:mm:ss or hh:mm:ss-lenient. The name is not case-sensitive. "
     + "hh:mm:ss-lenient first removes all white space. "
+    + "It reads O and o as 0, and I, l and | as 1 (OIE22E26 gives 01:22:26). "
     + "Then it removes one character that is not a letter or a digit at each end. "
     + "Then 8 characters in the form HH?MM?SS, where ? is any character, give HH:MM:SS. "
     + "A digit before HH:MM:SS is ignored. "
