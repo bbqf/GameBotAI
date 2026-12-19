@@ -17,6 +17,12 @@ public sealed class CooldownDurationParserTests {
   }
 
   [Fact]
+  public void DoesNotReadTheLenientLetterForm() {
+    // Feature 236: only the lenient parser reads the form HH?MM?SS.
+    CooldownDurationParser.TryParse("OIE22E26", out _).Should().BeFalse();
+  }
+
+  [Fact]
   public void ParsesHhMmSs() {
     CooldownDurationParser.TryParse("00:05:42", out var value).Should().BeTrue();
     value.Should().Be(new TimeSpan(0, 5, 42));

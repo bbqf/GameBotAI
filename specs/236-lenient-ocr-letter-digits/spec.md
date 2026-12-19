@@ -2,7 +2,7 @@
 
 **Feature Branch**: `236-lenient-ocr-letter-digits`
 **Created**: 2026-12-19
-**Status**: Draft
+**Status**: Implemented
 **Input**: GitHub issue #480, "FR-053: hh:mm:ss-lenient: read O as 0 and I as 1 in a digit position". Closes #480. Follow-up to FR-052 (feature 233-ocr-lenient-nine-char, #463) and FR-049 (feature 220-ocr-positional-countdown, #444). Related features: 219-ocr-colon-tolerant-countdown (#442), 221-ocr-hhmm-lenient-countdown (#447), 227-fix-lenient-ocr-whitespace (#454).
 
 ## Background

@@ -178,6 +178,7 @@ public sealed class OcrOffsetResolverTests {
   [InlineData("701: 24:48", 1, 24, 48)]
   [InlineData("007227317", 0, 22, 31)]
   [InlineData("ON207:41", 0, 7, 41)]
+  [InlineData("OIE22E26", 1, 22, 26)]
   public void LenientParserReadsMisreadColons(string text, int hours, int minutes, int seconds) {
     var res = Resolver(new FakeFrameSource(), new FakeOcr(text))
       .Resolve("sess", Spec(parser: "hh:mm:ss-lenient"));

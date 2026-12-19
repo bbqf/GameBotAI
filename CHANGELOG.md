@@ -42,6 +42,8 @@ All notable changes to this project will be documented in this file.
   - **Version**: the patch version is now 1.13.3.
 
 ### Changed
+- OCR: the parser `hh:mm:ss-lenient` reads `O` and `o` as `0`, and `I`, `l`, and `|` as `1`, at each digit position of the 8-character rule and of the 9-character windows (`OIE22E26` gives 01:22:26). The parser did this before; the rule is now in the API description and the docs, and tests lock it. Other letters, for example `D`, `n`, `Q`, `E`, and `S`, stay letters, so `OIE2DE22` and `(Onm22m49` stay unread (feature 236, issue 480).
+  - **Version**: the patch version is now 1.13.14.
 - The service uses much less memory when it is idle. Before this change, an installed service with 100,000 execution logs used about 4.4 GB of private memory after 2 days with no work.
   - **Change**: the execution log store keeps only a small summary of each log in memory (about 350 bytes) and reads the full log from disk when the page, a subtree, or a detail needs it. The standard log store does not copy its full list on each write. The service uses the workstation garbage collector.
   - **Change**: the background screen capture of a session pauses after 60 s with no frame request and no sequence run. A sequence run, an open step-through, or a frame request starts it again. The first frame after a pause has a short delay. The setting `GAMEBOT_CAPTURE_IDLE_STOP_SECONDS` sets the idle time (default 60, 0 turns the pause off).

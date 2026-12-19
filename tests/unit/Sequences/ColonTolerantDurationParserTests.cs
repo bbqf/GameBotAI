@@ -6,8 +6,38 @@ using Xunit;
 
 namespace GameBot.UnitTests.Sequences;
 
-/// <summary>Issues #442, #444, #447, #454, and #463: the rules of the hh:mm:ss-lenient parser.</summary>
+/// <summary>Issues #442, #444, #447, #454, #463, and #480: the rules of the hh:mm:ss-lenient parser.</summary>
 public sealed class ColonTolerantDurationParserTests {
+  [Theory]
+  [InlineData("OIE22E26", 1, 22, 26)]
+  [InlineData("o1:22:26", 1, 22, 26)]
+  [InlineData("0l:22:26", 1, 22, 26)]
+  [InlineData("|0E22E26", 10, 22, 26)]
+  [InlineData("01E2OE26", 1, 20, 26)]
+  [InlineData("01E22EI6", 1, 22, 16)]
+  [InlineData("01O22O26", 1, 22, 26)]
+  public void ReadsLetterDigitsAtADigitPosition(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Theory]
+  [InlineData("OO7227317", 0, 22, 31)]
+  [InlineData("7OO72273I", 0, 22, 31)]
+  public void ReadsLetterDigitsInANineCharacterWindow(string text, int hours, int minutes, int seconds) {
+    ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
+    value.Should().Be(new TimeSpan(hours, minutes, seconds));
+  }
+
+  [Theory]
+  [InlineData("OIE2DE22")]
+  [InlineData("(Onm22m49")]
+  [InlineData("OIEQNES6")]
+  [InlineData("OIE2nEISo")]
+  public void GivesNoValueForTheGarbledToDoReads(string text) {
+    ColonTolerantDurationParser.TryParse(text, out _).Should().BeFalse();
+  }
+
   [Theory]
   [InlineData("00721720)", 0, 21, 20)]
   [InlineData("(00722700)", 0, 22, 0)]
@@ -240,6 +270,7 @@ public sealed class ColonTolerantDurationParserTests {
   [InlineData("mmO300:26", 3, 0, 26)]
   [InlineData("03200: 27", 3, 0, 27)]
   [InlineData("2158: 20", 21, 58, 20)]
+  [InlineData("(00700513)", 0, 0, 13)]
   public void KeepsTheValuesOfTheDocExamples(string text, int hours, int minutes, int seconds) {
     ColonTolerantDurationParser.TryParse(text, out var value).Should().BeTrue();
     value.Should().Be(new TimeSpan(hours, minutes, seconds));

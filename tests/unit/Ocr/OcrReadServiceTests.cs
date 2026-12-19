@@ -310,6 +310,15 @@ public sealed class OcrReadServiceTests {
   }
 
   [Fact]
+  public void LenientParseReadsLetterDigits() {
+    var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("OIE22E26")).Read(Req(parser: "hh:mm:ss-lenient"));
+
+    outcome.Response!.Text.Should().Be("OIE22E26");
+    outcome.Response.Parsed!.Value.Should().Be("01:22:26");
+    outcome.Response.Parsed.TotalSeconds.Should().Be(4946);
+  }
+
+  [Fact]
   public void LenientParseFailureGivesReason() {
     var outcome = Service(OneSession(), new FakeFrames(), new FakeOcr("00799700")).Read(Req(parser: "hh:mm:ss-lenient"));
 

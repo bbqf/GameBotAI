@@ -191,6 +191,14 @@ public sealed class OcrTextConditionReaderTests {
   }
 
   [Fact]
+  public async Task TheLenientParserReadsLetterDigits() {
+    var result = await ReadAsync(Condition(parser: "hh:mm:ss-lenient"), new FakeFrames(), new FakeOcr("OIE22E26"));
+
+    result.FailureReason.Should().BeNull();
+    result.Parsed.Should().Be("01:22:26");
+  }
+
+  [Fact]
   public async Task TheDefaultParserDoesNotReadMisreadColons() {
     var result = await ReadAsync(Condition(parser: "hh:mm:ss"), new FakeFrames(), new FakeOcr("00721720)"));
 

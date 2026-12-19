@@ -5,7 +5,8 @@ namespace GameBot.Domain.Commands.SelfReschedule;
 /// <summary>
 /// Pure helper that reads a countdown from damaged OCR text. It removes all white space (also inside
 /// the text, so <c>701: 24:27</c> gives 01:24:27), applies the
-/// letter-to-digit corrections, and removes one character that is not a letter or a digit at each end.
+/// letter fix (<c>O</c> and <c>o</c> to 0; <c>I</c>, <c>l</c>, and <c>|</c> to 1, also at each digit position of the
+/// positional rules, so <c>OIE22E26</c> gives 01:22:26), and removes one character that is not a letter or a digit at each end.
 /// Then 8 characters in the form HH?MM?SS, where ? is any character, give HH:MM:SS. Minutes and
 /// seconds must be 59 or less. A digit before a form HH:MM:SS with real colons is ignored.
 /// Then 3 or 4 digits, one separator, and 2 digits (after the first digit) give H?HMM:SS.
