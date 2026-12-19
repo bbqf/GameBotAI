@@ -564,4 +564,162 @@ public sealed partial class QueueExecutionServiceTests {
     log.Entries.Should().Contain(e => e.EventId == 7313);
     log.Entries.Where(e => e.EventId == 7311).Should().ContainSingle().Which.Message.Should().Contain("run record");
   }
+
+  // ── Feature 237: a watchdog restart keeps and reads the resume state ──────
+
+  [Fact]
+  public async Task WatchdogRestart_DoesNotRunAgainAOncePerRunEntryThatIsDone() {
+    var clock = new FakeTimeProvider(At(6));
+    var h = new Harness(clock);
+    AddQueueWithEntries(h, "q1", new[] { OnceEntry("A"), RelEntry("R", TimeSpan.FromHours(20)) });
+    var store = new InMemoryResumeStateStore();
+    using var life = new FakeLifetime();
+    var service = ResumeService(h, store, life);
+
+    await service.StartAsync("q1");
+    await WaitForAsync(() => h.Sequences.Executed.Contains("A"));
+    await WaitForAsync(() => store.Get("q1")?.Entries.Any(e => e.Key == "A" && e.OncePerRunDoneThisCycle) == true);
+    h.Sequences.Executed.Clear();
+    int opsBefore;
+    lock (store.Ops) opsBefore = store.Ops.Count;
+
+    await service.RestartForWatchdogAsync("q1");
+    await SettleAsync();
+
+    h.Sequences.Executed.Should().BeEmpty("A is done and the restart reads the saved state");
+    store.Get("q1").Should().NotBeNull();
+    lock (store.Ops) store.Ops.Skip(opsBefore).Should().Contain("load").And.NotContain("delete");
+    await service.StopAsync("q1");
+  }
+
+  [Fact]
+  public async Task WatchdogRestart_DoesNotFireATimeOfDayEntryThatFiredToday() {
+    var clock = new FakeTimeProvider(At(8, 5));
+    var h = new Harness(clock);
+    AddQueueWithEntries(h, "q1", new[] { TodEntry("T", 8) }, cycle: true);
+    var store = new InMemoryResumeStateStore();
+    using var life = new FakeLifetime();
+    var service = ResumeService(h, store, life);
+
+    await service.StartAsync("q1");
+    await WaitForAsync(() => h.Sequences.Executed.Contains("T"));
+    await WaitForAsync(() => store.Get("q1")?.Entries.Any(e => e.TimeOfDayFiredOn is not null) == true);
+    h.Sequences.Executed.Clear();
+
+    await service.RestartForWatchdogAsync("q1");
+    await SettleAsync();
+
+    h.Sequences.Executed.Should().BeEmpty("the entry fired today");
+    h.Registry.TryGet("q1", out var handle).Should().BeTrue();
+    handle.Schedule!.ComputeNextDue(handle, clock.GetLocalNow()).Should().Be(At(8, 0, day: 8));
+    await service.StopAsync("q1");
+  }
+
+  [Fact]
+  public async Task WatchdogRestart_KeepsABookingAndTheRelativeTimerAnchor() {
+    var clock = new FakeTimeProvider(At(6));
+    var h = new Harness(clock);
+    AddQueueWithEntries(h, "q1", new[] { RelEntry("R", TimeSpan.FromHours(20)) });
+    var store = new InMemoryResumeStateStore();
+    using var life = new FakeLifetime();
+    var service = ResumeService(h, store, life);
+
+    await service.StartAsync("q1");
+    await WaitForAsync(() => h.Registry.TryGet("q1", out var hd) && hd.Schedule is not null);
+    h.Coordinator.ScheduleSelf("q1", "S", SelfRescheduleOption.Timer, new TimeOnly(14, 0), null)
+      .Outcome.Should().Be(SelfRescheduleOutcome.Scheduled);
+    await WaitForAsync(() => store.Get("q1")?.TimerFirings.Any(b => b.SequenceId == "S") == true);
+
+    clock.Advance(TimeSpan.FromHours(1));
+    await service.RestartForWatchdogAsync("q1");
+    await SettleAsync();
+
+    h.Registry.TryGet("q1", out var handle).Should().BeTrue();
+    handle.Schedule!.ComputeNextDue(handle, clock.GetLocalNow()).Should().Be(At(14), "the booking is kept");
+    h.Sequences.Executed.Should().BeEmpty();
+    await service.StopAsync("q1");
+  }
+
+  [Fact]
+  public async Task WatchdogRestart_WithNoUsableStateUsesTheRunRecords() {
+    var clock = new FakeTimeProvider(At(6));
+    var h = new Harness(clock);
+    AddQueueWithEntries(h, "q1", new[] { RelEntry("R", TimeSpan.FromHours(20)) });
+    var store = new InMemoryResumeStateStore();
+    var log = new ResumeLogCapture();
+    using var life = new FakeLifetime();
+    var service = ResumeService(h, store, life, logger: log);
+
+    await service.StartAsync("q1");
+    await WaitForAsync(() => store.Get("q1") is not null);
+    store.ForcedProblem = "damaged";
+
+    await service.RestartForWatchdogAsync("q1");
+    await SettleAsync();
+
+    log.Entries.Should().Contain(e => e.EventId == 7312 && e.Message.Contains("(WatchdogRestart)", StringComparison.Ordinal));
+    await service.StopAsync("q1");
+  }
+
+  [Fact]
+  public async Task WatchdogStop_SavesLastAndKeepsTheFile() {
+    var clock = new FakeTimeProvider(At(6));
+    var h = new Harness(clock);
+    AddQueueWithEntries(h, "q1", new[] { RelEntry("R", TimeSpan.FromHours(20)) });
+    var store = new InMemoryResumeStateStore();
+    using var life = new FakeLifetime();
+    var service = ResumeService(h, store, life);
+
+    await service.StartAsync("q1");
+    await WaitForAsync(() => store.Get("q1") is not null);
+    lock (store.Ops) store.Ops.Clear();
+
+    await service.RestartForWatchdogAsync("q1");
+    await SettleAsync();
+
+    string[] ops;
+    lock (store.Ops) ops = store.Ops.ToArray();
+    var firstLoad = Array.IndexOf(ops, "load");
+    firstLoad.Should().BeGreaterThan(0);
+    ops.Take(firstLoad).Should().Contain("save").And.NotContain("delete");
+    await service.StopAsync("q1");
+  }
+
+  [Fact]
+  public async Task WatchdogRestart_WhenTheNewStartDoesNotOccurKeepsTheFile() {
+    var clock = new FakeTimeProvider(At(6));
+    var h = new Harness(clock);
+    AddQueueWithEntries(h, "q1", new[] { RelEntry("R", TimeSpan.FromHours(20)) });
+    var store = new InMemoryResumeStateStore();
+    using var life = new FakeLifetime();
+    var service = ResumeService(h, store, life);
+
+    await service.StartAsync("q1");
+    await WaitForAsync(() => store.Get("q1") is not null);
+    await h.Queues.DeleteAsync("q1");
+    lock (store.Ops) store.Ops.Clear();
+
+    var outcome = await service.RestartForWatchdogAsync("q1");
+    await SettleAsync();
+
+    outcome.Should().Be(QueueStartOutcome.NotFound);
+    store.Get("q1").Should().NotBeNull();
+    lock (store.Ops) store.Ops.Should().NotContain("delete");
+  }
+
+  [Fact]
+  public async Task StopByThePerson_DeletesTheFile() {
+    var clock = new FakeTimeProvider(At(6));
+    var h = new Harness(clock);
+    AddQueueWithEntries(h, "q1", new[] { RelEntry("R", TimeSpan.FromHours(20)) });
+    var store = new InMemoryResumeStateStore();
+    using var life = new FakeLifetime();
+    var service = ResumeService(h, store, life);
+
+    await service.StartAsync("q1");
+    await WaitForAsync(() => store.Get("q1") is not null);
+    await service.StopAsync("q1");
+
+    store.Get("q1").Should().BeNull("a stop by a person ends the run for good");
+  }
 }

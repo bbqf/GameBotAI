@@ -50,6 +50,7 @@ public sealed class QueueRunNextApiContractTests : IDisposable {
     public Task<QueueStartOutcome> StartAsync(string queueId, CancellationToken ct = default) => Task.FromResult(QueueStartOutcome.NotFound);
     public Task<QueueStartOutcome> StartAsync(string queueId, QueueStartMode mode, CancellationToken ct = default) => Task.FromResult(QueueStartOutcome.NotFound);
     public Task StopAsync(string queueId, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<IReadOnlyList<string>> StopAllForShutdownAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
     public Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default) => Task.FromResult(QueueStartOutcome.Started);
     public bool IsStartingEmulator(string queueId) => false;
     public bool IsRunning(string queueId) => false;

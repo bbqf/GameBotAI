@@ -347,6 +347,26 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     return await StartAsync(queueId, QueueStartMode.WatchdogRestart, ct).ConfigureAwait(false);
   }
 
+  public async Task<IReadOnlyList<string>> StopAllForShutdownAsync(CancellationToken ct) {
+    var handles = _registry.Snapshot();
+    if (handles.Count == 0) return Array.Empty<string>();
+    foreach (var handle in handles) {
+      try { await handle.Cts.CancelAsync().ConfigureAwait(false); }
+      catch (ObjectDisposedException) { /* the run ended and disposed its CTS */ }
+    }
+    var tasks = handles.Select(static async h => {
+      try { await h.RunTask.ConfigureAwait(false); }
+      catch { /* run faults are recorded by the run itself */ }
+    }).ToArray();
+    try {
+      await Task.WhenAll(tasks).WaitAsync(ct).ConfigureAwait(false);
+      return Array.Empty<string>();
+    }
+    catch (OperationCanceledException) {
+      return handles.Where(h => !h.RunTask.IsCompleted).Select(h => h.QueueId).ToList();
+    }
+  }
+
   public bool IsStartingEmulator(string queueId) =>
     _registry.TryGet(queueId, out var handle) && handle.IsStartingEmulator;
 
@@ -649,8 +669,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             }
 
             // Feature 226 (FR-007b): a manual start does not read the saved state. It deletes the old file first, so a crash
-            // before the first save of this run cannot restore the state of an older run.
-            if (mode != QueueStartMode.Resume && _resumeState is not null) {
+            // before the first save of this run cannot restore the state of an older run. A watchdog restart reads the saved
+            // state as a resume does (feature 237), so it keeps the file.
+            if (!ReadsSavedState(mode) && _resumeState is not null) {
               await DeleteResumeStateAsync(queue.Id).ConfigureAwait(false);
             }
 
@@ -701,7 +722,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             // run's real remaining plan rather than an idealized one (feature 072/073 fix).
             // Feature 226: a resume reads the saved state first. The run anchor of the relative-offset timers is the saved
             // value, so a timer that fired before the restart does not fire again (FR-007c).
-            var (savedState, resumeProblem) = mode == QueueStartMode.Resume && _resumeState is not null
+            var (savedState, resumeProblem) = ReadsSavedState(mode) && _resumeState is not null
               ? await LoadResumeStateAsync(queue.Id, template.Id).ConfigureAwait(false)
               : (null, null);
             var runStartedAt = savedState?.RunStartedAt ?? _timeProvider.GetLocalNow();
@@ -710,9 +731,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             handle.Schedule = schedule;
             foreach (var ranAtStart in atStartRan) schedule.MarkEntryRan(ranAtStart);
             if (_resumeState is not null) {
-              if (mode == QueueStartMode.Resume) {
-                if (savedState is not null) RestoreFromSavedState(queue, savedState, schedule, handle, EntryScope, queueScope);
-                else await ApplyResumeFallbackAsync(queue, resumeProblem ?? "missing", schedule).ConfigureAwait(false);
+              if (ReadsSavedState(mode)) {
+                if (savedState is not null) RestoreFromSavedState(queue, savedState, schedule, handle, EntryScope, queueScope, mode);
+                else await ApplyResumeFallbackAsync(queue, resumeProblem ?? "missing", schedule, mode).ConfigureAwait(false);
                 // A pass that was in progress goes on with the entries that are not done (research of feature 226, plan step 6).
                 oncePerRunPassHeld = schedule.IsPartialOncePerRunPass();
               }
@@ -1120,7 +1141,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       catch (Exception ex) { QueueExecutionLog.FinalizeFailed(_logger, queue.Id, ex); }
 
       _runtime.SetStatus(queue.Id, QueueExecutionStatus.Stopped);
-      await FinishResumeStateAsync(queue.Id, resumeWriter).ConfigureAwait(false);
+      await FinishResumeStateAsync(queue.Id, resumeWriter, reason).ConfigureAwait(false);
       await ForgetRunningUnlessShuttingDownAsync(queue.Id).ConfigureAwait(false);
       _registry.Remove(queue.Id, out _);
       // Feature 079 (FR-011): the device becomes claimable again however this run ended — completed,
@@ -1375,32 +1396,34 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       QueueRunSchedule schedule,
       QueueRunHandle handle,
       Func<QueueTemplateEntry, ParameterScope> entryScope,
-      ParameterScope queueScope) {
+      ParameterScope queueScope,
+      QueueStartMode mode) {
     var result = QueueResumeStateMapper.Restore(state, schedule, handle, entryScope, queueScope);
-    QueueExecutionLog.ResumeFromState(_logger, queue.Id, state.SavedAt, result.RestoredEntryKeys.Count, result.RestoredBookings);
-    foreach (var item in result.Dropped) QueueExecutionLog.ResumeItemDropped(_logger, queue.Id, item.Item, item.Id, item.Reason);
-    LogSkippedEntries(queue.Id, schedule, result.RestoredEntryKeys, "saved state");
+    QueueExecutionLog.ResumeFromState(_logger, queue.Id, mode.ToString(), state.SavedAt, result.RestoredEntryKeys.Count, result.RestoredBookings);
+    foreach (var item in result.Dropped) QueueExecutionLog.ResumeItemDropped(_logger, queue.Id, mode.ToString(), item.Item, item.Id, item.Reason);
+    LogSkippedEntries(queue.Id, schedule, result.RestoredEntryKeys, "saved state", mode);
   }
 
   /// <summary>
   /// The fallback of a resume (feature 226): the saved state is not usable, so the run records decide which work is
   /// done. When the run records cannot be read, the run does the full catch-up.
   /// </summary>
-  private async Task ApplyResumeFallbackAsync(ExecutionQueue queue, string problem, QueueRunSchedule schedule) {
-    QueueExecutionLog.ResumeStateNotUsable(_logger, queue.Id, problem);
+  private async Task ApplyResumeFallbackAsync(ExecutionQueue queue, string problem, QueueRunSchedule schedule, QueueStartMode mode) {
+    var modeText = mode.ToString();
+    QueueExecutionLog.ResumeStateNotUsable(_logger, queue.Id, modeText, problem);
     if (_runStatistics is null) return;
     IReadOnlyDictionary<string, SequenceRunStatistics> stats;
     try {
       stats = await _runStatistics.GetForQueueAsync(queue.Id, CancellationToken.None).ConfigureAwait(false);
     }
     catch (Exception ex) {
-      QueueExecutionLog.ResumeRunRecordsUnreadable(_logger, queue.Id, ex);
+      QueueExecutionLog.ResumeRunRecordsUnreadable(_logger, queue.Id, modeText, ex);
       return;
     }
     var window = TimeSpan.FromMinutes(Math.Clamp(_config.QueueResumeFallbackWindowMinutes, 0, GameBot.Domain.Config.AppConfig.MaxQueueResumeFallbackWindowMinutes));
     var result = ResumeFallbackPlanner.Apply(schedule, stats, _timeProvider.GetLocalNow(), window, queue.CycleExecution);
-    QueueExecutionLog.ResumeFallbackMarked(_logger, queue.Id, result.Marked.Count);
-    LogSkippedEntries(queue.Id, schedule, result.Marked.Select(m => m.Key).ToList(), "run record");
+    QueueExecutionLog.ResumeFallbackMarked(_logger, queue.Id, modeText, result.Marked.Count);
+    LogSkippedEntries(queue.Id, schedule, result.Marked.Select(m => m.Key).ToList(), "run record", mode);
   }
 
   /// <summary>
@@ -1408,7 +1431,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   /// time-of-day entry that fired today, a relative-offset entry that fired, and a once-per-run entry that is done
   /// are skipped entries.
   /// </summary>
-  private void LogSkippedEntries(string queueId, QueueRunSchedule schedule, IReadOnlyList<string> keys, string reason) {
+  private void LogSkippedEntries(string queueId, QueueRunSchedule schedule, IReadOnlyList<string> keys, string reason, QueueStartMode mode) {
     var plan = schedule.Plan;
     var now = _timeProvider.GetLocalNow();
     foreach (var key in keys) {
@@ -1423,7 +1446,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       else if (!IsDoneRelativeOrOncePerRun(schedule, entry, index)) {
         continue;
       }
-      QueueExecutionLog.ResumeEntryDone(_logger, queueId, key, entry.SequenceId, reason, nextDue);
+      QueueExecutionLog.ResumeEntryDone(_logger, queueId, mode.ToString(), key, entry.SequenceId, reason, nextDue);
     }
   }
 
@@ -1454,14 +1477,18 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     }
   }
 
+  /// <summary>Tells if a start mode reads the saved resume state (feature 237): a resume and a watchdog restart do.</summary>
+  private static bool ReadsSavedState(QueueStartMode mode) => mode is QueueStartMode.Resume or QueueStartMode.WatchdogRestart;
+
   /// <summary>
-  /// The end of the resume state of a run (feature 226). When the host stops, the writer saves one last time and the
+  /// The end of the resume state of a run (feature 226). When the host stops or the watchdog stops the run, the writer saves one last time and the
   /// file stays for the next start. When the host does not stop, the run is over for good, so the file is deleted.
   /// Never throws.
   /// </summary>
-  private async Task FinishResumeStateAsync(string queueId, QueueResumeStateWriter? writer) {
+  private async Task FinishResumeStateAsync(string queueId, QueueResumeStateWriter? writer, QueueStopReason reason) {
     if (_resumeState is null) return;
-    var stopping = _appStopping.IsCancellationRequested;
+    // Feature 237: a watchdog stop keeps the file too, because the restart reads it.
+    var stopping = _appStopping.IsCancellationRequested || reason == QueueStopReason.StoppedByWatchdog;
     try {
       if (writer is not null) {
         await writer.FinishAsync(saveLast: stopping).ConfigureAwait(false);
@@ -2042,24 +2069,24 @@ internal static partial class QueueExecutionLog {
   public static partial void WatchdogStartGaveUp(ILogger logger, string QueueId, int Attempts);
 
   // Feature 226: the resume of done work after a service restart.
-  [LoggerMessage(EventId = 7310, Level = LogLevel.Information, Message = "Queue {QueueId} resumed from the saved state of {SavedAt:u}: {Restored} entry states and {Bookings} bookings restored.")]
-  public static partial void ResumeFromState(ILogger logger, string QueueId, DateTimeOffset SavedAt, int Restored, int Bookings);
+  [LoggerMessage(EventId = 7310, Level = LogLevel.Information, Message = "Queue {QueueId} resume ({Mode}): the saved state of {SavedAt:u} is used: {Restored} entry states and {Bookings} bookings restored.")]
+  public static partial void ResumeFromState(ILogger logger, string QueueId, string Mode, DateTimeOffset SavedAt, int Restored, int Bookings);
 
-  [LoggerMessage(EventId = 7311, Level = LogLevel.Information, Message = "Queue {QueueId} resume: entry {EntryKey} (sequence {SequenceId}) is done ({Reason}); next due {NextDue}.")]
-  public static partial void ResumeEntryDone(ILogger logger, string QueueId, string EntryKey, string SequenceId, string Reason, string NextDue);
+  [LoggerMessage(EventId = 7311, Level = LogLevel.Information, Message = "Queue {QueueId} resume ({Mode}): entry {EntryKey} (sequence {SequenceId}) is done ({Reason}); next due {NextDue}.")]
+  public static partial void ResumeEntryDone(ILogger logger, string QueueId, string Mode, string EntryKey, string SequenceId, string Reason, string NextDue);
 
-  [LoggerMessage(EventId = 7312, Level = LogLevel.Warning, Message = "Queue {QueueId} resume: the saved state is missing, damaged, or not compatible ({Detail}); the run uses the run records.")]
-  public static partial void ResumeStateNotUsable(ILogger logger, string QueueId, string Detail);
+  [LoggerMessage(EventId = 7312, Level = LogLevel.Warning, Message = "Queue {QueueId} resume ({Mode}): the saved state is missing, damaged, or not compatible ({Detail}); the run uses the run records.")]
+  public static partial void ResumeStateNotUsable(ILogger logger, string QueueId, string Mode, string Detail);
 
-  [LoggerMessage(EventId = 7313, Level = LogLevel.Information, Message = "Queue {QueueId} resume: the run records mark {Count} entries as done.")]
-  public static partial void ResumeFallbackMarked(ILogger logger, string QueueId, int Count);
+  [LoggerMessage(EventId = 7313, Level = LogLevel.Information, Message = "Queue {QueueId} resume ({Mode}): the run records mark {Count} entries as done.")]
+  public static partial void ResumeFallbackMarked(ILogger logger, string QueueId, string Mode, int Count);
 
-  [LoggerMessage(EventId = 7314, Level = LogLevel.Warning, Message = "Queue {QueueId} resume: the run records could not be read; the run does the full catch-up.")]
-  public static partial void ResumeRunRecordsUnreadable(ILogger logger, string QueueId, Exception ex);
+  [LoggerMessage(EventId = 7314, Level = LogLevel.Warning, Message = "Queue {QueueId} resume ({Mode}): the run records could not be read; the run does the full catch-up.")]
+  public static partial void ResumeRunRecordsUnreadable(ILogger logger, string QueueId, string Mode, Exception ex);
 
   [LoggerMessage(EventId = 7315, Level = LogLevel.Warning, Message = "Queue {QueueId}: the resume state could not be saved.")]
   public static partial void ResumeStateSaveFailed(ILogger logger, string QueueId, Exception ex);
 
-  [LoggerMessage(EventId = 7316, Level = LogLevel.Debug, Message = "Queue {QueueId} resume: dropped {Item} {Id}, because {Reason}.")]
-  public static partial void ResumeItemDropped(ILogger logger, string QueueId, string Item, string Id, string Reason);
+  [LoggerMessage(EventId = 7316, Level = LogLevel.Debug, Message = "Queue {QueueId} resume ({Mode}): dropped {Item} {Id}, because {Reason}.")]
+  public static partial void ResumeItemDropped(ILogger logger, string QueueId, string Mode, string Item, string Id, string Reason);
 }

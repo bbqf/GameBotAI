@@ -2,7 +2,7 @@
 
 **Feature Branch**: `237-keep-queue-state-on-restart`
 **Created**: 2026-12-19
-**Status**: Draft
+**Status**: Implemented
 **Input**: User description: "Fix: queues lose their saved schedule state after an update. Two defects. (1) A device-watchdog restart deletes the resume state (feature 226): RestartForWatchdogAsync cancels the run, FinishResumeStateAsync in QueueExecutionService deletes the state file because the host is not stopping, and StartAsync with QueueStartMode.WatchdogRestart deletes the file again (only Resume mode reads the saved state). After an update the watchdog often restarts all queues 3 minutes after start (probe 60 s, 3 strikes, 10 min cooldown), so every queue does all its once-per-run sequences again (seen on 16.12.2026 06:49/06:59/07:09 and 19.12.2026 18:07). Required: a watchdog restart keeps the state file (last save on finish, no delete) and the new run reads the saved state like a resume; only a manual start begins from zero (FR-007b of feature 226). (2) The update stops queues hard: Program.cs calls app.DisposeAsync() after WaitForShutdownAsync and nothing waits for the queue runs (Task.Run, not hosted), so the process exits before the run teardown (last resume save, session stop, queue finalize log). On 19.12.2026 16:40 three of four queues did not finalize and the next start marked them "The service stopped before the run ended." Required: a hosted service whose StopAsync cancels all running queue runs and waits for them, bounded by the host shutdown timeout, before the DI container is disposed; the running-queue record and the resume state stay for the next start. Add tests for both."
 
 ## Background

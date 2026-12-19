@@ -49,6 +49,7 @@ public sealed class QueueDeviceWatchdogServiceTests {
       return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyList<string>> StopAllForShutdownAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
     public Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default) {
       Restarted.Add(queueId);
       Running.Add(queueId);
