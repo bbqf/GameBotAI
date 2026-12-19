@@ -265,6 +265,7 @@ Status vocabulary:
 | 211 | Fields of the step side panels on the shared UI components | Implemented |
 | 212 | Settings pages (Execution logs, Configuration, Gamepacks, Update, Execution) on the shared UI components | Implemented |
 | 236 | Read O as 0 and I as 1 at a digit position in hh:mm:ss-lenient | Implemented |
+| 237 | Keep the queue resume state on a watchdog restart, and wait for the queue runs on a service stop | Implemented |
 
 ## Numbering notes
 

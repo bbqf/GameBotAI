@@ -660,6 +660,9 @@ internal static class GameBotServiceSetup {
     builder.Services.AddHostedService<GameBot.Service.Hosted.QueueDeviceWatchdogService>();
     // Starts opted-in queues that were Running when the service last stopped (feature 098).
     builder.Services.AddHostedService<GameBot.Service.Hosted.QueueResumeOnStartupService>();
+    // Feature 237: the host stops hosted services in reverse order, so this one stops before the notification worker, the
+    // alert writer, and the watchdog. It waits for the queue runs to end, so the run end steps still have their services.
+    builder.Services.AddHostedService<GameBot.Service.Hosted.QueueShutdownService>();
   }
 
   // In CI/tests (or when explicitly requested), avoid fixed ports to prevent socket bind conflicts

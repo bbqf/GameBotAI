@@ -72,6 +72,7 @@ public sealed class QueueResumeOnStartupServiceTests {
       return Task.FromResult(Outcomes.TryGetValue(queueId, out var o) ? o : QueueStartOutcome.Started);
     }
     public Task StopAsync(string queueId, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<IReadOnlyList<string>> StopAllForShutdownAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
     public Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default) => Task.FromResult(QueueStartOutcome.Started);
     public bool IsStartingEmulator(string queueId) => false;
     public bool IsRunning(string queueId) => false;
