@@ -19,4 +19,7 @@ internal interface IQueueRunRegistry {
 
   /// <summary>True iff a run is currently registered for the queue.</summary>
   bool IsRunning(string queueId);
+
+  /// <summary>Gives the run handles that are registered now (feature 237).</summary>
+  IReadOnlyList<QueueRunHandle> Snapshot();
 }

@@ -33,4 +33,6 @@ internal sealed class QueueRunRegistry : IQueueRunRegistry {
   }
 
   public bool IsRunning(string queueId) => _runs.ContainsKey(queueId);
+
+  public IReadOnlyList<QueueRunHandle> Snapshot() => _runs.Values.ToArray();
 }

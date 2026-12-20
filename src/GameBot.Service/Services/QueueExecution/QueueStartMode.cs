@@ -15,8 +15,8 @@ internal enum QueueStartMode {
   Resume,
 
   /// <summary>
-  /// The device watchdog starts the run again (issue #474). The resume state acts as for <see cref="Manual"/>. The run
-  /// tries the emulator start again when it fails.
+  /// The device watchdog starts the run again (issue #474). The run reads the saved resume state as for <see cref="Resume"/>
+  /// (feature 237), and it keeps the file. The run tries the emulator start again when it fails.
   /// </summary>
   WatchdogRestart
 }

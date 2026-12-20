@@ -94,6 +94,12 @@ internal interface IQueueExecutionService {
   /// </summary>
   Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default);
 
+  /// <summary>
+  /// Cancels each queue run that is registered now and waits until each run ended, or until <paramref name="ct"/>
+  /// cancels (feature 237). Returns the IDs of the queues whose run did not end. Never throws for a run fault.
+  /// </summary>
+  Task<IReadOnlyList<string>> StopAllForShutdownAsync(CancellationToken ct);
+
   /// <summary>True when the queue has a run that still tries to start its emulator.</summary>
   bool IsStartingEmulator(string queueId);
 
