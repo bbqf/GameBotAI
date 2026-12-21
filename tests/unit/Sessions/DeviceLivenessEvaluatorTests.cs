@@ -233,4 +233,86 @@ public sealed class DeviceLivenessEvaluatorTests {
     r.NeedsProbe.Should().BeTrue();
     r.Stale.Should().BeFalse("old frame data of a stopped loop is not a fault signal");
   }
+
+  // ---- Feature 238: rule 5, capture_transparent ----
+
+  private static DeviceLivenessSample Fault(
+    bool loop = true,
+    double? runSeconds = null,
+    long longestMs = 0,
+    bool? transportReady = null,
+    double captureAgoSeconds = 1,
+    DateTimeOffset? lastChangeAt = null,
+    DateTimeOffset? firstInputAfterChangeAt = null) {
+    var last = Ago(captureAgoSeconds);
+    return new DeviceLivenessSample(true, transportReady, loop, loop ? Ago(1000) : null, last, lastChangeAt ?? last,
+      firstInputAfterChangeAt, null, null,
+      TransparentFaultAt: Ago(100),
+      NormalRunStartAt: runSeconds is { } run ? last.AddSeconds(-run) : null,
+      LongestNormalRunMs: longestMs);
+  }
+
+  [Fact]
+  public void AFaultWithNoNormalCaptureGivesCaptureTransparent() {
+    var r = Evaluate(Fault());
+
+    r.State.Should().Be(DeviceLivenessStates.NotLive);
+    r.Reason.Should().Be(DeviceLivenessReasons.CaptureTransparent);
+  }
+
+  [Fact]
+  public void AShortNormalPeriodStillGivesCaptureTransparent() {
+    Evaluate(Fault(runSeconds: 30, longestMs: 20000)).Reason.Should().Be(DeviceLivenessReasons.CaptureTransparent);
+  }
+
+  [Fact]
+  public void ALongCurrentNormalPeriodGivesLive() {
+    var r = Evaluate(Fault(runSeconds: 61));
+
+    r.State.Should().Be(DeviceLivenessStates.Live);
+    r.Reason.Should().BeNull();
+  }
+
+  [Fact]
+  public void ALongClosedNormalPeriodGivesLive() {
+    Evaluate(Fault(longestMs: 61000)).State.Should().Be(DeviceLivenessStates.Live);
+  }
+
+  [Fact]
+  public void AClearTimeOfZeroTurnsTheRuleOff() {
+    var r = DeviceLivenessEvaluator.Evaluate(Fault(), new DeviceLivenessOptions { TransparentClearMs = 0 }, Now);
+
+    r.State.Should().Be(DeviceLivenessStates.Live);
+  }
+
+  [Fact]
+  public void NoFaultGivesLive() {
+    var s = Fault() with { TransparentFaultAt = null };
+
+    Evaluate(s).State.Should().Be(DeviceLivenessStates.Live);
+  }
+
+  [Fact]
+  public void AStoppedLoopDoesNotGiveCaptureTransparent() {
+    Evaluate(Fault(loop: false)).Reason.Should().NotBe(DeviceLivenessReasons.CaptureTransparent);
+  }
+
+  [Fact]
+  public void TransportAndCaptureStallWinOverCaptureTransparent() {
+    Evaluate(Fault(transportReady: false)).Reason.Should().Be(DeviceLivenessReasons.TransportNotReady);
+    Evaluate(Fault(captureAgoSeconds: 61)).Reason.Should().Be(DeviceLivenessReasons.CaptureStalled);
+  }
+
+  [Fact]
+  public void CaptureTransparentWinsOverNoChangeAfterInput() {
+    var s = Fault(lastChangeAt: Ago(400), firstInputAfterChangeAt: Ago(390));
+
+    Evaluate(s).Reason.Should().Be(DeviceLivenessReasons.CaptureTransparent);
+  }
+
+  [Fact]
+  public void CaptureTransparentIsAHardReasonAtIndexThree() {
+    DeviceLivenessReasons.Hard.Should().Contain(DeviceLivenessReasons.CaptureTransparent);
+    DeviceLivenessReasons.All.Should().HaveElementAt(3, DeviceLivenessReasons.CaptureTransparent);
+  }
 }

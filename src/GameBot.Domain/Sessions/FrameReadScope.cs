@@ -32,6 +32,8 @@ public sealed class FrameReadScope {
   private long _checkStartedTicks = long.MinValue;
   private long _frameWaitMs;
   private long _frameWaitLimitMs;
+  // Feature 238: called when a wait ends because the newest captures stay transparent.
+  private readonly Action? _onTransparentFault;
 
   /// <summary>Creates a scope.</summary>
   /// <param name="maxAgeMs">The effective limit (<see cref="FrameFreshness.EffectiveLimitMs"/>).</param>
@@ -51,7 +53,9 @@ public sealed class FrameReadScope {
       Func<TransparentCaptureState?>? transparentState = null,
       int transparentWaitMs = 0,
       Func<bool>? requestCapture = null,
-      int staleFrameWaitMs = 0) {
+      int staleFrameWaitMs = 0,
+      Action? onTransparentFault = null) {
+    _onTransparentFault = onTransparentFault;
     MaxAgeMs = Math.Max(0, maxAgeMs);
     Clock = clock ?? TimeProvider.System;
     _waitForFresh = waitForFresh;
@@ -229,9 +233,21 @@ public sealed class FrameReadScope {
   /// <summary>
   /// Waits for a fresh frame with the wait delegate. True when the frame is fresh or no frame exists, or
   /// when the scope has no wait delegate. False when the frame is still stale after <see cref="MaxAgeMs"/>.
+  /// When the result is false and <see cref="TransparentBlocked"/> is true, the scope calls the transparent
+  /// fault callback (feature 238). An exception of the callback does not change the result.
   /// </summary>
-  public Task<bool> EnsureFreshAsync(CancellationToken ct) =>
-    _waitForFresh is null ? Task.FromResult(true) : _waitForFresh(ct);
+  public async Task<bool> EnsureFreshAsync(CancellationToken ct) {
+    if (_waitForFresh is null) return true;
+    var fresh = await _waitForFresh(ct).ConfigureAwait(false);
+    if (!fresh && TransparentBlocked && _onTransparentFault is not null) {
+      try {
+        _onTransparentFault();
+      } catch (Exception) {
+        // The step failure stays capture_transparent, also when the fault record fails.
+      }
+    }
+    return fresh;
+  }
 
   /// <summary>
   /// The text of a <c>stale_frame</c> failure (contract section 5):

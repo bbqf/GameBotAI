@@ -140,7 +140,7 @@ Status vocabulary:
 | 103 | Retest the condition-model ceiling and document the outcome | Implemented |
 | 104 | Queue sessions survive idle gaps between scheduled runs | Implemented |
 | 105 | Per-sequence run statistics per queue and the `lastRun` condition | Implemented |
-| 106 | Make a wedged emulator visible to the API | Implemented (iterated by 121, 197) |
+| 106 | Make a wedged emulator visible to the API | Implemented (iterated by 121, 197, 238) |
 | 107 | Log each command step under its own step ID | Implemented |
 | 108 | Detect does not report a time-limited measurement as an absence | Implemented |
 | 109 | A reschedule-self time of day that has passed books the next day | Implemented |
@@ -253,7 +253,7 @@ Status vocabulary:
 | 234 | When the frame is stale, get a new capture (B-053) | Implemented |
 | 235 | Retry a failed watchdog restart, and give a watchdog stop its own reason (B-054, issue 474) | Implemented |
 | 233 | Read a 9-character countdown by position, and N as 0, in hh:mm:ss-lenient | Implemented (iterated by 236) |
-| 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented (iterated by 234) |
+| 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented (iterated by 234, 238) |
 | 234 | Emulator management: list, settings, start and stop, create, copy, and delete (with an account backup), recommended settings, one provider contract for emulator types, and a grouped Settings navigation (folder `234-emulator-management`) | Implemented (manual test with a real LDPlayer open) |
 | 204 | Monitoring area on the shared UI components | Implemented |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
@@ -266,6 +266,7 @@ Status vocabulary:
 | 212 | Settings pages (Execution logs, Configuration, Gamepacks, Update, Execution) on the shared UI components | Implemented |
 | 236 | Read O as 0 and I as 1 at a digit position in hh:mm:ss-lenient | Implemented |
 | 237 | Keep the queue resume state on a watchdog restart, and wait for the queue runs on a service stop | Implemented |
+| 238 | Make a long transparent capture a device fault that starts the queue recovery | Implemented |
 
 ## Numbering notes
 

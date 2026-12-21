@@ -106,6 +106,17 @@ public sealed class DeviceLivenessOptionsTests {
     new DeviceLivenessOptions { StaleFrameWaitMs = value }.Normalized().StaleFrameWaitMs.Should().Be(expected);
   }
 
+  [Theory]
+  [InlineData(-1, 0)]
+  [InlineData(700000, 600000)]
+  [InlineData(0, 0)]
+  [InlineData(30000, 30000)]
+  public void TransparentClearHasTheDefaultAndIsClamped(int value, int expected) {
+    // Feature 238: default 60000 ms, range 0 to 600000 ms.
+    new DeviceLivenessOptions().TransparentClearMs.Should().Be(60000);
+    new DeviceLivenessOptions { TransparentClearMs = value }.Normalized().TransparentClearMs.Should().Be(expected);
+  }
+
   [Fact]
   public void NormalizedDoesNotChangeTheSource() {
     var source = new DeviceLivenessOptions { InputTimeoutMs = 1 };

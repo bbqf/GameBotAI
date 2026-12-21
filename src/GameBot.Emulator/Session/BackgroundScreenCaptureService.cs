@@ -586,11 +586,12 @@ internal sealed class SessionCaptureLoop : IDisposable {
   }
 
   // Feature 232: a transparent capture is counted. It is not a frame, so the current frame, the stale repeat
-  // data, and the frame count do not change. The tracker gets a capture with no change.
+  // data, and the frame count do not change. The tracker gets a capture with no change. Feature 238: the tracker
+  // also ends the current normal period.
   private void DiscardTransparentCapture(DateTimeOffset now) {
     var before = TransparentState;
     Volatile.Write(ref _transparentState, before.WithTransparent(now));
-    _tracker?.RecordCapture(_sessionId, changed: false);
+    _tracker?.RecordTransparentCapture(_sessionId);
     if (before.CountSinceFrame == 0) {
       BackgroundCaptureLog.TransparentCaptureStarted(_logger, _sessionId, _deviceSerial);
     }

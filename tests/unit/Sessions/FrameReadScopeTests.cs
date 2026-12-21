@@ -204,4 +204,65 @@ public sealed class FrameReadScopeTests {
 
     scope.StaleMessage().Should().Contain("(limit 5000 ms)");
   }
+
+  // ---- Feature 238: the transparent fault callback ----
+
+  private static FrameReadScope FaultScope(Func<FrameReadScope, bool> wait, bool blocked, Action onFault) {
+    FrameReadScope? scope = null;
+    scope = new FrameReadScope(5000, new FakeTimeProvider(T0), _ => {
+      scope!.TransparentBlocked = blocked;
+      return Task.FromResult(wait(scope));
+    }, onTransparentFault: onFault);
+    return scope;
+  }
+
+  [Fact]
+  public async Task AFailedWaitWithTransparentBlockedCallsTheFaultCallbackOnce() {
+    var calls = 0;
+    var scope = FaultScope(_ => false, blocked: true, () => calls++);
+
+    (await scope.EnsureFreshAsync(CancellationToken.None)).Should().BeFalse();
+
+    calls.Should().Be(1);
+  }
+
+  [Fact]
+  public async Task AFailedWaitWithNoTransparentBlockDoesNotCallTheFaultCallback() {
+    var calls = 0;
+    var scope = FaultScope(_ => false, blocked: false, () => calls++);
+
+    (await scope.EnsureFreshAsync(CancellationToken.None)).Should().BeFalse();
+
+    calls.Should().Be(0);
+  }
+
+  [Fact]
+  public async Task ASuccessfulWaitDoesNotCallTheFaultCallback() {
+    var calls = 0;
+    var scope = FaultScope(_ => true, blocked: true, () => calls++);
+
+    (await scope.EnsureFreshAsync(CancellationToken.None)).Should().BeTrue();
+
+    calls.Should().Be(0);
+  }
+
+  [Fact]
+  public async Task AThrowingFaultCallbackDoesNotChangeTheResult() {
+    var scope = FaultScope(_ => false, blocked: true, () => throw new InvalidOperationException("boom"));
+
+    var result = await scope.EnsureFreshAsync(CancellationToken.None);
+
+    result.Should().BeFalse();
+  }
+
+  [Fact]
+  public async Task AScopeWithNoFaultCallbackWorksAsBefore() {
+    FrameReadScope? scope = null;
+    scope = new FrameReadScope(5000, new FakeTimeProvider(T0), _ => {
+      scope!.TransparentBlocked = true;
+      return Task.FromResult(false);
+    });
+
+    (await scope.EnsureFreshAsync(CancellationToken.None)).Should().BeFalse();
+  }
 }
