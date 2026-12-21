@@ -57,7 +57,8 @@ public sealed class DeviceLivenessOpenApiTests {
     var props = Schema(document, "SessionLivenessSchema").GetProperty("properties");
 
     EnumOf(props.GetProperty("state")).Should().Equal("live", "not_live", "unknown");
-    EnumOf(props.GetProperty("reason")).Should().BeEquivalentTo("capture_stalled", "input_timeout", "no_change_after_input", "transport_not_ready");
+    EnumOf(props.GetProperty("reason")).Should().BeEquivalentTo("capture_stalled", "capture_transparent", "input_timeout", "no_change_after_input", "transport_not_ready");
+    props.GetProperty("reason").GetProperty("description").GetString().Should().Contain("capture_transparent");
     EnumOf(props.GetProperty("lastInputOutcome")).Should().Equal("pending", "completed", "timed_out", "failed", "cancelled");
   }
 
@@ -117,7 +118,8 @@ public sealed class DeviceLivenessOpenApiTests {
       p.GetProperty("description").GetString().Should().NotBeNullOrWhiteSpace(field);
     }
     EnumOf(props.GetProperty("state")).Should().Equal("live", "not_live", "unknown");
-    EnumOf(props.GetProperty("reason")).Should().BeEquivalentTo("capture_stalled", "input_timeout", "no_change_after_input", "transport_not_ready");
+    EnumOf(props.GetProperty("reason")).Should().BeEquivalentTo("capture_stalled", "capture_transparent", "input_timeout", "no_change_after_input", "transport_not_ready");
+    props.GetProperty("reason").GetProperty("description").GetString().Should().Contain("capture_transparent");
   }
 
   // ── Feature 121: alert, recovery state and the deviceRecovery field ────

@@ -142,6 +142,34 @@ public sealed class SessionHealthLivenessContractTests : IDisposable {
   }
 
   [Fact]
+  public async Task CaptureTransparentIsReported() {
+    var sessions = new LivenessFakeSessionManager();
+    var session = sessions.Add("emu-liveness-3");
+    var now = DateTimeOffset.UtcNow;
+    var tracker = new FixedSampleTracker {
+      Now = now,
+      SampleFactory = (hasDevice, transportReady) => new DeviceLivenessSample(
+        hasDevice, transportReady, true, now.AddMinutes(-30), now.AddMilliseconds(-480), now.AddMinutes(-1),
+        null, null, null, TransparentFaultAt: now.AddSeconds(-20))
+    };
+    using var baseFactory = new WebApplicationFactory<Program>();
+    using var app = Factory(baseFactory, services => {
+      services.RemoveAll<ISessionManager>();
+      services.AddSingleton<ISessionManager>(sessions);
+      services.RemoveAll<ISessionTransportCheck>();
+      services.AddSingleton<ISessionTransportCheck>(new FixedTransportCheck());
+      services.RemoveAll<IDeviceLivenessTracker>();
+      services.AddSingleton<IDeviceLivenessTracker>(tracker);
+    });
+    var client = Client(app);
+
+    var liveness = (await GetHealthAsync(client, session.Id)).GetProperty("liveness");
+
+    liveness.GetProperty("state").GetString().Should().Be("not_live");
+    liveness.GetProperty("reason").GetString().Should().Be("capture_transparent");
+  }
+
+  [Fact]
   public async Task AnUnknownSessionStillGives404() {
     using var app = new WebApplicationFactory<Program>();
     var client = Client(app);

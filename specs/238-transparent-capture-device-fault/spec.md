@@ -2,7 +2,7 @@
 
 **Feature Branch**: `238-transparent-capture-device-fault`
 **Created**: 2026-12-21
-**Status**: Draft
+**Status**: Implemented
 **Input**: User description: "Fix GitHub issue #483 (B-055): a capture that stays transparent for minutes fails every step and starts no device recovery. A step fails with `capture_transparent` after `TransparentWaitMs` (10 s). In production the transparent state lasts 10 to 17 minutes, with short normal periods, so every queue entry in that period fails, and nothing recovers the device. Expected: a capture that stays transparent past the wait limit is a device fault, like `capture_stalled`. It starts the device recovery of the queue (or raises a queue event), and the queue does not start the next entry on the same device without recovery. Non-goals: no change to the transparent-frame detection or to the `TransparentWaitMs` wait (#462 / PR #471); no root-cause fix in the emulator or the game; no change to how a sequence fails by name or does a game restart."
 
 ## Background

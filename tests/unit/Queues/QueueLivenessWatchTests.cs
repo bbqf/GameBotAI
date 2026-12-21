@@ -113,6 +113,38 @@ public sealed partial class QueueExecutionServiceTests {
       s.Handle.Cts.IsCancellationRequested.Should().BeFalse();
     }
 
+    [Fact] // Feature 238
+    public async Task TheWatchHandlesCaptureTransparentAsCaptureStalled() {
+      var coordinator = new Fakes.FakeDeviceRecoveryCoordinator { Result = false };
+      var sessions = new FakeSessionManager();
+      var liveness = new FakeSessionLivenessService { Options = new DeviceLivenessOptions { QueueCheckIntervalMs = 10, RebootReadyTimeoutMs = 1000 } };
+      var runner = new QueueDeviceRecoveryRunner(coordinator, new NoProbe(), sessions, liveness);
+      var recovery = new QueueDeviceRecovery { Action = "reboot-instance", AfterMs = 300000, MaxAttempts = 1, CooldownMs = 0 };
+      var s = new Setup(withAlerts: true, alertAfterMs: 200000, recovery: recovery, runner: runner, rebind: (_, _) => Task.CompletedTask);
+      s.Liveness.SetNotLive(DeviceLivenessReasons.CaptureTransparent);
+
+      await s.Watch.CheckOnceAsync();
+      s.Faults().Should().BeEmpty("the episode just opened");
+      s.Clock.Advance(TimeSpan.FromMinutes(3));
+      await s.Watch.CheckOnceAsync();
+      s.Faults().Should().ContainSingle().Which.Should().Be(("root-2", "q1", "capture_transparent"));
+
+      s.Clock.Advance(TimeSpan.FromMinutes(1));
+      await s.Watch.CheckOnceAsync();
+      s.Alerts.Sent.Should().ContainSingle().Which.Reason.Should().Be("capture_transparent");
+      coordinator.Calls.Should().Be(0, "the episode is younger than afterMs");
+
+      s.Clock.Advance(TimeSpan.FromMinutes(5));
+      await s.Watch.CheckOnceAsync();
+      await s.Watch.RecoveryTask;
+      coordinator.Calls.Should().Be(1, "the recovery starts after afterMs");
+
+      s.Liveness.SetLive();
+      await s.Watch.CheckOnceAsync();
+      await s.Watch.CheckOnceAsync();
+      s.Alerts.Sent.Select(a => a.Kind).Should().Equal(QueueAlertKind.NotLive, QueueAlertKind.LiveAgain);
+    }
+
     [Fact]
     public async Task TheWatchSeesCaptureStalledWhileAStepRuns() {
       // Feature 197 (FR-012): the watch runs every QueueCheckIntervalMs for the whole run. It does not wait

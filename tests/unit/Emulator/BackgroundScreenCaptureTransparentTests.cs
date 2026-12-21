@@ -59,6 +59,12 @@ public sealed class BackgroundScreenCaptureTransparentTests : IDisposable {
     public void LoopStarted(string sessionId) { }
     public void LoopStopped(string sessionId) { }
     public void RecordCapture(string sessionId, bool changed) => _captures.Enqueue(changed);
+    public int TransparentCaptures => Volatile.Read(ref _transparentCaptures);
+    private int _transparentCaptures;
+    public void RecordTransparentCapture(string sessionId) {
+      Interlocked.Increment(ref _transparentCaptures);
+      _captures.Enqueue(false);
+    }
     public void RecordInputStarted(string sessionId) { }
     public void RecordInputCompleted(string sessionId, InputOutcome outcome) { }
     public void Remove(string sessionId) { }
@@ -157,6 +163,19 @@ public sealed class BackgroundScreenCaptureTransparentTests : IDisposable {
     captures[0].Should().BeTrue("the first frame is a change");
     captures.Skip(1).Should().OnlyContain(changed => !changed);
     service.GetCaptureMetrics("s1")!.FrameCount.Should().Be(1);
+  }
+
+  [Fact]
+  public async Task ATransparentCaptureCallsRecordTransparentCapture() {
+    // Feature 238: the loop tells the tracker that the capture was transparent.
+    var tracker = new RecordingTracker();
+    var provider = new ScriptedProvider(OpaqueA, Transparent);
+    var service = Create(_ => provider, tracker);
+
+    service.StartCapture("s1", "d1");
+    await WaitForAsync(() => tracker.TransparentCaptures >= 2);
+
+    tracker.TransparentCaptures.Should().BeGreaterThanOrEqualTo(2);
   }
 
   [Fact]

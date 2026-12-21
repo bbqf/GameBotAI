@@ -18,7 +18,9 @@ internal sealed class DeviceLivenessSchemaFilter : ISchemaFilter {
   internal const string ReasonDescription =
     "Why the device is not live. Null when the state is not 'not_live'. 'capture_stalled': no capture completed for "
     + "longer than CaptureStallLimitMs. A stale repeat (the same bytes again after a failed capture) is not a "
-    + "completed capture. 'input_timeout': an input did not complete in InputTimeoutMs. "
+    + "completed capture. 'capture_transparent': a step failed because the captures stayed fully transparent, and the "
+    + "capture loop did not give normal captures for longer than TransparentClearMs since then. "
+    + "'input_timeout': an input did not complete in InputTimeoutMs. "
     + "'no_change_after_input': the frame did not change for StaleLimitMs after an input. "
     + "'transport_not_ready': adb get-state did not report 'device'.";
 
@@ -72,7 +74,7 @@ internal sealed class DeviceLivenessSchemaFilter : ISchemaFilter {
       Describe(schema, "unchangedMs", UnchangedDescription);
       Describe(schema, "gatedFirings",
         "The number of held firings in the current fault episode. 0 when no episode is open. A firing is held only for "
-        + "the reasons capture_stalled, input_timeout and transport_not_ready.");
+        + "the reasons capture_stalled, capture_transparent, input_timeout and transport_not_ready.");
       Describe(schema, "alertSent", AlertSentDescription);
       Describe(schema, "recoveryAttempts", RecoveryAttemptsDescription);
       Describe(schema, "recoveryState", RecoveryStateDescription,
@@ -82,7 +84,7 @@ internal sealed class DeviceLivenessSchemaFilter : ISchemaFilter {
 
   internal const string QueueDeviceLivenessDescription =
     "The device liveness of the running queue (feature 106). Null before the run binds a session. The read calculates "
-    + "it from the current data. When the state is 'not_live' with the reason capture_stalled, input_timeout or "
+    + "it from the current data. When the state is 'not_live' with the reason capture_stalled, capture_transparent, input_timeout or "
     + "transport_not_ready, the queue holds each due firing: the firing stays due and runs when the device is live "
     + "again. The first held firing of each sequence in a fault episode writes one failed execution-log entry "
     + "('device_not_live: <reason>'). When the device stays not live for longer than QueueGracePeriodMs, the queue "

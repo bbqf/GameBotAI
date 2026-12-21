@@ -49,7 +49,7 @@ public sealed class ImageVisibleTransparentFrameTests : IDisposable {
   };
 
   /// <summary>A scope with the service wait. Each wait check moves the clock by <paramref name="stepMs"/> and runs <paramref name="onCheck"/>.</summary>
-  private FrameReadScope Scope(int transparentWaitMs, int stepMs, Action<int>? onCheck = null) {
+  private FrameReadScope Scope(int transparentWaitMs, int stepMs, Action<int>? onCheck = null, Action? onFault = null) {
     FrameReadScope? scope = null;
     var checks = 0;
     scope = new FrameReadScope(
@@ -66,7 +66,8 @@ public sealed class ImageVisibleTransparentFrameTests : IDisposable {
         50,
         token),
       () => State,
-      transparentWaitMs);
+      transparentWaitMs,
+      onTransparentFault: onFault);
     scope.MarkStepEnded();
     return scope;
   }
@@ -138,5 +139,49 @@ public sealed class ImageVisibleTransparentFrameTests : IDisposable {
     ex.Kind.Should().Be(ConditionEvaluationFailureKind.StaleFrame);
     ex.Message.Should().StartWith("capture_transparent:");
     readerCalls.Should().Be(0);
+  }
+
+  [Fact]
+  public async Task AnImageVisibleLeafThatFailsWithCaptureTransparentCallsTheFaultCallbackOnce() {
+    Current = null;
+    State = new TransparentCaptureState(5, 5, T0, T0.AddMilliseconds(100));
+    var faults = 0;
+    using var push = FrameReadScope.Push(Scope(1000, 400, onFault: () => faults++));
+
+    var act = () => EvaluateAsync(Visible(), Evaluator(showsImage: true));
+
+    await act.Should().ThrowAsync<ConditionEvaluationException>();
+    faults.Should().Be(1);
+  }
+
+  [Fact]
+  public async Task AnOcrLeafThatFailsWithCaptureTransparentCallsTheFaultCallbackOnce() {
+    Current = null;
+    State = new TransparentCaptureState(5, 5, T0, T0.AddMilliseconds(100));
+    var faults = 0;
+    using var push = FrameReadScope.Push(Scope(1000, 400, onFault: () => faults++));
+    var ocr = new OcrTextEvaluationScope((_, _) => Task.FromResult(new OcrTextReadResult("x", null, null, "f", 1)));
+    using var ocrPush = OcrTextEvaluationScope.Push(ocr);
+    var condition = new OcrTextStepCondition { Expected = "12:00:00", Region = new PixelRegion(0, 0, 1, 1) };
+
+    var act = () => EvaluateAsync(condition, Evaluator(showsImage: true));
+
+    await act.Should().ThrowAsync<ConditionEvaluationException>();
+    faults.Should().Be(1);
+  }
+
+  [Fact]
+  public async Task AStaleFrameFailureDoesNotCallTheFaultCallback() {
+    // An old normal frame, no transparent capture: the failure is stale_frame, not capture_transparent.
+    Current = new CachedFrame(new byte[] { 1 }, _bitmap, T0.AddMinutes(-5), 1, 1) { FrameId = "old" };
+    State = TransparentCaptureState.Empty;
+    var faults = 0;
+    using var push = FrameReadScope.Push(Scope(1000, 400, onFault: () => faults++));
+
+    var act = () => EvaluateAsync(Visible(), Evaluator(showsImage: true));
+
+    var ex = (await act.Should().ThrowAsync<ConditionEvaluationException>()).Which;
+    ex.Message.Should().StartWith("stale_frame:");
+    faults.Should().Be(0);
   }
 }

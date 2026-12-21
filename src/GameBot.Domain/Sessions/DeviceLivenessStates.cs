@@ -19,6 +19,12 @@ public static class DeviceLivenessReasons {
   /// <summary>No capture completed for longer than the capture-stall limit.</summary>
   public const string CaptureStalled = "capture_stalled";
 
+  /// <summary>
+  /// A step failed because the captures stayed fully transparent, and the capture loop did not give normal
+  /// captures for longer than the clear time since then (feature 238).
+  /// </summary>
+  public const string CaptureTransparent = "capture_transparent";
+
   /// <summary>An input command did not complete in the input time limit.</summary>
   public const string InputTimeout = "input_timeout";
 
@@ -29,7 +35,7 @@ public static class DeviceLivenessReasons {
   public const string TransportNotReady = "transport_not_ready";
 
   /// <summary>All reasons, in the order of the evaluation rules.</summary>
-  public static readonly IReadOnlyList<string> All = new[] { TransportNotReady, InputTimeout, CaptureStalled, NoChangeAfterInput };
+  public static readonly IReadOnlyList<string> All = new[] { TransportNotReady, InputTimeout, CaptureStalled, CaptureTransparent, NoChangeAfterInput };
 
   /// <summary>
   /// The hard reasons. They are direct signs of a fault. Only these reasons hold a queue firing
@@ -37,6 +43,7 @@ public static class DeviceLivenessReasons {
   /// </summary>
   public static readonly IReadOnlySet<string> Hard = new HashSet<string>(StringComparer.Ordinal) {
     CaptureStalled,
+    CaptureTransparent,
     InputTimeout,
     TransportNotReady
   };

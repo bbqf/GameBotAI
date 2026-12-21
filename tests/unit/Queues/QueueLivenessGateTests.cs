@@ -91,6 +91,24 @@ public sealed partial class QueueExecutionServiceTests {
       await rig.StopAsync("q1");
     }
 
+    [Fact] // Feature 238
+    public async Task TransparentFaultHoldsTheFiring() {
+      var rig = new Rig();
+      AddQueueWithEntries(rig.H, "q1", new[] { Timer("T", 11) });
+      rig.Liveness.SetNotLive(DeviceLivenessReasons.CaptureTransparent);
+
+      await rig.Service.StartAsync("q1");
+      await rig.PassIterationsAsync(6);
+
+      rig.Executed().Should().BeEmpty("a held firing does not run");
+      rig.Entries().Should().ContainSingle().Which.Summary.Should().Be("device_not_live: capture_transparent");
+
+      rig.Liveness.SetLive();
+      await WaitUntilStoppedAsync(rig.Service, "q1");
+
+      rig.Executed().Should().Equal("T");
+    }
+
     [Fact]
     public async Task TheLoopWaitsTheCheckIntervalAfterAHeldFiring() {
       var rig = new Rig();

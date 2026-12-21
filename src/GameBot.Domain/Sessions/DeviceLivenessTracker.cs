@@ -24,6 +24,10 @@ public sealed class DeviceLivenessTracker : IDeviceLivenessTracker {
     public DateTimeOffset? FirstInputAfterChangeAt { get; set; }
     public DateTimeOffset? LastInputAt { get; set; }
     public InputOutcome? LastInputOutcome { get; set; }
+    public DateTimeOffset? TransparentFaultAt { get; set; }
+    public DateTimeOffset? NormalRunStartAt { get; set; }
+    public DateTimeOffset? LastNormalCaptureAt { get; set; }
+    public long LongestNormalRunMs { get; set; }
   }
 
   /// <inheritdoc />
@@ -54,10 +58,39 @@ public sealed class DeviceLivenessTracker : IDeviceLivenessTracker {
     lock (_lock) {
       if (!_records.TryGetValue(sessionId, out var record) || !record.CaptureLoopRunning) return;
       record.LastCaptureAt = now;
+      record.LastNormalCaptureAt = now;
+      record.NormalRunStartAt ??= now;
       if (changed) {
         record.LastChangeAt = now;
         record.FirstInputAfterChangeAt = null;
       }
+    }
+  }
+
+  /// <inheritdoc />
+  public void RecordTransparentCapture(string sessionId) {
+    if (string.IsNullOrEmpty(sessionId)) return;
+    var now = Now;
+    lock (_lock) {
+      if (!_records.TryGetValue(sessionId, out var record) || !record.CaptureLoopRunning) return;
+      record.LastCaptureAt = now;
+      if (record.NormalRunStartAt is { } start && record.LastNormalCaptureAt is { } lastNormal) {
+        var runMs = Math.Max(0L, (long)(lastNormal - start).TotalMilliseconds);
+        record.LongestNormalRunMs = Math.Max(record.LongestNormalRunMs, runMs);
+      }
+      record.NormalRunStartAt = null;
+    }
+  }
+
+  /// <inheritdoc />
+  public void RecordTransparentFault(string sessionId) {
+    if (string.IsNullOrEmpty(sessionId)) return;
+    var now = Now;
+    lock (_lock) {
+      if (!_records.TryGetValue(sessionId, out var record)) return;
+      record.TransparentFaultAt = now;
+      record.LongestNormalRunMs = 0;
+      record.NormalRunStartAt = null;
     }
   }
 
@@ -105,7 +138,10 @@ public sealed class DeviceLivenessTracker : IDeviceLivenessTracker {
         r.LastChangeAt,
         r.FirstInputAfterChangeAt,
         r.LastInputAt,
-        r.LastInputOutcome);
+        r.LastInputOutcome,
+        r.TransparentFaultAt,
+        r.NormalRunStartAt,
+        r.LongestNormalRunMs);
     }
   }
 

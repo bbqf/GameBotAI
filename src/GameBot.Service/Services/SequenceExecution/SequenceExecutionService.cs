@@ -80,6 +80,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
   private readonly Microsoft.Extensions.Options.IOptions<GameBot.Domain.Sessions.DeviceLivenessOptions>? _livenessOptions;
   private readonly GameBot.Domain.Config.AppConfig? _appConfig;
   private readonly BackgroundScreenCaptureService? _captureService;
+  // Feature 238: records a transparent fault when a step fails with capture_transparent. Optional, so the
+  // hand-built test instances keep compiling.
+  private readonly GameBot.Domain.Sessions.IDeviceLivenessTracker? _livenessTracker;
 
   /// <summary>The capture interval when the service has no <see cref="GameBot.Domain.Config.AppConfig"/>.</summary>
   private const int DefaultCaptureIntervalMs = 500;
@@ -116,7 +119,9 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
     GameBot.Service.Services.WaitForStill.WaitForStillHandler? waitForStill = null,
     Microsoft.Extensions.Options.IOptions<GameBot.Domain.Sessions.DeviceLivenessOptions>? livenessOptions = null,
     GameBot.Domain.Config.AppConfig? appConfig = null,
-    BackgroundScreenCaptureService? captureService = null) {
+    BackgroundScreenCaptureService? captureService = null,
+    GameBot.Domain.Sessions.IDeviceLivenessTracker? livenessTracker = null) {
+    _livenessTracker = livenessTracker;
     _livenessOptions = livenessOptions;
     _appConfig = appConfig;
     _captureService = captureService;
@@ -347,6 +352,20 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
   internal const string TransparentCaptureEvent = "capture_transparent";
 
   /// <summary>
+  /// Feature 238: the callback of the frame gate for a step failure with <c>capture_transparent</c>. It records the
+  /// transparent fault of the session in the liveness tracker and writes log event 1178. Null when the service has
+  /// no tracker.
+  /// </summary>
+  internal System.Action? BuildTransparentFaultCallback(string sessionId) {
+    var tracker = _livenessTracker;
+    if (tracker is null) return null;
+    return () => {
+      tracker.RecordTransparentFault(sessionId);
+      if (_logger is not null) SequenceExecutionLog.TransparentFaultRecorded(_logger, sessionId);
+    };
+  }
+
+  /// <summary>
   /// Feature 197: makes the frame freshness gate of this run ambient. A run gets a gate when it is not a
   /// dry-run, a session is known, and the capture service is available. The limit is
   /// <c>max(FrameMaxAgeMs, 2 × capture interval)</c>; the service reads the capture interval at each run.
@@ -366,7 +385,8 @@ internal sealed partial class SequenceExecutionService : ISequenceExecutionServi
       () => captureService.GetTransparentState(resolved),
       options.TransparentWaitMs,
       () => captureService.RequestCapture(resolved),
-      options.StaleFrameWaitMs);
+      options.StaleFrameWaitMs,
+      BuildTransparentFaultCallback(resolved));
     // Feature 223: the start of the run is the first not-before time.
     scope.MarkStepEnded();
     return GameBot.Domain.Sessions.FrameReadScope.Push(scope);
@@ -1747,6 +1767,9 @@ internal static partial class SequenceExecutionLog {
 
   [LoggerMessage(EventId = 1177, Level = LogLevel.Warning, Message = "Could not write the step log of the sequence entry {ExecutionId} that ended early; the entry keeps its summary only.")]
   public static partial void PartialStepLogFailed(ILogger logger, string ExecutionId, Exception ex);
+
+  [LoggerMessage(EventId = 1178, Level = LogLevel.Warning, Message = "Session {SessionId}: a step failed with capture_transparent. The device is not live (capture_transparent) until the capture loop gives normal captures for longer than TransparentClearMs.")]
+  public static partial void TransparentFaultRecorded(ILogger logger, string SessionId);
 
   [LoggerMessage(EventId = 1137,Level = LogLevel.Warning, Message = "Sequence {SequenceId} could not cancel its pending bookings in queue {QueueId}. The step has the outcome failed and the run continues.")]
   public static partial void CancelSelfFailed(ILogger logger, string SequenceId, string QueueId, Exception ex);

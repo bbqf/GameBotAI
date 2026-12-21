@@ -13,6 +13,8 @@ namespace GameBot.Domain.Sessions;
 /// frame change came after its start: <c>not_live</c>, <c>input_timeout</c>.</item>
 /// <item>A capture loop runs and no capture completed for longer than the capture-stall limit:
 /// <c>not_live</c>, <c>capture_stalled</c>.</item>
+/// <item>A capture loop runs, a step failed with <c>capture_transparent</c>, and no continuous normal period
+/// since then was longer than the clear time (feature 238): <c>not_live</c>, <c>capture_transparent</c>.</item>
 /// <item>A capture loop runs, the frame did not change for longer than the stale limit, and the first
 /// input after the last change is older than the stale limit: <c>not_live</c>,
 /// <c>no_change_after_input</c>.</item>
@@ -47,6 +49,9 @@ public static class DeviceLivenessEvaluator {
     if (CaptureStalled(sample, options, now)) {
       return Report(DeviceLivenessStates.NotLive, DeviceLivenessReasons.CaptureStalled);
     }
+    if (CaptureTransparent(sample, options)) {
+      return Report(DeviceLivenessStates.NotLive, DeviceLivenessReasons.CaptureTransparent);
+    }
     if (sample.CaptureLoopRunning
         && unchangedMs > options.StaleLimitMs
         && Since(sample.FirstInputAfterChangeAt, now) > options.StaleLimitMs) {
@@ -74,6 +79,19 @@ public static class DeviceLivenessEvaluator {
   private static bool CaptureStalled(DeviceLivenessSample sample, DeviceLivenessOptions options, DateTimeOffset now) {
     if (!sample.CaptureLoopRunning) return false;
     return Since(sample.LastCaptureAt ?? sample.LoopStartedAt, now) > options.CaptureStallLimitMs;
+  }
+
+  /// <summary>
+  /// Rule 5 (feature 238): a step failed with <c>capture_transparent</c>, and no continuous normal period since
+  /// then was longer than the clear time. The current normal period counts from its first to its newest normal
+  /// capture, so a time with no capture does not count.
+  /// </summary>
+  private static bool CaptureTransparent(DeviceLivenessSample sample, DeviceLivenessOptions options) {
+    if (options.TransparentClearMs <= 0 || !sample.CaptureLoopRunning || sample.TransparentFaultAt is null) return false;
+    var current = sample.NormalRunStartAt is { } start && sample.LastCaptureAt is { } last
+      ? Math.Max(0L, (long)(last - start).TotalMilliseconds)
+      : 0L;
+    return Math.Max(sample.LongestNormalRunMs, current) <= options.TransparentClearMs;
   }
 
   /// <summary>Milliseconds from <paramref name="at"/> to <paramref name="now"/>, at least 0. Null when <paramref name="at"/> is null.</summary>

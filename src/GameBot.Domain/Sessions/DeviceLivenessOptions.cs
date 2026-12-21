@@ -54,6 +54,19 @@ public sealed class DeviceLivenessOptions {
   /// </summary>
   public int TransparentWaitMs { get; set; } = 10000;
 
+  /// <summary>Minimum of <see cref="TransparentClearMs"/>.</summary>
+  public const int MinTransparentClearMs = 0;
+
+  /// <summary>Maximum of <see cref="TransparentClearMs"/>.</summary>
+  public const int MaxTransparentClearMs = 600000;
+
+  /// <summary>
+  /// After a step failed with <c>capture_transparent</c>, the device is not live (<c>capture_transparent</c>)
+  /// until the capture loop gives normal captures for longer than this value (feature 238). 0 turns the rule off.
+  /// Range 0 to 600000. Default 60000 (60 s).
+  /// </summary>
+  public int TransparentClearMs { get; set; } = 60000;
+
   /// <summary>Minimum of <see cref="StaleFrameWaitMs"/>.</summary>
   public const int MinStaleFrameWaitMs = 0;
 
@@ -141,6 +154,7 @@ public sealed class DeviceLivenessOptions {
     RebootReadyTimeoutMs = Math.Max(MinRebootReadyTimeoutMs, RebootReadyTimeoutMs),
     FrameMaxAgeMs = Math.Max(MinFrameMaxAgeMs, FrameMaxAgeMs),
     TransparentWaitMs = Math.Clamp(TransparentWaitMs, MinTransparentWaitMs, MaxTransparentWaitMs),
-    StaleFrameWaitMs = Math.Clamp(StaleFrameWaitMs, MinStaleFrameWaitMs, MaxStaleFrameWaitMs)
+    StaleFrameWaitMs = Math.Clamp(StaleFrameWaitMs, MinStaleFrameWaitMs, MaxStaleFrameWaitMs),
+    TransparentClearMs = Math.Clamp(TransparentClearMs, MinTransparentClearMs, MaxTransparentClearMs)
   };
 }

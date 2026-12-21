@@ -18,6 +18,19 @@ public interface IDeviceLivenessTracker {
   /// <summary>A capture completed. Does nothing for an unknown session or a stopped loop.</summary>
   void RecordCapture(string sessionId, bool changed);
 
+  /// <summary>
+  /// A capture was fully transparent and the capture loop discarded it (feature 238). It counts as a completed
+  /// capture, but not as a frame change, and it ends the current normal period. Does nothing for an unknown
+  /// session or a stopped loop.
+  /// </summary>
+  void RecordTransparentCapture(string sessionId) => RecordCapture(sessionId, changed: false);
+
+  /// <summary>
+  /// A step failed with <c>capture_transparent</c> (feature 238). Records the fault time and starts the count of
+  /// normal periods again. Does nothing for an unknown session.
+  /// </summary>
+  void RecordTransparentFault(string sessionId) { }
+
   /// <summary>An input command starts. Creates the record when it does not exist.</summary>
   void RecordInputStarted(string sessionId);
 
