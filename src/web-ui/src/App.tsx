@@ -35,7 +35,7 @@ import {
   mainTabOf,
   navigationAreas
 } from './types/navigation';
-import { clearItemParams, initFirstEntry, isFirstEntry, parseAddress, pushScreen, replaceScreen } from './lib/phoneHistory';
+import { clearItemParams, clearLegacyPath, initFirstEntry, isFirstEntry, parseAddress, pushScreen, replaceScreen } from './lib/phoneHistory';
 import { requestLeave, shouldBlockLeave } from './lib/leaveGuard';
 import { CONFIGURATION_AREA_PATH, ConfigurationPage } from './pages/Configuration';
 import { EXECUTION_AREA_PATH, EXECUTION_LOGS_AREA_PATH, ExecutionPage } from './pages/Execution';
@@ -160,6 +160,8 @@ export const App: React.FC = () => {
     requestLeave(() => {
       if (phone) pushScreen({ area, queueId: null });
       clearItemParams();
+      clearLegacyPath();
+      setNotFound(false);
       setLinkedItem(null);
       setOpenQueueId(null);
       setActiveArea(area);
@@ -244,7 +246,8 @@ export const App: React.FC = () => {
   };
   const phoneQueueOpen = phone && activeArea === 'queues' && Boolean(selectedQueueId);
   const linkedIdFor = (name: AuthoringTab) => (linkedItem?.tab === name ? linkedItem.id : undefined);
-  const isLegacyTriggersPath = useMemo(() => window.location.pathname.toLowerCase().startsWith('/triggers'), []);
+  // The old Triggers address has no page. The first navigation leaves the Not Found page (feature 239).
+  const [notFound, setNotFound] = useState(() => window.location.pathname.toLowerCase().startsWith('/triggers'));
 
   useEffect(() => {
     const unsub = token$.subscribe((t) => {
@@ -445,7 +448,7 @@ export const App: React.FC = () => {
   const activeAreaDef = navigationAreas.find((a) => a.id === activeArea);
 
   const renderActiveArea = () => {
-    if (isLegacyTriggersPath) return renderNotFound();
+    if (notFound) return renderNotFound();
     // A desktop-only area never renders its content on a phone (contract C-04).
     if (phone && activeAreaDef?.phone === 'desktop-only') {
       return <DesktopOnlyNotice areaLabel={activeAreaDef.label} onBack={() => handleAreaChange('more')} />;

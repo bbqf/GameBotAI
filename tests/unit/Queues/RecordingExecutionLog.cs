@@ -15,12 +15,17 @@ namespace GameBot.UnitTests.Queues;
 /// tests can use it too, and added the records of the sequence entries and the device fault entries.
 /// </summary>
 internal sealed class RecordingExecutionLog : IExecutionLogService {
-  public int QueueStarts { get; private set; }
+  // Two queue runs can write to one log at the same time, so each counter uses an atomic increment.
+  private int _queueStarts;
+  private int _queueFinalizes;
+  private int _sequenceOrCommandLogCalls;
+
+  public int QueueStarts => Volatile.Read(ref _queueStarts);
   public string? FinalStatus { get; private set; }
   public string? Summary { get; private set; }
-  public int QueueFinalizes { get; private set; }
+  public int QueueFinalizes => Volatile.Read(ref _queueFinalizes);
   // Any sequence/command-level log write. Idle-pause must add none (FR-007a/SC-007).
-  public int SequenceOrCommandLogCalls { get; private set; }
+  public int SequenceOrCommandLogCalls => Volatile.Read(ref _sequenceOrCommandLogCalls);
 
   /// <summary>
   /// Clock used to stamp queue-root entries (feature 084), so a rotation test can age a run segment
@@ -43,13 +48,13 @@ internal sealed class RecordingExecutionLog : IExecutionLogService {
   private readonly Dictionary<string, DateTimeOffset> _rootStarts = new(StringComparer.Ordinal);
 
   public Task<string> LogQueueStartAsync(string queueId, string queueName, CancellationToken ct = default) {
-    QueueStarts++;
+    Interlocked.Increment(ref _queueStarts);
     var id = Guid.NewGuid().ToString("N");
     lock (_rootStarts) { _rootStarts[id] = Clock.GetUtcNow(); }
     return Task.FromResult(id);
   }
   public Task LogQueueFinalizeAsync(string executionId, string queueId, string queueName, string finalStatus, string summary, IReadOnlyList<ExecutionDetailItem>? details = null, string? runId = null, CancellationToken ct = default) {
-    QueueFinalizes++;
+    Interlocked.Increment(ref _queueFinalizes);
     FinalStatus = finalStatus;
     Summary = summary;
     FinalizedExecutionId = executionId;
@@ -71,18 +76,18 @@ internal sealed class RecordingExecutionLog : IExecutionLogService {
   }
 
   // Unused by the queue engine in these tests.
-  public Task LogCommandExecutionAsync(string commandId, string commandName, string finalStatus, IReadOnlyList<PrimitiveTapStepOutcome> primitiveOutcomes, string? parentExecutionId, int depth, CancellationToken ct = default) { SequenceOrCommandLogCalls++; return Task.CompletedTask; }
-  public Task LogCommandExecutionAsync(string commandId, string commandName, string finalStatus, IReadOnlyList<PrimitiveTapStepOutcome> primitiveOutcomes, ExecutionLogContext context, CancellationToken ct = default) { SequenceOrCommandLogCalls++; return Task.CompletedTask; }
+  public Task LogCommandExecutionAsync(string commandId, string commandName, string finalStatus, IReadOnlyList<PrimitiveTapStepOutcome> primitiveOutcomes, string? parentExecutionId, int depth, CancellationToken ct = default) { Interlocked.Increment(ref _sequenceOrCommandLogCalls); return Task.CompletedTask; }
+  public Task LogCommandExecutionAsync(string commandId, string commandName, string finalStatus, IReadOnlyList<PrimitiveTapStepOutcome> primitiveOutcomes, ExecutionLogContext context, CancellationToken ct = default) { Interlocked.Increment(ref _sequenceOrCommandLogCalls); return Task.CompletedTask; }
   public Task LogStepExecutionAsync(StepExecutionLogRecord record, CancellationToken ct = default) => Task.CompletedTask;
-  public Task LogSequenceExecutionAsync(string sequenceId, string sequenceName, string finalStatus, string summary, string? parentExecutionId, int depth, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) { SequenceOrCommandLogCalls++; return Task.CompletedTask; }
+  public Task LogSequenceExecutionAsync(string sequenceId, string sequenceName, string finalStatus, string summary, string? parentExecutionId, int depth, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) { Interlocked.Increment(ref _sequenceOrCommandLogCalls); return Task.CompletedTask; }
   public Task LogSequenceExecutionAsync(string sequenceId, string sequenceName, string finalStatus, string summary, ExecutionLogContext context, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) {
-    SequenceOrCommandLogCalls++;
+    Interlocked.Increment(ref _sequenceOrCommandLogCalls);
     lock (SequenceEntries) { SequenceEntries.Add((sequenceId, finalStatus, summary, context)); }
     return Task.CompletedTask;
   }
-  public Task<string> LogSequenceStartAsync(string sequenceId, string sequenceName, CancellationToken ct = default) { SequenceOrCommandLogCalls++; return Task.FromResult(Guid.NewGuid().ToString("N")); }
-  public Task<string> LogSequenceStartAsync(string sequenceId, string sequenceName, ExecutionLogContext parentContext, CancellationToken ct = default) { SequenceOrCommandLogCalls++; return Task.FromResult(Guid.NewGuid().ToString("N")); }
-  public Task LogSequenceFinalizeAsync(string executionId, string sequenceId, string sequenceName, string finalStatus, string summary, ExecutionLogContext context, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) { SequenceOrCommandLogCalls++; return Task.CompletedTask; }
+  public Task<string> LogSequenceStartAsync(string sequenceId, string sequenceName, CancellationToken ct = default) { Interlocked.Increment(ref _sequenceOrCommandLogCalls); return Task.FromResult(Guid.NewGuid().ToString("N")); }
+  public Task<string> LogSequenceStartAsync(string sequenceId, string sequenceName, ExecutionLogContext parentContext, CancellationToken ct = default) { Interlocked.Increment(ref _sequenceOrCommandLogCalls); return Task.FromResult(Guid.NewGuid().ToString("N")); }
+  public Task LogSequenceFinalizeAsync(string executionId, string sequenceId, string sequenceName, string finalStatus, string summary, ExecutionLogContext context, IReadOnlyList<ExecutionDetailItem>? details = null, CancellationToken ct = default) { Interlocked.Increment(ref _sequenceOrCommandLogCalls); return Task.CompletedTask; }
   public Task<ExecutionSubtreeProjection?> GetSubtreeAsync(string executionId, CancellationToken ct = default) => Task.FromResult<ExecutionSubtreeProjection?>(null);
   public Task<ExecutionLogPage> QueryAsync(ExecutionLogQuery query, CancellationToken ct = default) => Task.FromResult(new ExecutionLogPage(Array.Empty<ExecutionLogEntry>(), null));
   public Task<ExecutionLogEntry?> GetAsync(string id, CancellationToken ct = default) {

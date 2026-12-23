@@ -10,7 +10,7 @@
 - **N-03**: The main tab Authoring opens the sub-tab Sequences. The main tab Settings opens Emulators.
 - **N-04**: The order of the sub-tabs is Sequences, Commands, Games, Images, Backup & Restore. Sequences is the default.
 - **N-05**: `?tab=<name>` opens the named sub-tab, also "Backup & Restore".
-- **N-06**: After a navigation, the address has no item parameter (data-model, section 7).
+- **N-06**: After a navigation, the address has no item parameter (data-model, section 7). An old path that names an item (`/commands/...`, `/games/...`, `/sequences/...`, `/images/...`) or the old page `/triggers` changes to `/`.
 - **N-07**: On a phone, a navigation adds one history entry when the position is different. Browser back opens the page that the operator left, with its session, queue, or entry.
 - **N-08**: On the desktop, no history entry is added.
 - **N-09**: Browser back and forward on a phone open the correct page for each area, also Emulators, Game install, and Account backups.

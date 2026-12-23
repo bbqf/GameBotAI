@@ -84,6 +84,18 @@ export const clearItemParams = (): void => {
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}`);
 };
 
+/** The old paths that name an item or a page that no longer exists. */
+const LEGACY_PATH = /^\/(commands|games|sequences|images|triggers)(\/|$)/i;
+
+/**
+ * Remove an old path (for example `/commands/c1/edit`) from the address of the current entry (feature 239). If not, a
+ * reload after a tab click opens the item of the path again.
+ */
+export const clearLegacyPath = (): void => {
+  if (!LEGACY_PATH.test(window.location.pathname)) return;
+  window.history.replaceState(window.history.state, '', `/${window.location.search}`);
+};
+
 /** Add a history entry for a new screen. Add none when the screen is already shown. */
 export const pushScreen = (position: NavigationPosition): boolean => {
   if (samePosition(position, currentPosition())) return false;

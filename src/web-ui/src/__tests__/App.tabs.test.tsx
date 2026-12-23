@@ -92,6 +92,30 @@ describe('Desktop tabs open their main view (feature 239)', () => {
     expect(isList('Commands')).toBeInTheDocument();
   });
 
+  it('removes the item of an old path, so that a reload shows the list', () => {
+    window.history.replaceState(null, '', '/commands/c1/edit');
+    const first = render(<App />);
+    expect(screen.getByText('Commands item c1')).toBeInTheDocument();
+
+    tab('Commands');
+    expect(isList('Commands')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+
+    first.unmount();
+    render(<App />);
+    expect(isList('Commands')).toBeInTheDocument();
+  });
+
+  it('leaves the Not Found page of the old Triggers address', () => {
+    window.history.replaceState(null, '', '/triggers');
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Not Found' })).toBeInTheDocument();
+
+    tab('Queues');
+    expect(isList('Queues')).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+  });
+
   it('opens Sequences from Games, and the image list from an open image', () => {
     window.history.replaceState(null, '', '/?tab=Games');
     render(<App />);
