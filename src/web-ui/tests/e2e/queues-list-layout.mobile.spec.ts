@@ -87,3 +87,13 @@ test.describe('Queues list layout (phone)', () => {
     });
   }
 });
+
+test.describe('Queues list status (phone, feature 239)', () => {
+  test('shows Idle on a card of 64 px', async ({ page }) => {
+    await mockQueuesApi(page, [{ id: 'q1', name: 'Sleeping Queue', status: 'Running', operatorPause: 'none', idle: true }]);
+    await page.goto('/?area=queues');
+    const card = page.getByTestId('queue-card-q1');
+    await expect(card.getByTestId('queue-status')).toHaveText('Idle');
+    near((await card.boundingBox())!.height, 64);
+  });
+});

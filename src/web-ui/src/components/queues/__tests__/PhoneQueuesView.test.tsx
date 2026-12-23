@@ -795,3 +795,21 @@ describe('PhoneQueuesView cards and footer bar (feature 210)', () => {
     expect(screen.queryByText(/← Back/)).not.toBeInTheDocument();
   });
 });
+
+describe('PhoneQueuesView status (feature 239)', () => {
+  it('shows the chip Idle, the mark Not live, and "Waiting for the device" on the cards', async () => {
+    queuesMock.listQueues.mockResolvedValue([
+      queue({ id: 'idle', name: 'Sleeping', status: 'Running' }),
+      queue({ id: 'dead', name: 'Gated', status: 'Running', deviceLiveness: 'not_live' })
+    ]);
+    queuesMock.getQueueMonitor.mockImplementation(async (id) => ({ ...monitorDto(), queueId: id, running: true, current: null, upcoming: [], hasDueWork: id === 'dead' }));
+
+    render(<PhoneQueuesView />);
+
+    const sleeping = await screen.findByTestId('queue-card-idle');
+    expect(await within(sleeping).findByText('Idle')).toBeInTheDocument();
+    const gated = screen.getByTestId('queue-card-dead');
+    expect(gated).toHaveTextContent('Waiting for the device');
+    expect(within(gated).getByTestId('not-live-chip')).toBeInTheDocument();
+  });
+});

@@ -4,11 +4,6 @@ import { NewImagePage } from './NewImagePage';
 import { listImages, deleteImage } from '../../services/images';
 import { ImageThumbnail } from '../../components/images/ImageThumbnail';
 import { Button, ConfirmDialog, ListView, PageHeader, type ListColumn, type ListState } from '../../components/ui';
-import { useResetSignal } from '../../hooks/useResetSignal';
-
-type ImagesListPageProps = {
-  navResetSignal?: number;
-};
 
 type View = { kind: 'list' } | { kind: 'new' } | { kind: 'detail'; id: string };
 
@@ -30,7 +25,7 @@ const imageColumns: ListColumn<ImageRow>[] = [
   },
 ];
 
-export const ImagesListPage: React.FC<ImagesListPageProps> = ({ navResetSignal }) => {
+export const ImagesListPage: React.FC = () => {
   const [ids, setIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -65,7 +60,6 @@ export const ImagesListPage: React.FC<ImagesListPageProps> = ({ navResetSignal }
       .map((id) => ({ id }));
   }, [ids, filter]);
 
-  useResetSignal(navResetSignal, () => setView({ kind: 'list' }));
 
   const toList = () => setView({ kind: 'list' });
   const openDetail = (id: string) => { setMessage(undefined); setView({ kind: 'detail', id }); };

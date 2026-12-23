@@ -15,7 +15,6 @@ import { FormSection } from '../components/unified/FormLayout';
 import { SearchableDropdown, SearchableOption } from '../components/SearchableDropdown';
 import { SortableSequenceStepList } from '../components/SortableSequenceStepList';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
-import { useResetSignal } from '../hooks/useResetSignal';
 import { validatePerStepConditions, parseParameterErrors, parameterErrorSummary } from '../lib/validation';
 import { isLinearStepArray, toCommandStepIds, toInterStepDelayRange, toLinearSteps } from '../lib/sequenceMapping';
 import { LoopBlock } from '../components/sequences/LoopBlock';
@@ -1053,10 +1052,9 @@ const buildParameterBindingsPayload = (
 type SequencesPageProps = {
   initialCreate?: boolean;
   initialEditId?: string;
-  navResetSignal?: number;
 };
 
-export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, initialEditId, navResetSignal }) => {
+export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, initialEditId }) => {
   const [sequences, setSequences] = useState<SequenceDto[]>([]);
   const [creating, setCreating] = useState(Boolean(initialCreate));
   const [commandOptions, setCommandOptions] = useState<SearchableOption[]>([]);
@@ -1305,7 +1303,6 @@ export const SequencesPage: React.FC<SequencesPageProps> = ({ initialCreate, ini
     resetForm();
   };
 
-  useResetSignal(navResetSignal, () => { if (editorOpen) backToList(); });
 
   const renderActionStepFields = useCallback((
     step: SequenceStep,

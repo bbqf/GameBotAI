@@ -13,9 +13,9 @@ import {
   startRestart
 } from '../services/monitoringApi';
 import { ScreenshotView } from '../components/monitoring/ScreenshotView';
-import { SessionList, SessionStateChip } from '../components/monitoring/SessionList';
-import { NotLiveBadge } from '../components/queues/NotLiveBadge';
-import { deviceKind, sessionChip, startedText } from '../components/monitoring/sessionView';
+import { QueueCheckBadge, SessionList, SessionStateChip } from '../components/monitoring/SessionList';
+import { queueNameLine, sessionChip, startedText } from '../components/monitoring/sessionView';
+import { loadQueueOverview, type QueueOverview } from '../services/queueOverview';
 import { Button, ConfirmDialog, FooterBar, PageHeader } from '../components/ui';
 import type { ListState } from '../components/ui';
 import './Monitoring.phone.css';
@@ -30,6 +30,8 @@ export type MonitoringPageProps = {
   connectionState?: ConnectionState;
   /** Change this number to reload the list (for example after the connection returns). */
   reloadSignal?: number;
+  /** Opens the queue that the operator came from (feature 239). */
+  onOpenQueue?: (queueId: string) => void;
 };
 
 const stepText: Record<RestartStep, string> = {
@@ -57,8 +59,12 @@ const withSessionParam = (id: string | null): string => {
   const params = new URLSearchParams(window.location.search);
   if (id) params.set('session', id);
   else params.delete('session');
+  // A new selection does not come from a queue (feature 239).
+  params.delete('fromQueue');
   return `${window.location.pathname}?${params.toString()}`;
 };
+
+const readFromQueue = (): string | null => new URLSearchParams(window.location.search).get('fromQueue');
 
 const errorText = (err: unknown): string =>
   err instanceof ApiError || err instanceof Error ? err.message : 'The request failed.';
@@ -70,13 +76,15 @@ type RestartView = { sessionId: string; record: SessionRestartRecordDto };
  * session, and the restart of the whole emulator. One component serves the desktop and the phone layout. The
  * selected session is page state and the address query `session`, so a layout change keeps it (contract M-40).
  */
-export const MonitoringPage: React.FC<MonitoringPageProps> = ({ layout, connectionState = 'online', reloadSignal = 0 }) => {
+export const MonitoringPage: React.FC<MonitoringPageProps> = ({ layout, connectionState = 'online', reloadSignal = 0, onOpenQueue }) => {
   const detectedLayout = useLayoutMode();
   const phone = (layout ?? detectedLayout) === 'phone';
   const lost = connectionState === 'lost';
 
   const [sessions, setSessions] = useState<MonitoredSessionDto[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  // The queues and monitors of the owner queues, for the activity text of the list (feature 239).
+  const [overview, setOverview] = useState<QueueOverview | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | null>(readSessionParam);
   const [ended, setEnded] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -91,9 +99,16 @@ export const MonitoringPage: React.FC<MonitoringPageProps> = ({ layout, connecti
       const list = await listMonitoredSessions();
       setSessions(list);
       setListError(null);
+      if (!list.some((s) => s.ownerQueueId)) return;
     } catch (err) {
       setListError(errorText(err));
       setSessions((prev) => prev ?? []);
+      return;
+    }
+    try {
+      setOverview(await loadQueueOverview());
+    } catch {
+      // A failed read of the queues keeps the old data. The session list stays.
     }
   }, []);
 
@@ -227,12 +242,12 @@ export const MonitoringPage: React.FC<MonitoringPageProps> = ({ layout, connecti
         Restart emulator
       </Button>
     );
-    const kind = deviceKind(session.ownerQueueDeviceLiveness);
+    const queueName = queueNameLine(session);
     return (
       <section className="monitoring-detail" data-testid="monitoring-detail">
         <PageHeader
           title={session.name}
-          onBack={phone ? closeDetail : () => select(null)}
+          onBack={closeDetail}
           status={sessionChip(session.state)}
           actions={phone ? undefined : restartButton()}
         />
@@ -244,14 +259,20 @@ export const MonitoringPage: React.FC<MonitoringPageProps> = ({ layout, connecti
                 <dt className="ui-kv__label">State</dt>
                 <dd className="ui-kv__value"><SessionStateChip state={session.state} /></dd>
               </div>
-              <div className="ui-kv__row">
-                <dt className="ui-kv__label">Queue</dt>
-                <dd className="ui-kv__value">{session.ownerQueueName ?? '—'}</dd>
-              </div>
-              <div className="ui-kv__row">
-                <dt className="ui-kv__label">Device</dt>
-                <dd className="ui-kv__value">{kind === 'not_live' ? <NotLiveBadge /> : kind === 'live' ? 'Live' : '—'}</dd>
-              </div>
+              {queueName && (
+                <div className="ui-kv__row">
+                  <dt className="ui-kv__label">Queue</dt>
+                  <dd className="ui-kv__value">{queueName}</dd>
+                </div>
+              )}
+              {session.ownerQueueDeviceLiveness === 'not_live' && (
+                <div className="ui-kv__row">
+                  <dt className="ui-kv__label">Queue check</dt>
+                  <dd className="ui-kv__value">
+                    <QueueCheckBadge /> The queue holds its work because its device check failed.
+                  </dd>
+                </div>
+              )}
               <div className="ui-kv__row">
                 <dt className="ui-kv__label">Sequence</dt>
                 {session.currentSequenceName ? (
@@ -300,10 +321,18 @@ export const MonitoringPage: React.FC<MonitoringPageProps> = ({ layout, connecti
     );
   };
 
-  /** On-screen back (phone): back in the history, or the list when this is the first entry. */
+  /**
+   * The back arrow of the detail. On a phone it is a step back in the history, when there is one. Else, a session that
+   * the operator opened from a queue goes back to that queue (feature 239), and other sessions go back to the list.
+   */
   function closeDetail() {
-    if (!isFirstEntry()) {
+    if (phone && !isFirstEntry()) {
       window.history.back();
+      return;
+    }
+    const fromQueue = readFromQueue();
+    if (fromQueue && onOpenQueue) {
+      onOpenQueue(fromQueue);
       return;
     }
     select(null);
@@ -330,7 +359,7 @@ export const MonitoringPage: React.FC<MonitoringPageProps> = ({ layout, connecti
         <>
           <PageHeader title="Monitor" />
           {notices}
-          <SessionList sessions={sessions ?? []} state={listState} onSelect={select} mode={phone ? 'phone' : 'desktop'} />
+          <SessionList sessions={sessions ?? []} state={listState} onSelect={select} mode={phone ? 'phone' : 'desktop'} overview={overview} />
         </>
       )}
     </div>

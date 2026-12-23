@@ -1,4 +1,5 @@
 import {
+  AUTHORING_FIRST,
   AUTHORING_TABS,
   MAIN_TABS,
   MORE_DESKTOP_ONLY_ROWS,
@@ -150,7 +151,8 @@ describe('navigation groups (feature 205)', () => {
   });
 
   it('lists the Authoring tabs in order', () => {
-    expect(AUTHORING_TABS).toEqual(['Commands', 'Games', 'Sequences', 'Images', 'Backup & Restore']);
+    expect(AUTHORING_TABS).toEqual(['Sequences', 'Commands', 'Games', 'Images', 'Backup & Restore']);
+    expect(AUTHORING_FIRST).toBe('Sequences');
   });
 
   it('lists the 5 desktop top tabs and the 4 phone tabs', () => {

@@ -241,3 +241,35 @@ describe('buildScheduleRows smart scheduling (feature 189)', () => {
     expect(rows.find((r) => r.name === 'Alpha')?.timingText).toBe('10:10 (in 10 min)');
   });
 });
+
+describe('buildQueueActivity (feature 239)', () => {
+  const running = { status: 'Running' as const };
+
+  it('names a failure-policy pause before each other state', () => {
+    expect(buildQueueActivity({ ...running, failurePolicyPaused: true, operatorPause: 'paused' }, monitor())).toBe('Paused after failures');
+  });
+
+  it('shows "Waiting for the device" only when work is due and the device is not live', () => {
+    const notLive = { ...running, deviceLiveness: 'not_live' as const };
+
+    expect(buildQueueActivity(notLive, monitor({ hasDueWork: true }))).toBe('Waiting for the device');
+    expect(buildQueueActivity(notLive, monitor())).toBe('Waiting for the device');
+    expect(buildQueueActivity(notLive, monitor({ hasDueWork: false, nothingScheduled: true }))).toBe('Nothing scheduled');
+    expect(buildQueueActivity(notLive, monitor({ current: item({ sequenceName: 'Help All' }) }))).toBe('Running: Help All');
+  });
+});
+
+describe('buildScheduleRows with a due booking (feature 239)', () => {
+  it('keeps the row and its time', () => {
+    const rows = buildScheduleRows(
+      monitor({ upcoming: [item({ sequenceId: 's1', expectedAt: at(9, 59), relativeLabel: 'due', order: 1 })] }),
+      template([entry('s1', 'Alpha')]),
+      null,
+      NOW
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].nextAt).toBe(at(9, 59));
+    expect(rows[0].timingText).toContain('09:59');
+  });
+});

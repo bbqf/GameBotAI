@@ -11,6 +11,10 @@ export type QueueMonitorProps = {
   onReturnToEditor?: () => void;
   /** Called with each snapshot that the poll reads. The detail page uses the run start time. */
   onSnapshot?: (snapshot: QueueMonitorDto) => void;
+  /** The activity text of the queue, for the "Now" row of the card (feature 239). */
+  activity?: string;
+  /** Opens the monitor of the emulator of the run (feature 239). */
+  onOpenMonitor?: (sessionId: string) => void;
 };
 
 /**
@@ -20,7 +24,7 @@ export type QueueMonitorProps = {
  * switches to an "ended" state and stops polling. No run controls — start/stop/schedule stay in the
  * queues overview.
  */
-export const QueueMonitor: React.FC<QueueMonitorProps> = ({ queueId, onReturnToEditor, onSnapshot }) => {
+export const QueueMonitor: React.FC<QueueMonitorProps> = ({ queueId, onReturnToEditor, onSnapshot, activity, onOpenMonitor }) => {
   const [snapshot, setSnapshot] = useState<QueueMonitorDto | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
   const stoppedRef = useRef(false);
@@ -49,5 +53,5 @@ export const QueueMonitor: React.FC<QueueMonitorProps> = ({ queueId, onReturnToE
     return () => clearInterval(timer);
   }, [poll]);
 
-  return <NowRunningCard snapshot={snapshot} error={error} onReturnToEditor={onReturnToEditor} />;
+  return <NowRunningCard snapshot={snapshot} error={error} onReturnToEditor={onReturnToEditor} activity={activity} onOpenMonitor={onOpenMonitor} />;
 };

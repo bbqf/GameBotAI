@@ -22,6 +22,7 @@ import { DesktopOnlyNotice } from './components/phone/DesktopOnlyNotice';
 import { MorePage } from './components/phone/MorePage';
 import { PhoneQueuesView } from './components/queues/PhoneQueuesView';
 import {
+  AUTHORING_FIRST,
   AUTHORING_TABS,
   AuthoringTab,
   MainTabId,
@@ -34,8 +35,8 @@ import {
   mainTabOf,
   navigationAreas
 } from './types/navigation';
-import { initFirstEntry, isFirstEntry, parseAddress, pushScreen, replaceScreen } from './lib/phoneHistory';
-import { shouldBlockLeave } from './lib/phoneLeaveGuard';
+import { clearItemParams, clearLegacyPath, initFirstEntry, isFirstEntry, parseAddress, pushScreen, replaceScreen } from './lib/phoneHistory';
+import { requestLeave, shouldBlockLeave } from './lib/leaveGuard';
 import { CONFIGURATION_AREA_PATH, ConfigurationPage } from './pages/Configuration';
 import { EXECUTION_AREA_PATH, EXECUTION_LOGS_AREA_PATH, ExecutionPage } from './pages/Execution';
 import { ExecutionLogsPage } from './pages/ExecutionLogs';
@@ -119,14 +120,12 @@ export const App: React.FC = () => {
     const creationTarget = searchParams.get('create')?.toLowerCase();
     const initialId = searchParams.get('id') ?? undefined;
     const legacy = legacyPathToTab(window.location.pathname);
-    const initialTab = requestedTab ?? legacy?.tab ?? 'Commands';
+    const initialTab = requestedTab ?? legacy?.tab ?? AUTHORING_FIRST;
     const initialCreate = creationTarget ?? (legacy?.create ? legacy.tab.toLowerCase() : undefined);
     const derivedId = initialId ?? legacy?.id;
     return {
       tab: initialTab,
-      creationTarget: initialCreate,
-      initialId: derivedId,
-      legacy
+      linkedItem: initialCreate || derivedId ? { tab: initialTab, create: initialCreate, id: derivedId } : null
     };
   }, []);
 
@@ -142,40 +141,72 @@ export const App: React.FC = () => {
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(() => (
     phone && getInitialArea(phone) === 'queues' ? getInitialEntryId() : null
   ));
-  // Raised when the phone back step or a tab bar move met the leave guard of the entry page (feature 185).
-  const [leaveRequest, setLeaveRequest] = useState(0);
   // The title that the phone queue view reports: the queue name, or the entry name on the entry page (feature 210).
   const [queuesPhoneTitle, setQueuesPhoneTitle] = useState<string | null>(null);
   const ignoreNextPopState = useRef(false);
   const [tab, setTab] = useState<AuthoringTab>(initialLocation.tab);
-  // Bumped when the user re-clicks the already-active tab/area, signalling the
-  // mounted page to return to its list view (honoring unsaved changes).
-  const [authoringResetSignal, setAuthoringResetSignal] = useState(0);
-  const [queuesResetSignal, setQueuesResetSignal] = useState(0);
+  // The item that the address named at the start. The first navigation clears it (feature 239).
+  const [linkedItem, setLinkedItem] = useState(initialLocation.linkedItem);
+  // The key of the area content. Each navigation raises it, so that the target shows its main view.
+  const [navKey, setNavKey] = useState(0);
+  // The queue that the desktop Queues page opens at its mount, after the back arrow of the Monitor page.
+  const [openQueueId, setOpenQueueId] = useState<string | null>(null);
 
-  const handleTabChange = (next: AuthoringTab) => {
-    if (next === tab) { setAuthoringResetSignal((s) => s + 1); return; }
-    setTab(next);
-  };
-
-  const handleAreaChange = (next: NavigationAreaId) => {
-    // The entry page has unsaved edits: it asks the operator first.
-    if (phone && shouldBlockLeave()) {
-      setLeaveRequest((count) => count + 1);
-      return;
-    }
-    if (phone) pushScreen({ area: next, queueId: null });
-    if (next === activeArea) {
-      if (next === 'authoring') setAuthoringResetSignal((s) => s + 1);
-      else if (next === 'queues') setQueuesResetSignal((s) => s + 1);
+  /**
+   * The one path of each navigation control (feature 239): ask the leave guard, remove the item from the address, and
+   * open the main view of the target. On a phone the step also adds a history entry.
+   */
+  const navigateTo = (area: NavigationAreaId, nextTab?: AuthoringTab) => {
+    requestLeave(() => {
+      if (phone) pushScreen({ area, queueId: null });
+      clearItemParams();
+      clearLegacyPath();
+      setNotFound(false);
+      setLinkedItem(null);
+      setOpenQueueId(null);
+      setActiveArea(area);
+      if (nextTab) setTab(nextTab);
       setSelectedQueueId(null);
       setSelectedEntryId(null);
-      return;
-    }
-    setActiveArea(next);
-    setSelectedQueueId(null);
-    setSelectedEntryId(null);
+      setNavKey((key) => key + 1);
+    });
   };
+
+  /** The Device link of a running queue: open the monitor of its emulator (feature 239). */
+  const handleOpenMonitor = (sessionId: string, queueId: string) => {
+    requestLeave(() => {
+      if (phone) pushScreen({ area: 'monitoring', queueId: null, sessionId });
+      else clearItemParams();
+      const params = new URLSearchParams(window.location.search);
+      params.set('area', 'monitoring');
+      params.set('session', sessionId);
+      params.set('fromQueue', queueId);
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
+      setLinkedItem(null);
+      setOpenQueueId(null);
+      setActiveArea('monitoring');
+      setSelectedQueueId(null);
+      setSelectedEntryId(null);
+      setNavKey((key) => key + 1);
+    });
+  };
+
+  /** The back arrow of a monitor that the operator opened from a queue: show that queue again. */
+  const handleBackToQueue = (queueId: string) => {
+    requestLeave(() => {
+      if (phone) replaceScreen({ area: 'queues', queueId });
+      else clearItemParams();
+      setOpenQueueId(phone ? null : queueId);
+      setActiveArea('queues');
+      setSelectedQueueId(phone ? queueId : null);
+      setSelectedEntryId(null);
+      setNavKey((key) => key + 1);
+    });
+  };
+
+  const handleTabChange = (next: AuthoringTab) => navigateTo('authoring', next);
+
+  const handleAreaChange = (next: NavigationAreaId) => navigateTo(next, next === 'authoring' ? AUTHORING_FIRST : undefined);
 
   // A click on the Settings tab always opens its first page. Another tab opens the area of the same name.
   const handleMainTab = (next: MainTabId) => {
@@ -199,27 +230,24 @@ export const App: React.FC = () => {
    * first. Then it goes back in the history, or to the parent screen when this is the first entry.
    */
   const handlePhoneQueuesBack = () => {
-    if (shouldBlockLeave()) {
-      setLeaveRequest((count) => count + 1);
-      return;
-    }
-    if (!isFirstEntry()) {
-      window.history.back();
-      return;
-    }
-    if (selectedQueueId && selectedEntryId) {
-      replaceScreen({ area: 'queues', queueId: selectedQueueId, entryId: null });
-      handleOpenEntry(selectedQueueId, null);
-      return;
-    }
-    replaceScreen({ area: 'queues', queueId: null });
-    handleOpenQueue(null);
+    requestLeave(() => {
+      if (!isFirstEntry()) {
+        window.history.back();
+        return;
+      }
+      if (selectedQueueId && selectedEntryId) {
+        replaceScreen({ area: 'queues', queueId: selectedQueueId, entryId: null });
+        handleOpenEntry(selectedQueueId, null);
+        return;
+      }
+      replaceScreen({ area: 'queues', queueId: null });
+      handleOpenQueue(null);
+    });
   };
   const phoneQueueOpen = phone && activeArea === 'queues' && Boolean(selectedQueueId);
-  const creationTarget = initialLocation.creationTarget;
-  const requestedTab = initialLocation.tab;
-  const initialId = initialLocation.initialId;
-  const isLegacyTriggersPath = useMemo(() => window.location.pathname.toLowerCase().startsWith('/triggers'), []);
+  const linkedIdFor = (name: AuthoringTab) => (linkedItem?.tab === name ? linkedItem.id : undefined);
+  // The old Triggers address has no page. The first navigation leaves the Not Found page (feature 239).
+  const [notFound, setNotFound] = useState(() => window.location.pathname.toLowerCase().startsWith('/triggers'));
 
   useEffect(() => {
     const unsub = token$.subscribe((t) => {
@@ -239,11 +267,11 @@ export const App: React.FC = () => {
         ignoreNextPopState.current = false;
         return;
       }
-      // A browser cannot cancel a back step. Go forward one step again and let the page ask the operator.
+      // A browser cannot cancel a back step. Go forward one step again and ask the operator. "Leave" then goes back.
       if (shouldBlockLeave()) {
         ignoreNextPopState.current = true;
         window.history.go(1);
-        setLeaveRequest((count) => count + 1);
+        requestLeave(() => window.history.back());
         return;
       }
       const position = parseAddress(window.location, 'queues');
@@ -282,8 +310,16 @@ export const App: React.FC = () => {
     // The entry is part of the address only on the phone entry page.
     if (phone && activeArea === 'queues' && selectedQueueId && selectedEntryId) params.set('entry', selectedEntryId);
     else params.delete('entry');
-    if (params.has('create')) params.delete('create');
-    if (params.has('id')) params.delete('id');
+    params.delete('create');
+    params.delete('id');
+    if (activeArea !== 'monitoring') {
+      params.delete('session');
+      params.delete('fromQueue');
+    }
+    if (activeArea !== 'game-install' && activeArea !== 'account-backups') {
+      params.delete('gameId');
+      params.delete('instanceIndex');
+    }
     const next = `${window.location.pathname}?${params.toString()}`;
     // Keep the current state, so the entry index stays after a sync (contract H-06). The desktop state is null.
     window.history.replaceState(window.history.state, '', next);
@@ -292,10 +328,10 @@ export const App: React.FC = () => {
   const renderAuthoring = () => (
     <section id="authoring-panel" className="authoring">
       <ErrorBoundary>
-        {tab === 'Commands' && <CommandsPage initialCreate={creationTarget === 'commands'} initialEditId={requestedTab === 'Commands' ? initialId : undefined} navResetSignal={authoringResetSignal} />}
-        {tab === 'Games' && <GamesPage initialCreate={creationTarget === 'games'} initialEditId={requestedTab === 'Games' ? initialId : undefined} navResetSignal={authoringResetSignal} />}
-        {tab === 'Sequences' && <SequencesPage initialCreate={creationTarget === 'sequences'} initialEditId={requestedTab === 'Sequences' ? initialId : undefined} navResetSignal={authoringResetSignal} />}
-        {tab === 'Images' && <ImagesListPage navResetSignal={authoringResetSignal} />}
+        {tab === 'Commands' && <CommandsPage initialCreate={linkedItem?.create === 'commands'} initialEditId={linkedIdFor('Commands')} />}
+        {tab === 'Games' && <GamesPage initialCreate={linkedItem?.create === 'games'} initialEditId={linkedIdFor('Games')} />}
+        {tab === 'Sequences' && <SequencesPage initialCreate={linkedItem?.create === 'sequences'} initialEditId={linkedIdFor('Sequences')} />}
+        {tab === 'Images' && <ImagesListPage />}
         {tab === 'Backup & Restore' && <BackupRestorePage />}
       </ErrorBoundary>
     </section>
@@ -305,8 +341,8 @@ export const App: React.FC = () => {
     <section id="queues-panel" className="queues">
       <ErrorBoundary>
         {phone
-          ? <PhoneQueuesView connectionState={connectionState} reloadSignal={reloadSignal} queueId={selectedQueueId} onOpenQueue={handleOpenQueue} entryId={selectedEntryId} onOpenEntry={handleOpenEntry} leaveRequest={leaveRequest} onTitleChange={setQueuesPhoneTitle} />
-          : <QueuesPage navResetSignal={queuesResetSignal} />}
+          ? <PhoneQueuesView connectionState={connectionState} reloadSignal={reloadSignal} queueId={selectedQueueId} onOpenQueue={handleOpenQueue} entryId={selectedEntryId} onOpenEntry={handleOpenEntry} onTitleChange={setQueuesPhoneTitle} onOpenMonitor={handleOpenMonitor} />
+          : <QueuesPage openQueueId={openQueueId} onOpenMonitor={handleOpenMonitor} />}
       </ErrorBoundary>
     </section>
   );
@@ -397,7 +433,7 @@ export const App: React.FC = () => {
   const renderMonitoring = () => (
     <section id="monitoring-panel" className="monitoring">
       <ErrorBoundary>
-        <MonitoringPage layout={phone ? 'phone' : 'desktop'} connectionState={connectionState} reloadSignal={reloadSignal} />
+        <MonitoringPage layout={phone ? 'phone' : 'desktop'} connectionState={connectionState} reloadSignal={reloadSignal} onOpenQueue={handleBackToQueue} />
       </ErrorBoundary>
     </section>
   );
@@ -412,7 +448,7 @@ export const App: React.FC = () => {
   const activeAreaDef = navigationAreas.find((a) => a.id === activeArea);
 
   const renderActiveArea = () => {
-    if (isLegacyTriggersPath) return renderNotFound();
+    if (notFound) return renderNotFound();
     // A desktop-only area never renders its content on a phone (contract C-04).
     if (phone && activeAreaDef?.phone === 'desktop-only') {
       return <DesktopOnlyNotice areaLabel={activeAreaDef.label} onBack={() => handleAreaChange('more')} />;
@@ -468,7 +504,8 @@ export const App: React.FC = () => {
             onOpenConfiguration={() => handleAreaChange('configuration')}
           />
         )}
-        {renderActiveArea()}
+        {/* A new key mounts the content again, so each navigation shows the main view. A layout change keeps the key. */}
+        <React.Fragment key={navKey}>{renderActiveArea()}</React.Fragment>
       </main>
       {phone && <PhoneTabBar areas={navigationAreas} activeArea={activeArea} onChange={handleAreaChange} />}
     </div>

@@ -178,7 +178,7 @@ describe('Desktop Settings and Authoring sub-tabs (feature 205)', () => {
   it('shows the Authoring sub-tabs and no Authoring heading', () => {
     render(<App />);
     const nav = screen.getByRole('navigation', { name: 'Authoring Navigation' });
-    expect(within(nav).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Commands', 'Games', 'Sequences', 'Images', 'Backup & Restore']);
+    expect(within(nav).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Sequences', 'Commands', 'Games', 'Images', 'Backup & Restore']);
     expect(screen.queryByRole('heading', { name: 'Authoring' })).toBeNull();
     expect(screen.queryByText('GameBot Web UI')).toBeNull();
   });

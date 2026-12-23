@@ -2,7 +2,7 @@ import type { EntryState, QueueDetailDto } from '../../services/queues';
 import { msToMinutes } from './deviceRecoveryForm';
 
 /** One row of the read-only Queue card. `notLive` shows the "Not live" mark after the value. */
-export type QueueSummaryRow = { label: string; value: string; notLive?: boolean };
+export type QueueSummaryRow = { label: string; value: string; notLive?: boolean; opensMonitor?: boolean };
 
 export type QueueSummaryOptions = {
   /** True when the queue runs. A running queue shows the Device and Running since rows. */
@@ -47,7 +47,10 @@ export const queueSummaryRows = (
   options: QueueSummaryOptions,
 ): QueueSummaryRow[] => {
   const notLive = (detail.health?.deviceLiveness?.state ?? detail.deviceLiveness) === 'not_live';
-  const device: QueueSummaryRow = notLive ? { label: 'Device', value: '', notLive: true } : { label: 'Device', value: 'Live' };
+  // The Device value opens the monitor of the emulator when the page has its session (feature 239).
+  const device: QueueSummaryRow = notLive
+    ? { label: 'Device', value: '', notLive: true, opensMonitor: true }
+    : { label: 'Device', value: 'Live', opensMonitor: true };
   const emulator: QueueSummaryRow = { label: 'Emulator', value: detail.emulatorSerial || '—' };
   const game: QueueSummaryRow = { label: 'Game', value: detail.linkedGameName ?? '—' };
   if (options.phone) {

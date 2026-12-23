@@ -2,7 +2,7 @@
 
 **Feature Branch**: `185-queues-params-mobile`
 **Created**: 2026-11-09
-**Status**: Implemented
+**Status**: Implemented (iterated by 239)
 **Input**: User description: "Make the Queues page sleeker by moving the scheduling under the parameters. Also make the parameters available on the mobile UI. Consider making parameters a separate page at least on the mobile UI, but think if it would be possible to integrate it smoothly in the desktop ui as well"
 
 ## Clarifications

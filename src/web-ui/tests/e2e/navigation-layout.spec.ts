@@ -72,7 +72,7 @@ test.describe('Navigation layout (desktop)', () => {
     await open(page, '/');
 
     const sub = page.getByRole('navigation', { name: 'Authoring Navigation' });
-    await expect(sub.getByRole('tab')).toHaveText(['Commands', 'Games', 'Sequences', 'Images', 'Backup & Restore']);
+    await expect(sub.getByRole('tab')).toHaveText(['Sequences', 'Commands', 'Games', 'Images', 'Backup & Restore']);
     await expect(page.getByRole('heading', { name: 'Authoring', exact: true })).toHaveCount(0);
   });
 
@@ -101,11 +101,11 @@ test.describe('Navigation layout (desktop)', () => {
     await expect(titles(page)).toHaveText(['Alert settings']);
   });
 
-  test('D-10: the address names no area: Authoring > Commands shows', async ({ page }) => {
+  test('D-10: the address names no area: Authoring > Sequences shows', async ({ page }) => {
     await open(page, '/');
 
     await expect(topTab(page, 'Authoring')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('navigation', { name: 'Authoring Navigation' }).getByRole('tab', { name: 'Commands' }))
+    await expect(page.getByRole('navigation', { name: 'Authoring Navigation' }).getByRole('tab', { name: 'Sequences' }))
       .toHaveAttribute('aria-selected', 'true');
   });
 

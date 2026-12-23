@@ -225,6 +225,35 @@ internal sealed class QueueRunHandle {
     lock (_currentLock) { _currentSequenceStartedAt = null; }
   }
 
+  // ── Firing group marker (feature 239) ────────────────────────────────────────────────────────
+  // The monitor uses it to show the due bookings and to leave out only the run in progress. The calls do not raise
+  // Changed (that event writes the resume state), and no scheduling decision reads the value.
+
+  private volatile QueueFiring? _firing;
+
+  /// <summary>The firing group that the run loop handles now; null between groups.</summary>
+  public QueueFiring? Firing => _firing;
+
+  /// <summary>Sets the marker of a new firing group. The group is in the state "preparing".</summary>
+  public void BeginFiring(QueueFiring firing) {
+    ArgumentNullException.ThrowIfNull(firing);
+    _firing = firing with { State = QueueFiringState.Preparing };
+  }
+
+  /// <summary>Records that the main sequence of the group starts. It does nothing with no marker.</summary>
+  public void MarkFiringRunning() => SetFiringState(QueueFiringState.Running);
+
+  /// <summary>Records that the main sequence of the group ended, or that the gate held it. It does nothing with no marker.</summary>
+  public void CompleteFiring() => SetFiringState(QueueFiringState.Done);
+
+  /// <summary>Removes the marker.</summary>
+  public void ClearFiring() => _firing = null;
+
+  // Only the run loop thread writes the marker, so the read and the write need no lock.
+  private void SetFiringState(QueueFiringState state) {
+    if (_firing is { } firing) _firing = firing with { State = state };
+  }
+
   // ── Cycle ledger (feature 086) ───────────────────────────────────────────────────────────────
 
   /// <summary>
@@ -790,6 +819,11 @@ internal sealed class QueueRunHandle {
       _inFlightOncePerRun?.RemoveAll(x => string.Equals(x.Id, entryId, StringComparison.Ordinal));
       return _cancelledInFlightIds.Remove(entryId);
     }
+  }
+
+  /// <summary>True when a Cancel marked the in-flight once-per-run booking <paramref name="id"/> (feature 239).</summary>
+  public bool IsInFlightCancelled(string id) {
+    lock (_drainLock) { return _cancelledInFlightIds.Contains(id); }
   }
 
   /// <summary>

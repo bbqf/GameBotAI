@@ -1,6 +1,7 @@
-import type { EntryState, QueueDetailDto, QueueDto, QueueMonitorDto, QueueMonitorItemDto } from '../../services/queues';
+import type { EntryState, QueueDetailDto, QueueMonitorDto, QueueMonitorItemDto } from '../../services/queues';
 import type { QueueTemplateDetail } from '../../services/queueTemplates';
 import { scheduleSummary } from './scheduleSummary';
+import { hasRunningSequence, type QueueStatusInput } from './queueStatus';
 
 /** One scheduled entry of a queue, ready to show (data-model.md, ScheduleRow). */
 export type ScheduleRow = {
@@ -151,21 +152,24 @@ const nextUpcomingTime = (monitor: QueueMonitorDto | null | undefined): string |
 
 /**
  * The activity text of a queue. The Queues list and the phone card both use it, so they show the same text.
- * The first rule that fits wins: stopped, paused, pausing, a running sequence, the next time, nothing scheduled, waiting.
+ * The first rule that fits wins: stopped, paused after failures, paused, pausing, a running sequence, waiting for the
+ * device (due work and a failed device check), the next time, nothing scheduled, waiting.
  */
 export const buildQueueActivity = (
-  queue: Pick<QueueDto, 'status' | 'operatorPause'>,
+  queue: QueueStatusInput,
   monitor: QueueMonitorDto | null | undefined
 ): string => {
   if (queue.status !== 'Running') return 'Stopped';
+  if (queue.failurePolicyPaused) return 'Paused after failures';
   if (queue.operatorPause === 'paused') return 'Paused';
   if (queue.operatorPause === 'pausing') return 'Pausing';
   // No monitor data (not loaded yet, or the call failed): the status is all that is known.
   if (!monitor) return 'Running';
   const current = monitor.current;
-  if (current && current.scheduleKind !== 'IdlePause') {
+  if (current && hasRunningSequence(monitor)) {
     return `Running: ${current.sequenceName ?? current.sequenceId}`;
   }
+  if (monitor.hasDueWork !== false && queue.deviceLiveness === 'not_live') return 'Waiting for the device';
   const next = nextUpcomingTime(monitor);
   if (next) return `Next run at ${formatClock(new Date(next))}`;
   if (monitor?.nothingScheduled) return 'Nothing scheduled';

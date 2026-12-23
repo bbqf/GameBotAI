@@ -1,6 +1,6 @@
 # UI Guidelines
 
-Last reviewed: 2026-12-02 (feature 216, the Clear list button of the Alerts page; feature 215, the Alerts page, and features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages, with the Queues filter bar)
+Last reviewed: 2026-12-23 (feature 239, the sub-tab order, the chip Idle, and the queue rules; feature 216, the Clear list button of the Alerts page; feature 215, the Alerts page, and features 203, 204, 205, 206, 207, 208, 209, 210, 211, and 212, and the final check of all pages, with the Queues filter bar)
 
 These rules give all pages of the web UI one design, on the phone and on the desktop. The phone layout is the base. The
 desktop layout uses the same parts, in the same order, with more space.
@@ -77,9 +77,11 @@ The buttons are flat. They have no gradient and do not move on hover.
 - **N3. Desktop.** Top tabs with an icon and a name, in the app bar.
 - **N4. Second level.** On the desktop, the sub-tabs of Authoring go in a second row under the app bar. The pages of Settings go
   in a side navigation at the left (feature 234).
-  - Authoring: Commands, Games, Sequences, Images, Backup & Restore.
+  - Authoring: Sequences, Commands, Games, Images, Backup & Restore. A click on the Authoring tab opens Sequences.
   - Settings, group "Emulators and games": Emulators, Game install, Account backups, Gamepacks. Group "System": Execution logs,
     Alert settings, Execution, Configuration, Update. A click on the Settings tab opens Emulators.
+  - A tab, a sub-tab, or a Settings entry opens its main view, also when it is the active one. Edits that are not saved
+    are not lost: the page asks first.
 - **N5. More.** On the phone, More is a page of menu rows in the same two groups, with a heading for each group: Emulators, Game
   install, Account backups, Gamepacks, Execution logs, Alert settings, Configuration, and Update (56 px high). A menu
   row has an icon, a name, and a chevron. The group "Desktop only" follows, with the dimmed rows Execution logs and
@@ -150,7 +152,8 @@ The buttons are flat. They have no gradient and do not move on hover.
 
 - **S1.** One status chip component for all states. Each state has one color (see section 1) and a dot.
 - **S2.** On the desktop the chip has a fixed width (96 px), so the column does not change.
-- **S3.** The text of the chip is one word: Running, Paused, Stopped, Failed, Done, On, Off.
+- **S3.** The text of the chip is one word: Running, Idle, Paused, Stopped, Failed, Done, On, Off. "Idle" is a queue that runs
+  and has no due work. It has the standby color (`--gb-color-standby`).
 - **S4.** A device state (Live, Not live) is also this chip, also in a key-value row and in a phone meta line. Do not
   use a separate badge style.
 
@@ -193,6 +196,9 @@ The buttons are flat. They have no gradient and do not move on hover.
   "Drop a sequence here.".
 - **Q5. Entry edit.** "Edit" opens the entry in the side panel with a draft. Apply writes the draft. Cancel, close, and
   Escape keep the entry.
+- **Q7. Activity and links** (feature 239). A failure-policy pause shows "Paused after failures" and the action Resume. A
+  failed device check shows the mark in the Activity column. The Device value of a running queue is a link to the monitor
+  of its emulator, and the back arrow of the monitor opens the queue again.
 - **Q6. Phone.** The app bar has the back arrow and the queue name (the entry name on the entry page). The page has the
   same cards in the same order. The footer bar has the main actions (Start, or Pause and Stop). The entry page has the
   footer Cancel and Save, and a "Drop your changes?" dialog.

@@ -2,10 +2,13 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MonitoringPage } from '../MonitoringPage';
 import * as monitoringApi from '../../services/monitoringApi';
+import * as queuesApi from '../../services/queues';
 import { ApiError } from '../../lib/api';
 import { installObjectUrlMock, makeRecord, makeSession } from '../../testUtils/monitoring';
 
 jest.mock('../../services/monitoringApi');
+jest.mock('../../services/queues');
+const queues = queuesApi as jest.Mocked<typeof queuesApi>;
 const api = monitoringApi as jest.Mocked<typeof monitoringApi>;
 
 const advance = async (ms: number) => {
@@ -76,23 +79,52 @@ describe('MonitoringPage restart (feature 141, US2)', () => {
     expect(screen.queryByText(/q-id-1/)).toBeNull();
   });
 
-  it('shows the "Not live" mark in the Device row of the selected session when the owner queue device is not live (feature 199)', async () => {
+  it('shows the row "Queue check" and no Device row when the device check failed (feature 239)', async () => {
     api.listMonitoredSessions.mockResolvedValue([
       makeSession('a', { ownerQueueId: 'q1', ownerQueueName: 'PNS', ownerQueueDeviceLiveness: 'not_live' })
     ]);
     await openSession(<MonitoringPage layout="desktop" />);
     const detail = within(screen.getByTestId('monitoring-detail'));
-    expect(detail.getByText('Not live')).toBeInTheDocument();
-    expect(detail.getByText('Device').closest('.ui-kv__row')).toContainElement(detail.getByText('Not live'));
-    expect(detail.getByRole('heading', { name: 'pns (emulator-a)' })).not.toContainElement(detail.getByText('Not live'));
+    const row = detail.getByText('Queue check').closest('.ui-kv__row') as HTMLElement;
+    expect(within(row).getByTestId('queue-check-chip')).toHaveTextContent('Queue check failed');
+    expect(row).toHaveTextContent('The queue holds its work because its device check failed.');
+    expect(detail.queryByText('Device')).toBeNull();
+    expect(detail.getByRole('heading', { name: 'pns (emulator-a)' })).not.toContainElement(detail.getByTestId('queue-check-chip'));
   });
 
-  it('shows no "Not live" mark in the header when the owner queue device is live (feature 199)', async () => {
+  it('shows no "Queue check" row when the device check is good (feature 239)', async () => {
     api.listMonitoredSessions.mockResolvedValue([
       makeSession('a', { ownerQueueId: 'q1', ownerQueueName: 'PNS', ownerQueueDeviceLiveness: 'live' })
     ]);
     await openSession(<MonitoringPage layout="desktop" />);
-    expect(within(screen.getByTestId('monitoring-detail')).queryByText('Not live')).toBeNull();
+    const detail = within(screen.getByTestId('monitoring-detail'));
+    expect(detail.queryByText('Queue check')).toBeNull();
+    expect(detail.queryByText('Device')).toBeNull();
+  });
+
+  it('shows the row Queue only when the title does not contain the queue name (feature 239)', async () => {
+    api.listMonitoredSessions.mockResolvedValue([makeSession('a', { ownerQueueId: 'q1', ownerQueueName: 'pns' })]);
+    const view = await openSession(<MonitoringPage layout="desktop" />);
+    expect(within(screen.getByTestId('monitoring-detail')).queryByText('Queue')).toBeNull();
+    view.unmount();
+
+    window.history.replaceState(null, '', '/?area=monitoring');
+    api.listMonitoredSessions.mockResolvedValue([makeSession('a', { ownerQueueId: 'q1', ownerQueueName: 'Farm' })]);
+    await openSession(<MonitoringPage layout="desktop" />);
+    expect(within(screen.getByTestId('monitoring-detail')).getByText('Queue').closest('.ui-kv__row')).toHaveTextContent('Farm');
+  });
+
+  it('uses the activity of the owner queue in the list, and keeps the list when the queues fail (feature 239)', async () => {
+    api.listMonitoredSessions.mockResolvedValue([makeSession('a', { ownerQueueId: 'q1', ownerQueueName: 'PNS' })]);
+    queues.listQueues.mockResolvedValue([{ id: 'q1', status: 'Stopped' } as queuesApi.QueueDto]);
+    render(<MonitoringPage layout="desktop" />);
+    await flush();
+    expect(screen.getByTestId('session-activity')).toHaveTextContent('Stopped');
+
+    queues.listQueues.mockRejectedValue(new Error('down'));
+    await advance(5000);
+    expect(screen.getByTestId('session-activity')).toHaveTextContent('Stopped');
+    expect(screen.getByTestId('session-row-a')).toBeInTheDocument();
   });
 
   it('shows a dash and no test id when the queue runs no sequence', async () => {

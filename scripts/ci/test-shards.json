@@ -53,7 +53,7 @@
     "shards": [
       { "name": "integration-1", "include": [ "GameBot.IntegrationTests.Queues." ] },
       { "name": "integration-2", "include": [ "GameBot.IntegrationTests.Sequences." ] },
-      { "name": "integration-3", "include": [ "GameBot.IntegrationTests.Commands.", "GameBot.IntegrationTests.QueueTemplates.", "GameBot.IntegrationTests.Device", "GameBot.IntegrationTests.ConfigEndpointTests", "GameBot.IntegrationTests.Gamepacks.GamepackForce", "GameBot.IntegrationTests.StepThrough.", "GameBot.IntegrationTests.GameInstall." ] },
+      { "name": "integration-3", "include": [ "GameBot.IntegrationTests.Commands.", "GameBot.IntegrationTests.QueueTemplates.", "GameBot.IntegrationTests.Device", "GameBot.IntegrationTests.ConfigEndpointTests", "GameBot.IntegrationTests.Gamepacks.GamepackForce", "GameBot.IntegrationTests.StepThrough.", "GameBot.IntegrationTests.GameInstall.", "GameBot.IntegrationTests.WaitForImageCaptureLoopTests" ] },
       { "name": "integration-pinned", "collectsCoverage": true, "performanceGate": true, "include": [
           "GameBot.IntegrationTests.EmulatorImage", "GameBot.IntegrationTests.EmulatorScreenshot",
           "GameBot.IntegrationTests.Images.", "GameBot.IntegrationTests.Installer.", "GameBot.IntegrationTests.Notifications.", "GameBot.IntegrationTests.Gamepacks.GamepackCatalog", "GameBot.IntegrationTests.ExecutionLogs.ExecutionLogsPerformanceIntegrationTests",

@@ -36,6 +36,16 @@ const sessions = () => [
   }
 ];
 
+const ownerQueues = () => [
+  { id: 'q1', name: 'Farm gold', status: 'Running', operatorPause: 'none' },
+  { id: 'q2', name: 'Arena', status: 'Running', operatorPause: 'none', deviceLiveness: 'not_live' }
+];
+
+const queueMonitor = (queueId: string) => ({
+  queueId, name: queueId, running: true, cycleExecution: false, runStartedAt: null,
+  current: null, upcoming: [], nothingScheduled: true, lastOutcome: null, hasDueWork: false
+});
+
 export const mockMonitoringApi = async (page: Page): Promise<MonitoringMockState> => {
   const state: MonitoringMockState = { calls: [] };
 
@@ -51,6 +61,10 @@ export const mockMonitoringApi = async (page: Page): Promise<MonitoringMockState
     const ok = (body: unknown) => route.fulfill({ status: 200, headers: json, body: JSON.stringify(body) });
 
     if (path === '/api/sessions/monitoring' && method === 'GET') return ok({ sessions: sessions() });
+    // Feature 239: the list reads the owner queues for the activity text.
+    if (path === '/api/queues' && method === 'GET') return ok(ownerQueues());
+    const monitor = /^\/api\/queues\/(q\d)\/monitor$/.exec(path);
+    if (monitor) return ok(queueMonitor(monitor[1]));
     const match = /^\/api\/sessions\/([^/]+)\/(snapshot|restart)$/.exec(path);
     if (match) {
       if (match[2] === 'snapshot') return route.fulfill({ status: 200, headers: { 'content-type': 'image/png' }, body: PNG_1X1 });

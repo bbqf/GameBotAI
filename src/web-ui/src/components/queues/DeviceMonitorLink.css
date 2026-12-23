@@ -1,0 +1,13 @@
+/* Feature 239: the Device value of a running queue is a link to the monitor of its emulator. */
+.device-monitor-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gb-color-primary);
+  text-decoration: underline;
+}
+
+/* The touch target is 44 px high on a phone. */
+.app--phone .device-monitor-link {
+  min-height: 44px;
+}

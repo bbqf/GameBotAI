@@ -3,7 +3,6 @@ import {
   QueueDto,
   QueueDetailDto,
   QueueMonitorDto,
-  getQueueMonitor,
   listQueues,
   getQueue,
   createQueue,
@@ -19,6 +18,8 @@ import {
   stopQueue,
 } from '../services/queues';
 import { listSequences, SequenceDto } from '../services/sequences';
+import { loadQueueOverview } from '../services/queueOverview';
+import { NotLiveBadge } from '../components/queues/NotLiveBadge';
 import { QueueFormValue, isValidSmartWindow } from '../components/queues/QueueForm';
 import { hasRecoveryErrors, recoveryFieldErrors, recoveryFormFromDto, recoveryToSend } from '../components/queues/deviceRecoveryForm';
 import { QueueRowActions } from '../components/queues/QueueRowActions';
@@ -39,14 +40,11 @@ import { DuplicateQueueModal, DuplicateQueueEmulator } from '../components/queue
 import { saveQueueTemplate, getQueueTemplate, listQueueTemplates, ScheduleType, QueueTemplateEntryDto } from '../services/queueTemplates';
 import { sameSequenceOrder } from '../lib/sequenceOrder';
 import { ApiError } from '../lib/api';
-import { useResetSignal } from '../hooks/useResetSignal';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
+import { requestLeave } from '../lib/leaveGuard';
 import { usePolling } from '../hooks/usePolling';
 import { buildQueueActivity } from '../components/queues/queueActivity';
 import { QUEUE_STATUS_FILTER_OPTIONS, filterQueues, type QueueStatusFilter } from '../components/queues/queueFilter';
-
-type QueuesPageProps = {
-  navResetSignal?: number;
-};
 
 /** How often the open Edit page checks whether its queue has started (feature 173). */
 const START_CHECK_INTERVAL_MS = 5000;
@@ -76,11 +74,30 @@ const emptyForm: QueueFormValue = { name: '', emulatorSerial: '', cycleExecution
 const queueColumns = (monitors: Record<string, QueueMonitorDto>): ListColumn<QueueDto>[] => [
   { id: 'name', header: 'Name', width: 'flex', render: (q) => q.name, text: (q) => q.name },
   { id: 'cycle', header: 'Cycle', width: 96, render: (q) => (q.cycleExecution ? 'On' : 'Off'), text: (q) => (q.cycleExecution ? 'On' : 'Off') },
-  { id: 'status', header: 'Status', width: 132, render: (q) => <StatusChip {...queueChipState(q)} testId="queue-status" /> },
-  { id: 'activity', header: 'Activity', width: 320, cellTestId: 'queue-activity', render: (q) => buildQueueActivity(q, monitors[q.id]), text: (q) => buildQueueActivity(q, monitors[q.id]) },
+  { id: 'status', header: 'Status', width: 132, render: (q) => <StatusChip {...queueChipState(q, monitors[q.id])} testId="queue-status" /> },
+  {
+    id: 'activity',
+    header: 'Activity',
+    width: 320,
+    cellTestId: 'queue-activity',
+    render: (q) => (
+      <>
+        {buildQueueActivity(q, monitors[q.id])}
+        {q.status === 'Running' && q.deviceLiveness === 'not_live' && <> <NotLiveBadge /></>}
+      </>
+    ),
+    text: (q) => buildQueueActivity(q, monitors[q.id]),
+  },
 ];
 
-export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
+export type QueuesPageProps = {
+  /** The queue that the page opens at its mount, one time (feature 239). */
+  openQueueId?: string | null;
+  /** Opens the monitor of the emulator of a running queue (feature 239). */
+  onOpenMonitor?: (sessionId: string, queueId: string) => void;
+};
+
+export const QueuesPage: React.FC<QueuesPageProps> = ({ openQueueId, onOpenMonitor }) => {
   const [queues, setQueues] = useState<QueueDto[]>([]);
   // The monitor of each running queue, for the Activity column. A queue with no entry has no data (not loaded, or the call failed).
   const [monitors, setMonitors] = useState<Record<string, QueueMonitorDto>>({});
@@ -88,6 +105,8 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   const [loading, setLoading] = useState(false);
   const [tableError, setTableError] = useState<string | undefined>(undefined);
   const [tableMessage, setTableMessage] = useState<string | undefined>(undefined);
+  // The error of the queue that the page opens at its mount. A good read of the list does not clear it.
+  const [openError, setOpenError] = useState<string | undefined>(undefined);
   // The filter bar of the list (mockup 1). The filters stay while a queue is open.
   const [filterName, setFilterName] = useState('');
   const [filterStatus, setFilterStatus] = useState<QueueStatusFilter>('');
@@ -177,6 +196,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   }, []);
 
   const openCreate = () => {
+    setOpenError(undefined);
     setCreating(true);
     setSettingsOpen(false);
     setDetail(undefined);
@@ -190,6 +210,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   };
 
   const openEdit = async (id: string) => {
+    setOpenError(undefined);
     setCreating(false);
     setSettingsOpen(false);
     setFieldErrors(undefined);
@@ -224,6 +245,8 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
     setFieldErrors(undefined);
     setFormError(undefined);
     setQueueSaveResult(undefined);
+    // The running editor closes, so a later leave must not ask about its old save state (feature 239).
+    setSaveState({ status: 'idle' });
     setSettingsOpen(true);
   };
 
@@ -238,12 +261,10 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
 
   /**
    * Feature 217: the editor of a running queue saves by itself. When a save failed or still runs, a leave asks first.
-   * A waiting save goes out when the editor closes, so it needs no question.
+   * A waiting save goes out when the editor closes, so it needs no question. Feature 239: the navigation controls of
+   * the app ask the same question through the leave guard.
    */
-  const guardLeave = (action: () => void) => {
-    if (saveState.status === 'error' || saveState.status === 'saving') setPendingLeave(() => action);
-    else action();
-  };
+  useLeaveGuard(saveState.status === 'error' || saveState.status === 'saving', (proceed) => setPendingLeave(() => proceed));
 
   const closeForms = () => {
     setSaveState({ status: 'idle' });
@@ -272,6 +293,14 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
     });
     return schedule;
   };
+
+  // Feature 239: the back arrow of the Monitor page opens this page with the queue of the emulator.
+  useEffect(() => {
+    if (!openQueueId) return;
+    void openEdit(openQueueId).catch((err: any) => setOpenError(err?.message ?? 'Failed to load queue'));
+    // Only the mount opens the queue. The page does not open it again when the operator goes to the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const validate = (): boolean => {
     const errs: { name?: string; emulatorSerial?: string } = {};
@@ -522,27 +551,14 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
       : undefined;
 
   const panelOpen = creating || Boolean(detail);
-  const visibleQueues = filterQueues(queues, filterName, filterStatus);
+  const visibleQueues = filterQueues(queues, filterName, filterStatus, monitors);
 
   // Reads the list again (status, pause state) and the monitor of each running queue. A failed call keeps the old data.
   const pollQueues = useCallback(async () => {
     try {
-      const data = await listQueues();
-      if (!Array.isArray(data)) return;
-      setQueues(data);
-      const running = data.filter((q) => q.status === 'Running');
-      const results = await Promise.all(
-        running.map(async (q) => {
-          try {
-            return [q.id, await getQueueMonitor(q.id)] as const;
-          } catch {
-            return [q.id, null] as const;
-          }
-        })
-      );
-      const next: Record<string, QueueMonitorDto> = {};
-      for (const [id, monitor] of results) if (monitor) next[id] = monitor;
-      setMonitors(next);
+      const overview = await loadQueueOverview();
+      setQueues(overview.queues);
+      setMonitors(overview.monitors);
     } catch {
       // Keep the rows on screen. The next poll tries again.
     }
@@ -553,12 +569,11 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
     enabled: !panelOpen && queues.some((q) => q.status === 'Running'),
   });
 
-  useResetSignal(navResetSignal, () => { if (panelOpen) guardLeave(closeForms); });
-
   const messages = (
     <>
       {tableMessage && <div className="form-hint" role="status">{tableMessage}</div>}
       {tableError && <div className="form-error" role="alert">{tableError}</div>}
+      {openError && <div className="form-error" role="alert">{openError}</div>}
     </>
   );
 
@@ -579,8 +594,8 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
   /** The props that the detail page needs for the actions of the header and the menu. */
   const detailActions = detail
     ? {
-        onBack: () => guardLeave(closeForms),
-        onSettings: () => guardLeave(openSettings),
+        onBack: () => requestLeave(closeForms),
+        onSettings: () => requestLeave(openSettings),
         onStart: () => void runAction(detail.id, startQueue, startMessage),
         onStop: () => void runAction(detail.id, stopQueue, 'Queue stopped.'),
         onDuplicate: () => { setDuplicateError(undefined); setDuplicateSource(detail); },
@@ -588,6 +603,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
         onUnlinkGame: () => void handleUnlinkGame(),
         onDelete: () => setDeleteTarget({ id: detail.id, name: detail.name }),
         onChanged: () => void refresh(),
+        onOpenMonitor: onOpenMonitor ? (sessionId: string) => onOpenMonitor(sessionId, detail.id) : undefined,
         onReturnToEditor: async () => {
           // The run has ended (or the operator chose to leave the monitor): reload the queue so
           // the page flips back to the stopped detail and the overview row reflects the stopped status.
@@ -605,7 +621,7 @@ export const QueuesPage: React.FC<QueuesPageProps> = ({ navResetSignal }) => {
             title="Queues"
             actions={<Button variant="primary" icon="add" onClick={openCreate}>Create queue</Button>}
           />
-          {(tableMessage || tableError) && <div className="ui-message-area">{messages}</div>}
+          {(tableMessage || tableError || openError) && <div className="ui-message-area">{messages}</div>}
           {queues.length > 0 && (
             <div className="ui-filter-bar">
               <input

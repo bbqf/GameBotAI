@@ -75,5 +75,12 @@ namespace GameBot.Service.Contracts.Queues {
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? DeviceLiveness { get; set; }
+
+    /// <summary>
+    /// True when the failure policy paused the running queue (feature 239). Only the list gives it. Absent when the
+    /// queue does not run.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? FailurePolicyPaused { get; set; }
   }
 }

@@ -96,6 +96,21 @@ describe('Queues list Activity column (feature 173, US2)', () => {
     expect(screen.getByRole('row', { name: /Broken/ })).toBeInTheDocument();
   });
 
+  it('shows the chip Idle, the mark Not live, and "Waiting for the device" (feature 239)', async () => {
+    monitorMock.mockImplementation(async (id: string) => (id === 'idle'
+      ? snapshot(id, { hasDueWork: false, upcoming: [item({ expectedAt: at(11, 5) })] })
+      : snapshot(id, { hasDueWork: true })) as any);
+    await renderList([
+      queue({ id: 'idle', name: 'Sleeping' }),
+      queue({ id: 'dead', name: 'Gated', deviceLiveness: 'not_live' }),
+    ]);
+
+    expect(await within(screen.getByRole('row', { name: /Sleeping/ })).findByText('Idle')).toBeInTheDocument();
+    expect(activityOf(/Gated/)).toHaveTextContent('Waiting for the device');
+    expect(within(activityOf(/Gated/)).getByTestId('not-live-chip')).toBeInTheDocument();
+    expect(within(activityOf(/Sleeping/)).queryByTestId('not-live-chip')).not.toBeInTheDocument();
+  });
+
   describe('after a poll', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
@@ -113,6 +128,18 @@ describe('Queues list Activity column (feature 173, US2)', () => {
       listQueuesMock.mockResolvedValue([queue({ operatorPause: 'paused' })] as any);
       await act(async () => { jest.advanceTimersByTime(5000); });
       expect(activityOf(/Daily/)).toHaveTextContent(/^Paused$/);
+    });
+
+    it('changes the chip to Idle in 10 seconds or less (feature 239, SC-004)', async () => {
+      monitorMock.mockResolvedValue(snapshot('q1', { current: item(), hasDueWork: true }) as any);
+      listQueuesMock.mockResolvedValue([queue()] as any);
+      render(<QueuesPage />);
+      await within(await screen.findByRole('row', { name: /Daily/ })).findByText('Running: Help All');
+
+      monitorMock.mockResolvedValue(snapshot('q1', { hasDueWork: false }) as any);
+      await act(async () => { jest.advanceTimersByTime(10000); });
+
+      expect(within(screen.getByRole('row', { name: /Daily/ })).getByTestId('queue-status')).toHaveTextContent('Idle');
     });
 
     it('does not poll when no queue runs', async () => {

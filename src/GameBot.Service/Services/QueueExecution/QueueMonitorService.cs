@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -75,14 +74,14 @@ internal sealed class QueueMonitorService : IQueueMonitorService {
     // projecting from that — rather than re-deriving an idealized plan from the template — is what
     // keeps "up next" honest about steps this run has already finished. The template fallback covers
     // only the brief window before the run loop assigns it (nothing consumed yet).
+    // Feature 239: before the run sets its start time, the current time is the anchor, so no relative timer shows as due.
     var schedule = handle.Schedule
-      ?? new QueueRunSchedule(template?.Entries.ToArray() ?? Array.Empty<QueueTemplateEntry>(), handle.RunStartedAt, cycling);
-
-    var liveSchedules = handle.PendingLiveSchedules.ToArray();
-    var selfTimerFirings = handle.SnapshotPendingTimerFirings();
+      ?? new QueueRunSchedule(
+        QueueRunPlan.Build(template?.Entries ?? Enumerable.Empty<QueueTemplateEntry>(), 0),
+        handle.RunStartedAt == default ? now : handle.RunStartedAt, cycling);
 
     var current = BuildCurrent(handle, schedule, names, cycling);
-    var upcoming = BuildUpcoming(schedule, names, now, cycling, current, liveSchedules, selfTimerFirings, handle.SnapshotRunNext());
+    var (upcoming, hasDueWork) = QueueUpcomingBuilder.Build(handle, schedule, names, now, cycling, current);
 
     // Feature 184: the state of each entry, read by the same class as the run-next call. Before the run loop
     // publishes its schedule (the fallback above), no entry has a state.
@@ -106,7 +105,9 @@ internal sealed class QueueMonitorService : IQueueMonitorService {
       // built before the run assigned it (and in tests that hand-build one).
       DeviceSerial: string.IsNullOrWhiteSpace(handle.DeviceSerial) ? queue?.EmulatorSerial : handle.DeviceSerial,
       EntryStates: entryStates,
-      SmartScheduling: smart);
+      SmartScheduling: smart,
+      HasDueWork: hasDueWork,
+      SessionId: handle.SessionId);
   }
 
   // ── Current ("now") ────────────────────────────────────────────────────────────────────────
@@ -136,111 +137,9 @@ internal sealed class QueueMonitorService : IQueueMonitorService {
 
     // Best-effort schedule kind: the first template entry referencing this sequence, else OncePerRun.
     var entry = schedule.Entries.FirstOrDefault(e => string.Equals(e.SequenceId, sequenceId, StringComparison.Ordinal));
-    var kind = entry is null ? ScheduleKind.OncePerRun : KindFor(entry);
-    return NewItem(sequenceId, names, kind, ReasonFor(kind, entry), expectedAt: null,
-      relativeLabel: "now", repeats: Repeats(kind, cycling), order: 0);
-  }
-
-  // ── Upcoming ("up next") ──────────────────────────────────────────────────────────────────
-
-  private static List<QueueMonitorItem> BuildUpcoming(
-    QueueRunSchedule schedule, IReadOnlyDictionary<string, string> names,
-    DateTimeOffset now, bool cycling, QueueMonitorItem? current,
-    KeyValuePair<string, DateTimeOffset>[] liveSchedules, IReadOnlyList<SelfRescheduleEntry> selfTimerFirings,
-    IReadOnlyList<PendingRunNext> runNext) {
-    var entries = schedule.Entries;
-
-    // (0) Run-next requests (feature 184) come first: each runs right after the sequence that runs now.
-    var runNextItems = runNext.Select(r => NewItem(
-      r.SequenceId, names, ScheduleKind.RunNext, ReasonFor(ScheduleKind.RunNext, null),
-      expectedAt: null, relativeLabel: "next", repeats: false, order: 0)).ToList();
-
-    // (1) OncePerRun spine in template order — the "playlist" backbone, limited to the steps this run
-    // has NOT already consumed. A non-cycling run whose once-per-run pass is done never runs them
-    // again (it stays alive only to service timers), so its spine is empty; listing them there was
-    // what made a purely timer-driven wait look like it was about to run a step. AtQueueStart is
-    // omitted (already ran); the currently-executing step is excluded (Current holds it).
-    var spine = schedule.RemainingOncePerRun().ToList();
-    if (current is not null) {
-      var idx = spine.FindIndex(e => string.Equals(e.SequenceId, current.SequenceId, StringComparison.Ordinal));
-      if (idx >= 0) spine.RemoveAt(idx);
-    }
-    var spineItems = spine.Select((e, i) => NewItem(
-      e.SequenceId, names, ScheduleKind.OncePerRun, ReasonFor(ScheduleKind.OncePerRun, e),
-      expectedAt: null, relativeLabel: i == 0 ? "next" : "up next",
-      repeats: Repeats(ScheduleKind.OncePerRun, cycling), order: 0)).ToList();
-
-    // (2) EveryStep entries, surfaced once each as "After Every Step" (not interleaved per firing).
-    // Since FR-005a these follow every firing, so one can always still run while the run is alive.
-    // They carry no time of their own — they ride along with whatever fires next — so they are
-    // listed LAST (below), never ahead of the timed firing that actually determines when the queue
-    // next does something.
-    var everyStepItems = entries.Where(e => e.ScheduleType == ScheduleType.EveryStep)
-      .Select(e => NewItem(e.SequenceId, names, ScheduleKind.EveryStep, ReasonFor(ScheduleKind.EveryStep, e),
-        expectedAt: null, relativeLabel: null, repeats: Repeats(ScheduleKind.EveryStep, cycling), order: 0))
-      .ToList();
-
-    // (2b) BeforeEachRun entries (feature 095), surfaced once each as "Before Each Run". Like every-step
-    // items they have no time of their own — they run ahead of whatever timed firing is next — so they
-    // trail the timed items and precede the every-step items.
-    var beforeEachRunItems = entries.Where(e => e.ScheduleType == ScheduleType.BeforeEachRun)
-      .Select(e => NewItem(e.SequenceId, names, ScheduleKind.BeforeEachRun, ReasonFor(ScheduleKind.BeforeEachRun, e),
-        expectedAt: null, relativeLabel: null, repeats: false, order: 0))
-      .ToList();
-
-    // (3) Timed firings — template timers (time-of-day next-eligible; relative anchor+offset), live
-    // schedules (exact), and self-reschedule Timer firings (exact) — merged, sorted by ExpectedAt.
-    // Times come from the run's own schedule state, so a timer that already fired today resolves to
-    // tomorrow, one that is overdue reads as due now, and a spent one-shot relative timer is dropped.
-    var timed = new List<QueueMonitorItem>();
-    for (var i = 0; i < entries.Count; i++) {
-      var e = entries[i];
-      if (e.ScheduleType != ScheduleType.Timer) continue;
-      if (e.TimerTimeOfDay is { } tod) {
-        var dueAt = schedule.NextTimeOfDayDue(i, tod, now);
-        timed.Add(NewItem(e.SequenceId, names, ScheduleKind.TimerTimeOfDay, $"At {tod:HH:mm}",
-          dueAt, relativeLabel: dueAt <= now ? "due" : null, repeats: false, order: 0));
-      }
-      else if (e.TimerRelativeOffset is { } offset) {
-        // Fires at most once per run — once fired it is gone, not "due" forever.
-        if (schedule.RelativeFired(i)) continue;
-        var expectedAt = schedule.RunStartedAt + offset;
-        var elapsed = expectedAt <= now;
-        timed.Add(NewItem(e.SequenceId, names, ScheduleKind.TimerRelative, $"+{offset} after start",
-          expectedAt, relativeLabel: elapsed ? "due" : null, repeats: false, order: 0));
-      }
-    }
-    foreach (var kv in liveSchedules) {
-      timed.Add(NewItem(kv.Key, names, ScheduleKind.LiveSchedule, "Scheduled live",
-        kv.Value, relativeLabel: null, repeats: false, order: 0));
-    }
-    foreach (var firing in selfTimerFirings.Where(f => f.FireAt is not null)) {
-      var item = NewItem(firing.SequenceId, names, ScheduleKind.SelfReschedule, "Rescheduled by a sequence",
-        firing.FireAt, relativeLabel: null, repeats: false, order: 0);
-      // Feature 189: a postponed firing shows the booked time as ExpectedAt and the requested time in the reason.
-      if (firing.Postponement is { } postponement) {
-        item = item with {
-          Reason = string.Format(CultureInfo.InvariantCulture,
-            "Rescheduled by a sequence, postponed from {0:HH:mm} (smart scheduling)", postponement.RequestedAt),
-          RequestedAt = postponement.RequestedAt
-        };
-      }
-      timed.Add(item);
-    }
-    timed = timed.OrderBy(i => i.ExpectedAt).ToList();
-
-    // Idle-but-alive (FR-009): with no imminent once-per-run step but a pending future firing, label
-    // the earliest timed item "waiting" so the run reads as alive rather than empty/stuck.
-    if (spineItems.Count == 0 && timed.Count > 0 && timed[0].RelativeLabel is null) {
-      timed[0] = timed[0] with { RelativeLabel = "waiting" };
-    }
-
-    // Assign stable order across the whole list: spine → sorted timed → every-step. Every-step items
-    // trail because they have no ExpectedAt of their own; putting them ahead of the timed firings
-    // would push the run's real next action down the list (the exact confusion feature 072/073 fixed
-    // for the once-per-run spine).
-    return runNextItems.Concat(spineItems).Concat(timed).Concat(beforeEachRunItems).Concat(everyStepItems)
-      .Select((item, i) => item with { Order = i }).ToList();
+    var kind = entry is null ? ScheduleKind.OncePerRun : QueueUpcomingBuilder.KindFor(entry);
+    return QueueUpcomingBuilder.NewItem(sequenceId, names, kind, QueueUpcomingBuilder.ReasonFor(kind, entry), expectedAt: null,
+      relativeLabel: "now", repeats: QueueUpcomingBuilder.Repeats(kind, cycling));
   }
 
   // ── Last outcome (not running) ──────────────────────────────────────────────────────────────
@@ -274,36 +173,4 @@ internal sealed class QueueMonitorService : IQueueMonitorService {
     var all = await _sequences.ListAsync().ConfigureAwait(false);
     return all.ToDictionary(s => s.Id, s => s.Name, StringComparer.Ordinal);
   }
-
-  private static QueueMonitorItem NewItem(
-    string sequenceId, IReadOnlyDictionary<string, string> names, ScheduleKind kind, string reason,
-    DateTimeOffset? expectedAt, string? relativeLabel, bool repeats, int order) {
-    var resolved = names.TryGetValue(sequenceId, out var n) ? n : null;
-    return new QueueMonitorItem(sequenceId, resolved, Stale: resolved is null, kind, reason,
-      expectedAt, relativeLabel, repeats, order);
-  }
-
-  private static ScheduleKind KindFor(QueueTemplateEntry entry) => entry.ScheduleType switch {
-    ScheduleType.AtQueueStart => ScheduleKind.AtQueueStart,
-    ScheduleType.EveryStep => ScheduleKind.EveryStep,
-    ScheduleType.BeforeEachRun => ScheduleKind.BeforeEachRun,
-    ScheduleType.Timer => entry.TimerTimeOfDay is not null ? ScheduleKind.TimerTimeOfDay : ScheduleKind.TimerRelative,
-    _ => ScheduleKind.OncePerRun
-  };
-
-  private static string ReasonFor(ScheduleKind kind, QueueTemplateEntry? entry) => kind switch {
-    ScheduleKind.AtQueueStart => "At queue start",
-    ScheduleKind.EveryStep => "After Every Step",
-    ScheduleKind.BeforeEachRun => "Before Each Run",
-    ScheduleKind.TimerTimeOfDay => entry?.TimerTimeOfDay is { } tod ? $"At {tod:HH:mm}" : "Timed",
-    ScheduleKind.TimerRelative => entry?.TimerRelativeOffset is { } off ? $"+{off} after start" : "Timed",
-    ScheduleKind.LiveSchedule => "Scheduled live",
-    ScheduleKind.SelfReschedule => "Rescheduled by a sequence",
-    ScheduleKind.RunNext => "Run next",
-    _ => "Once per run"
-  };
-
-  // OncePerRun/EveryStep recur every cycle on a cycling queue; timed/live/self-reschedule fire once.
-  private static bool Repeats(ScheduleKind kind, bool cycling) =>
-    cycling && kind is ScheduleKind.OncePerRun or ScheduleKind.EveryStep;
 }

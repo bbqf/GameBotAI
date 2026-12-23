@@ -24,11 +24,10 @@ test.describe('Monitoring layout (desktop)', () => {
     await expect(rows).toHaveCount(3);
 
     near(await headerWidth(page, 'State'), 132);
-    // 132 px, the same as State: the device state is a 96 px chip too.
-    near(await headerWidth(page, 'Device'), 132);
-    near(await headerWidth(page, 'Queue'), 220);
-    near(await headerWidth(page, 'Sequence'), 260);
-    await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
+    near(await headerWidth(page, 'Activity'), 360);
+    for (const name of ['Device', 'Queue', 'Sequence', 'Actions']) {
+      await expect(page.getByRole('columnheader', { name, exact: true })).toHaveCount(0);
+    }
     for (let i = 0; i < 3; i += 1) near((await rows.nth(i).boundingBox())!.height, 56);
 
     const chips = page.getByTestId('session-state');
@@ -37,17 +36,16 @@ test.describe('Monitoring layout (desktop)', () => {
     await expect(chips.nth(1)).toHaveText('No answer');
     await expect(chips.nth(1)).toHaveClass(/ui-chip--failed/);
 
-    const rowB = page.getByTestId('session-row-b');
-    await expect(rowB.locator('td').nth(2)).toHaveText('—');
-    await expect(rowB.locator('td').nth(3)).toHaveText('—');
-    await expect(page.getByTestId('session-row-c').getByText('Not live')).toBeVisible();
-    // The device states are shared chips with a dot (rule S1), and the chip is not cut.
-    const notLive = page.getByTestId('session-row-c').getByTestId('not-live-chip');
-    await expect(notLive).toHaveClass(/ui-chip--failed/);
-    await expect(notLive.locator('.ui-chip__dot')).toHaveCount(1);
-    const live = page.getByTestId('session-row-a').getByTestId('device-live-chip');
-    await expect(live).toHaveClass(/ui-chip--done/);
-    const cell = page.getByTestId('session-row-a').locator('td').nth(2);
+    // The queue name shows one time, below the title. The activity is the current work.
+    await expect(page.getByTestId('session-row-a').getByText('Farm gold')).toHaveCount(1);
+    await expect(page.getByTestId('session-row-a').getByTestId('session-activity')).toHaveText('Daily rewards');
+    await expect(page.getByTestId('session-row-b').getByTestId('session-activity')).toHaveText('No queue');
+    // The mark is the shared chip with a dot (rule S1), and the chip is not cut.
+    const mark = page.getByTestId('session-row-c').getByTestId('queue-check-chip');
+    await expect(mark).toHaveText('Queue check failed');
+    await expect(mark).toHaveClass(/ui-chip--failed/);
+    await expect(mark.locator('.ui-chip__dot')).toHaveCount(1);
+    const cell = page.getByTestId('session-row-c').getByTestId('session-activity');
     expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 
@@ -95,5 +93,23 @@ test.describe('Monitoring layout (desktop)', () => {
     await expect(page.getByRole('button', { name: 'Restart emulator' })).toBeDisabled();
     await expect(page.getByTestId('restart-unavailable')).toContainText('Restart is not available for this session.');
     await expect(page.getByTestId('restart-unavailable')).toContainText('The emulator is not an LDPlayer instance.');
+  });
+});
+
+test.describe('Monitoring long sequence name (desktop, feature 239)', () => {
+  test('does not make the row higher', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockMonitoringApi(page);
+    await page.route('**/api/sessions/monitoring', (route) => route.fulfill({
+      json: { sessions: [{
+        id: 'a', name: 'Device A', gameId: 'pns', deviceSerial: 'emulator-5554', state: 'live', reason: null,
+        ownerQueueId: 'q1', ownerQueueName: 'Farm gold', currentSequenceName: 'Very long sequence name '.repeat(8),
+        ownerQueueDeviceLiveness: 'live', restartAvailable: true, restartUnavailableReason: null,
+        startedAtUtc: '2026-11-27T08:00:00Z'
+      }] }
+    }));
+    await page.goto('/?area=monitoring');
+    await expect(page.getByTestId('session-row-a')).toContainText('Very long sequence name');
+    near((await page.getByTestId('session-row-a').boundingBox())!.height, 56);
   });
 });

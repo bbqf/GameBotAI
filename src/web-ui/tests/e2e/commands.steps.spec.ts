@@ -49,6 +49,11 @@ test('command steps support add, reorder, delete and persist order on save', asy
     return route.fulfill({ status: 200, headers: jsonHeaders, body: JSON.stringify([]) });
   });
 
+  // The Authoring tab opens the Sequences list first (feature 239), so this test must answer that call too.
+  await page.route('**/api/sequences', async (route) => {
+    return route.fulfill({ status: 200, headers: jsonHeaders, body: JSON.stringify([]) });
+  });
+
   await page.route('**/api/games', async (route) => {
     return route.fulfill({ status: 200, headers: jsonHeaders, body: JSON.stringify([]) });
   });

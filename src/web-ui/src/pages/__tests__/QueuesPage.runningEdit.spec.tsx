@@ -16,6 +16,7 @@ import {
 } from '../../services/queues';
 import { listSequences } from '../../services/sequences';
 import { openSettings, removeEntry } from '../../testUtils/queuesPage';
+import { requestLeave } from '../../lib/leaveGuard';
 import { getQueueTemplate, listQueueTemplates, saveQueueTemplate } from '../../services/queueTemplates';
 
 jest.mock('../../services/queues');
@@ -120,6 +121,21 @@ describe('Edit page of a running queue (feature 173, US1)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave' }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sequences' })).not.toBeInTheDocument());
+  });
+
+  it('asks a navigation control one time with a failed save (feature 239)', async () => {
+    saveTemplateMock.mockRejectedValue(new Error('Template is locked.'));
+    await openRunningQueue();
+    removeEntry('Alpha');
+    expect(await screen.findByText('Template is locked.')).toBeInTheDocument();
+    const proceed = jest.fn();
+
+    act(() => requestLeave(proceed));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(proceed).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave' }));
+    expect(proceed).toHaveBeenCalledTimes(1);
   });
 
   it('leaves with no question when all edits are saved', async () => {

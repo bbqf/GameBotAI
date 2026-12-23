@@ -4,7 +4,6 @@ import { Button, ConfirmDialog, ListView, PageHeader, type ListColumn, type List
 import { useDeleteFlow } from '../components/authoring/useDeleteFlow';
 import { DeleteReferences } from '../components/authoring/DeleteReferences';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
-import { useResetSignal } from '../hooks/useResetSignal';
 import { parseParameterErrors, parameterErrorSummary } from '../lib/validation';
 import { mapParameterErrorsToSteps, StepFieldErrors } from './parameterErrorMapping';
 import { SearchableOption } from '../components/SearchableDropdown';
@@ -217,7 +216,6 @@ const detectionToDto = (form?: DetectionTargetForm) => {
 type CommandsPageProps = {
   initialCreate?: boolean;
   initialEditId?: string;
-  navResetSignal?: number;
 };
 
 type CommandRow = {
@@ -231,7 +229,7 @@ const commandColumns: ListColumn<CommandRow>[] = [
   { id: 'steps', header: 'Steps', width: 96, align: 'end', render: (c) => <span className="ui-num">{c.stepCount}</span> },
 ];
 
-export const CommandsPage: React.FC<CommandsPageProps> = ({ initialCreate, initialEditId, navResetSignal }) => {
+export const CommandsPage: React.FC<CommandsPageProps> = ({ initialCreate, initialEditId }) => {
   const [commands, setCommands] = useState<CommandDto[]>([]);
   const [creating, setCreating] = useState(Boolean(initialCreate));
   const [form, setForm] = useState<CommandFormValue>(emptyForm);
@@ -338,7 +336,6 @@ export const CommandsPage: React.FC<CommandsPageProps> = ({ initialCreate, initi
     setDirty(false);
   };
 
-  useResetSignal(navResetSignal, () => { if (editorOpen) backToList(); });
 
   useEffect(() => {
     if (!initialEditId) return;

@@ -16,6 +16,10 @@ export type MockQueue = {
   status: 'Stopped' | 'Running';
   operatorPause?: 'none' | 'pausing' | 'paused';
   deviceLiveness?: 'live' | 'not_live';
+  /** Feature 239: the failure policy holds the queue. */
+  failurePolicyPaused?: boolean;
+  /** Feature 239: the queue only waits for a later time. */
+  idle?: boolean;
 };
 
 export type QueuesMockState = {
@@ -33,7 +37,7 @@ export const defaultQueues = (): MockQueue[] => [
   { id: 'q2', name: 'Running Queue', status: 'Running', operatorPause: 'none' },
   { id: 'q3', name: 'Paused Queue', status: 'Running', operatorPause: 'paused' },
   { id: 'q4', name: LONG_NAME, status: 'Stopped' },
-  { id: 'q5', name: 'Offline Queue', status: 'Stopped', deviceLiveness: 'not_live' },
+  { id: 'q5', name: 'Offline Queue', status: 'Running', operatorPause: 'none', deviceLiveness: 'not_live' },
 ];
 
 /** The entries of the detail: 3 groups (Once per run, Scheduled, After every step). One has parameter values, one is off, one is a timer. */
@@ -70,6 +74,7 @@ const toDto = (q: MockQueue) => ({
   resumeOnServiceStart: false,
   ...(q.status === 'Running' ? { operatorPause: q.operatorPause ?? 'none' } : {}),
   ...(q.deviceLiveness ? { deviceLiveness: q.deviceLiveness } : {}),
+  ...(q.status === 'Running' ? { failurePolicyPaused: q.failurePolicyPaused ?? false } : {}),
 });
 
 export const mockQueuesApi = async (page: Page, queues: MockQueue[] = defaultQueues()): Promise<QueuesMockState> => {
@@ -109,7 +114,12 @@ export const mockQueuesApi = async (page: Page, queues: MockQueue[] = defaultQue
       }
       if (!action && method === 'GET') {
         const health = queue.status === 'Running'
-          ? { paused: queue.operatorPause === 'paused', operatorPause: queue.operatorPause ?? 'none', deviceLiveness: { state: 'live' } }
+          ? {
+              paused: queue.operatorPause === 'paused' || Boolean(queue.failurePolicyPaused),
+              pauseKind: queue.failurePolicyPaused ? 'failurePolicy' : null,
+              operatorPause: queue.operatorPause ?? 'none',
+              deviceLiveness: { state: queue.deviceLiveness ?? 'live' },
+            }
           : null;
         return ok({ ...toDto(queue), linkedTemplateName: 'Daily', entries: detailEntries(), health });
       }
@@ -122,7 +132,11 @@ export const mockQueuesApi = async (page: Page, queues: MockQueue[] = defaultQue
       if (action === 'start') { queue.status = 'Running'; queue.operatorPause = 'none'; return ok(toDto(queue)); }
       if (action === 'stop') { queue.status = 'Stopped'; return ok(toDto(queue)); }
       if (action === 'pause') { queue.operatorPause = 'paused'; return ok({ operatorPause: 'paused' }); }
-      if (action === 'resume') { queue.operatorPause = 'none'; return ok({ resumed: true }); }
+      if (action === 'resume') {
+        if (queue.failurePolicyPaused) queue.failurePolicyPaused = false;
+        else queue.operatorPause = 'none';
+        return ok({ resumed: true });
+      }
       if (action === 'template-diff') return ok({ queueId: queue.id, templateId: 't1', needsUpgrade: false, baseToken: 'tok', differences: [] });
       if (action === 'monitor') {
         const running = queue.status === 'Running';
@@ -133,7 +147,9 @@ export const mockQueuesApi = async (page: Page, queues: MockQueue[] = defaultQue
           cycleExecution: false,
           runStartedAt: running ? '2026-01-01T12:00:00+00:00' : null,
           deviceSerial: running ? 'emulator-5558' : null,
-          current: running
+          sessionId: running ? `session-${queue.id}` : null,
+          hasDueWork: running && !queue.idle,
+          current: running && !queue.idle
             ? { sequenceId: 's1', sequenceName: 'Collect rewards', stale: false, scheduleKind: 'OncePerRun', reason: 'Once per run', expectedAt: null, relativeLabel: 'now', repeats: false, order: 0 }
             : null,
           upcoming: running

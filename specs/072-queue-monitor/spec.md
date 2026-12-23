@@ -2,7 +2,7 @@
 
 **Feature Branch**: `072-queue-monitor`
 **Created**: 2026-07-23
-**Status**: Implemented
+**Status**: Implemented (iterated by 239)
 **Input**: User description: "I need to be able to monitor the Queue when it runs: what are the next steps, in which order will they be executed and for what time are the sequence scheduled. Think of it like a playlist in music player. I don't need controls (yet), but the list showing what the queue is doing and what are the next steps. This should be dynamic, as the queue is dynamic in run-time. I want to see it when I open the running queue in the UI. Maybe instead of editing the queue when it's running (which doesn't make sense anyway), display different pages for stopped queue - edit page, and for running queue - monitor page."
 
 ## Clarifications

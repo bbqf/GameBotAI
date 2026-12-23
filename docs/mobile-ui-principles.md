@@ -1,6 +1,6 @@
 # Mobile UI Principles
 
-Last reviewed: 2026-12-14 (features 230, 217, 215, 139, 140, 171, 173, 184, 185, 202, 204, 205, 210, and 212)
+Last reviewed: 2026-12-23 (features 239, 230, 217, 215, 139, 140, 171, 173, 184, 185, 202, 204, 205, 210, and 212)
 
 Each UI feature must state its **phone support level** and follow these rules. Reviewers use the checklist at the end.
 
@@ -89,12 +89,13 @@ The queue detail shows what the queue does now and what it will do next.
   - The page has its own history entry. The address is `?area=queues&queue=<id>&entry=<entryId>`. A reload shows the page.
     An entry that is not in the template shows "Entry not found" and a way back.
   - **Unsaved values**: **Cancel**, the app bar back arrow, and the phone back step open the dialog "Drop your changes?" with **Keep editing** and **Drop changes**. A
-    browser cannot cancel a back step. The app (`lib/phoneLeaveGuard.ts`) goes forward one step again and raises a counter, and
-    the page opens the dialog. A tab bar move asks the same question.
+    browser cannot cancel a back step. The app (`lib/leaveGuard.ts`) goes forward one step again, and the page opens the
+    dialog. A tab bar move asks the same question.
   - The big screen has no entry page. The side panel "Edit <name>" of the entry row holds the same parameter form (feature 210). On the phone, the app bar shows the queue name (the entry name on the entry page) with the back arrow, and the footer bar holds the main actions (feature 210).
 - **"Not live" mark** (feature 199, phone support level: `full`). A queue card and the queue detail show a small "Not live"
   mark when the device of the running queue is not live. The mark wraps with its text, needs no tap, and causes no sideways
-  scroll at 360 px. The Monitoring session row and the Device row of its detail page show the same mark. Monitoring uses the shared list and a detail page with a footer button (feature 204). The device recovery option is in the queue
+  scroll at 360 px. The Monitoring session row and the row "Queue check" of its detail page show the mark "Queue check failed" (feature 239).
+  The second line of a Monitor row shows the queue name and the activity. Monitoring uses the shared list and a detail page with a footer button (feature 204). The device recovery option is in the queue
   settings form, which is not on the phone (`desktop-only`).
 - A running queue has the controls of feature 171 (phone support level: full). The controls are **Pause**,
   **Cancel pause**, **Resume**, **Review changes** (with **Apply**), and **Upgrade template**. They work in one column, each
@@ -121,6 +122,8 @@ The queue detail shows what the queue does now and what it will do next.
   More lists (Emulators, Game install, Account backups, Gamepacks, Execution logs, Alert settings, Configuration, Update) shows a back arrow that opens More with one new history entry
   (feature 205).
 - Feature 212: Configuration, Gamepacks, and Update use the shared parts. Rows are 64 px. The Configuration edit panel is a full page with the app bar back arrow and a footer bar. Update has the footer bar "Check" and "Install <version>". Gamepacks has "Refresh" at the top of the page.
+- A tab bar tap opens the main view of the tab (feature 239). The leave guard asks first when edits are not saved. The Device
+  link of a running queue adds one history entry, so the back arrow of the monitor is a step back to the queue.
 - The first screen of the session has `history.state.idx` = 0. Back from it leaves the application.
 - The on-screen back control of the queue detail calls `history.back()`. On the first entry it replaces the entry with the queue list.
 - A phone link to a `hidden` area (`?area=execution` or `/execution`) shows Queues and replaces the entry.

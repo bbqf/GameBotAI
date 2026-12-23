@@ -343,6 +343,21 @@ internal sealed class QueueRunSchedule {
     }
   }
 
+  /// <summary>
+  /// A copy of the armed daily retries of the entries of the plan, in the order of <see cref="DueDailyRetries"/>,
+  /// also the retries that are not due yet (feature 239). Pure read.
+  /// </summary>
+  public IReadOnlyList<(int Index, DateTimeOffset DueAt, int Attempt)> SnapshotDailyRetries() {
+    lock (_gate) {
+      var retries = new List<(int, DateTimeOffset, int)>();
+      foreach (var pair in _dailyRetries) {
+        var index = _plan.IndexOfKey(pair.Key);
+        if (index >= 0) retries.Add((index, pair.Value.DueAt, pair.Value.Attempt));
+      }
+      return retries;
+    }
+  }
+
   /// <summary>True while a daily retry is armed for the entry at <paramref name="index"/> (feature 184).</summary>
   public bool HasDailyRetry(int index) {
     lock (_gate) { return _dailyRetries.ContainsKey(KeyAt(index)); }

@@ -6,7 +6,6 @@ import { Button, ConfirmDialog, FooterBar, ListView, PageHeader, type ListColumn
 import { useDeleteFlow } from '../components/authoring/useDeleteFlow';
 import { DeleteReferences } from '../components/authoring/DeleteReferences';
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
-import { useResetSignal } from '../hooks/useResetSignal';
 import { openAppPath } from '../lib/reload';
 import { listAccountDeclarations } from '../services/accountBackupsApi';
 
@@ -31,10 +30,9 @@ const gameColumns: ListColumn<GameDto>[] = [
 type GamesPageProps = {
   initialCreate?: boolean;
   initialEditId?: string;
-  navResetSignal?: number;
 };
 
-export const GamesPage: React.FC<GamesPageProps> = ({ initialCreate, initialEditId, navResetSignal }) => {
+export const GamesPage: React.FC<GamesPageProps> = ({ initialCreate, initialEditId }) => {
   const [games, setGames] = useState<GameDto[]>([]);
   const [creating, setCreating] = useState(Boolean(initialCreate));
   const [form, setForm] = useState<GameFormValue>(emptyForm);
@@ -115,7 +113,6 @@ export const GamesPage: React.FC<GamesPageProps> = ({ initialCreate, initialEdit
     resetForm();
   };
 
-  useResetSignal(navResetSignal, () => { if (editorOpen) backToList(); });
 
   const del = useDeleteFlow({
     kind: 'game',

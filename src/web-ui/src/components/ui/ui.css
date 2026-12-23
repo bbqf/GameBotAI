@@ -154,6 +154,11 @@
   color: var(--gb-color-success);
 }
 
+.ui-chip--idle {
+  background: var(--gb-color-standby-soft);
+  color: var(--gb-color-standby);
+}
+
 .ui-chip--paused {
   background: var(--gb-color-warning-soft);
   color: var(--gb-color-warning);
