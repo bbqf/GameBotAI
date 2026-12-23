@@ -267,6 +267,7 @@ Status vocabulary:
 | 236 | Read O as 0 and I as 1 at a digit position in hh:mm:ss-lenient | Implemented |
 | 237 | Keep the queue resume state on a watchdog restart, and wait for the queue runs on a service stop | Implemented |
 | 238 | Make a long transparent capture a device fault that starts the queue recovery | Implemented |
+| 239 | Clearer Monitor and Queues pages, and tabs that always open their main view | Draft |
 
 ## Numbering notes
 
