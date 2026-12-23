@@ -26,6 +26,8 @@
   --gb-color-warning-soft: #fdf1e3;
   --gb-color-idle: #64748b;
   --gb-color-idle-soft: #eef1f5;
+  --gb-color-standby: #0f766e;
+  --gb-color-standby-soft: #e0f2f1;
   --gb-color-loop: #7c3aed;
   --gb-color-if: #0891b2;
   --gb-color-block-loop: #7c3aed;

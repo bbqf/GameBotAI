@@ -3,7 +3,7 @@ import { OperatorPauseState, pauseQueue, QueueDto, resumeQueue } from '../../ser
 import './QueueRowActions.css';
 import { IconButton, RowActionMenu, type RowAction, type RowActions } from '../ui';
 
-export type QueueRowQueue = Pick<QueueDto, 'id' | 'name' | 'status' | 'operatorPause'>;
+export type QueueRowQueue = Pick<QueueDto, 'id' | 'name' | 'status' | 'operatorPause' | 'failurePolicyPaused'>;
 
 export type QueueRowHandlers = {
   onStart: (id: string) => void;
@@ -31,6 +31,7 @@ const errorText = (err: unknown): string => (err instanceof Error && err.message
 
 /**
  * The first action of a queue row: Start for a stopped queue, and Pause, Cancel pause, or Resume for a running queue.
+ * A queue with a failure-policy pause shows Resume first (feature 239).
  * A pause call that runs turns the action off. A second call cannot start while one runs.
  */
 export const useQueuePauseCalls = (queue: QueueRowQueue, { onStart, onChanged, onError }: QueuePauseCallOptions): { busy: boolean; slot1Action: RowAction } => {
@@ -58,9 +59,9 @@ export const useQueuePauseCalls = (queue: QueueRowQueue, { onStart, onChanged, o
   let slot1Action: RowAction;
   if (!running) {
     slot1Action = { id: 'start', label: 'Start', ariaLabel: name('Start'), icon: 'play', onSelect: () => onStart(queue.id) };
-  } else if (pause === 'none') {
+  } else if (pause === 'none' && !queue.failurePolicyPaused) {
     slot1Action = { id: 'pause', label: 'Pause', ariaLabel: name('Pause'), icon: 'pause', disabled: busy, onSelect: () => void runPauseCall(() => pauseQueue(queue.id)) };
-  } else if (pause === 'pausing') {
+  } else if (pause === 'pausing' && !queue.failurePolicyPaused) {
     slot1Action = { id: 'cancel-pause', label: 'Cancel pause', ariaLabel: name('Cancel pause'), icon: 'undo', disabled: busy, onSelect: () => void runPauseCall(() => resumeQueue(queue.id)) };
   } else {
     slot1Action = { id: 'resume', label: 'Resume', ariaLabel: name('Resume'), icon: 'play', disabled: busy, onSelect: () => void runPauseCall(() => resumeQueue(queue.id)) };

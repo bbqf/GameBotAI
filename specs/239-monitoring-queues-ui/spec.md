@@ -2,7 +2,7 @@
 
 **Feature Branch**: `239-monitoring-queues-ui`
 **Created**: 2026-12-23
-**Status**: Draft
+**Status**: Implemented
 **Input**: User description: "let's improve the monitoring and queues parts of the UI. 1) list of emulators in the monitoring tab is showing queue name twice, instead the second line could show currently running sequence if any. 2) the same on the detail page, the running sequence is already shown there. Also there there's State and Device state - if they are not the same, what's the difference? 3) Queues tab. The list is showing running even if the queue is idling, this can be fixed. 4) detail queue page misses the actual next to be run sequence (showing only, running works fine), e.g. when it show running EnsureCityScreen, the Up Next is not the sequence that will run after it, but the one after, maybe it happens only with the "run before each" sequences. 5) it would be great to have the Device clickable in the queue detail page, that should open the monitor of this queue detail page. 6) navigation in general gets inconsistent if you click another tab, e.g. queues, having monitoring tab open - if you click back it goes to the details page, which is ok, but if you click monitor again, it lands in the detail page instead of the list, check all tabs, if you click a tab, it should always land in the "main" view of those tab."
 
 ## Background

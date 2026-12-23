@@ -62,7 +62,10 @@ export type PhoneTabId = 'queues' | 'monitoring' | 'alerts' | 'more';
 
 export type AuthoringTab = 'Commands' | 'Games' | 'Sequences' | 'Images' | 'Backup & Restore';
 
-export const AUTHORING_TABS: AuthoringTab[] = ['Commands', 'Games', 'Sequences', 'Images', 'Backup & Restore'];
+export const AUTHORING_TABS: AuthoringTab[] = ['Sequences', 'Commands', 'Games', 'Images', 'Backup & Restore'];
+
+/** A click on the Authoring tab opens this sub-tab (feature 239). */
+export const AUTHORING_FIRST: AuthoringTab = 'Sequences';
 
 export const MAIN_TABS: { id: MainTabId; label: string; icon: IconName }[] = [
   { id: 'queues', label: 'Queues', icon: 'queue' },

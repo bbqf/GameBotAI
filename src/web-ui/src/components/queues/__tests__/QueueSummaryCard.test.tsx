@@ -28,3 +28,20 @@ describe('QueueSummaryCard', () => {
     expect(screen.getByText('Running since')).toBeInTheDocument();
   });
 });
+
+describe('QueueSummaryCard Device link (feature 239)', () => {
+  const running = { ...detail, id: 'q1', deviceLiveness: 'not_live' };
+
+  it('is a link with a session, with the mark inside it', () => {
+    render(<QueueSummaryCard detail={running} running sessionId="s1" onOpenMonitor={jest.fn()} />);
+
+    const link = screen.getByRole('link', { name: 'Not live, open the monitor of this emulator' });
+    expect(link).toContainElement(screen.getByTestId('not-live-chip'));
+  });
+
+  it('is plain text without a session', () => {
+    render(<QueueSummaryCard detail={running} running onOpenMonitor={jest.fn()} />);
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+});

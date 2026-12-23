@@ -7,7 +7,6 @@ import { ApiError } from '../../lib/api';
 import {
   getQueue,
   getQueueMonitor,
-  listQueues,
   runNextEntry,
   startQueue,
   stopQueue,
@@ -22,7 +21,8 @@ import { Button, FooterBar, Icon, IconButton as UiIconButton, ListView, RowActio
 import { NowRunningCard } from './NowRunningCard';
 import { QueueSummaryCard } from './QueueSummaryCard';
 import { AREA_LABELS, CANONICAL_AREA_ORDER, areaForScheduleType } from './schedulingAreas';
-import { queueChipState } from './queueStatus';
+import { queueChipState, queueStatusInput, type QueueStatusInput } from './queueStatus';
+import { loadQueueOverview } from '../../services/queueOverview';
 import { filterQueues } from './queueFilter';
 import { useQueuePauseCalls } from './QueueRowActions';
 import { QueuePauseControls } from './QueuePauseControls';
@@ -43,13 +43,13 @@ export type PhoneQueuesViewProps = {
   entryId?: string | null;
   /** Called with a queue id and an entry ID to open the entry page, or with a null entry ID to show the queue detail. */
   onOpenEntry?: (queueId: string, entryId: string | null) => void;
-  /** The app raises this counter when the phone back step met the leave guard. The entry page then asks the operator. */
-  leaveRequest?: number;
   /**
    * Called with the title for the app bar: the queue name on the detail page, the entry name on the entry page, or null
    * when the list shows (feature 210).
    */
   onTitleChange?: (title: string | null) => void;
+  /** Opens the monitor of the emulator of a running queue (feature 239). */
+  onOpenMonitor?: (sessionId: string, queueId: string) => void;
 };
 
 /** The text of a row of a template that needs an upgrade. Such an entry has no ID, so it cannot open (rule P-03). */
@@ -60,8 +60,8 @@ const errorText = (err: unknown): string =>
 
 const runLabel = (status: string) => (status === 'Running' ? 'Stop' : 'Start');
 
-const QueueStatusChip: React.FC<{ status: string; operatorPause?: QueueDto['operatorPause'] }> = ({ status, operatorPause }) => (
-  <StatusChip {...queueChipState({ status: status as QueueDto['status'], operatorPause })} testId="queue-status" />
+const QueueStatusChip: React.FC<{ queue: QueueStatusInput; monitor?: QueueMonitorDto | null }> = ({ queue, monitor }) => (
+  <StatusChip {...queueChipState(queue, monitor)} testId="queue-status" />
 );
 
 /** The actions of one phone row: Start or Stop as the main icon, and a menu with Open and the pause action. */
@@ -104,8 +104,8 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
   onOpenQueue,
   entryId = null,
   onOpenEntry,
-  leaveRequest = 0,
-  onTitleChange
+  onTitleChange,
+  onOpenMonitor
 }) => {
   const [queues, setQueues] = useState<QueueDto[] | null>(null);
   const [monitors, setMonitors] = useState<Record<string, QueueMonitorDto>>({});
@@ -131,25 +131,12 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
 
   const loadList = useCallback(async () => {
     try {
-      const data = await listQueues();
-      const list = Array.isArray(data) ? data : [];
+      const overview = await loadQueueOverview();
       hasListRef.current = true;
-      setQueues(list);
+      setQueues(overview.queues);
+      setMonitors(overview.monitors);
       setListStale(false);
       setMessage(null);
-      const running = list.filter((q) => q.status === 'Running');
-      const results = await Promise.all(
-        running.map(async (q) => {
-          try {
-            return [q.id, await getQueueMonitor(q.id)] as const;
-          } catch {
-            return [q.id, null] as const;
-          }
-        })
-      );
-      const next: Record<string, QueueMonitorDto> = {};
-      for (const [id, m] of results) if (m) next[id] = m;
-      setMonitors(next);
     } catch (err) {
       if (hasListRef.current) {
         setListStale(true);
@@ -363,7 +350,6 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
           template={template}
           entryId={entryId}
           connectionState={connectionState}
-          leaveRequest={leaveRequest}
           onBack={closeEntry}
           onSaved={(saved) => {
             setTemplate(saved);
@@ -374,6 +360,7 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
       );
     }
     const running = detail?.status === 'Running';
+    const openMonitor = onOpenMonitor && detail ? (sessionId: string) => onOpenMonitor(sessionId, detail.id) : undefined;
     // The rows of each group, in the order of the groups. Without a template the rows have no group.
     const groups: { id: string; title: string | null; rows: typeof rows }[] = [];
     if (template) {
@@ -394,7 +381,7 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
         {detail && (
           <>
             <div className="phone-queue-detail__row">
-              <QueueStatusChip status={detail.status} operatorPause={detail.health?.operatorPause ?? detail.operatorPause} />
+              <QueueStatusChip queue={queueStatusInput(detail, detail.health)} monitor={monitor} />
               {detail.health?.deviceLiveness?.state === 'not_live' && <NotLiveBadge />}
               {detailStale && <StaleMark />}
             </div>
@@ -409,7 +396,12 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
               />
             )}
             {running ? (
-              <NowRunningCard snapshot={monitor ?? undefined} phone />
+              <NowRunningCard
+                snapshot={monitor ?? undefined}
+                activity={buildQueueActivity(queueStatusInput(detail, detail.health), monitor)}
+                phone
+                onOpenMonitor={openMonitor}
+              />
             ) : (
               <section className="ui-card-block phone-queue-activity" aria-label="Queue activity">
                 <h3>Activity</h3>
@@ -498,7 +490,13 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
               {template && !running && <p className="form-hint">Changes apply when the queue starts again.</p>}
               <p className="form-hint">Use a larger screen to edit schedules.</p>
             </section>
-            <QueueSummaryCard detail={detail} running={Boolean(running)} phone />
+            <QueueSummaryCard
+              detail={detail}
+              running={Boolean(running)}
+              phone
+              sessionId={running ? monitor?.sessionId : null}
+              onOpenMonitor={openMonitor}
+            />
             <FooterBar
               right={running ? (
                 <>
@@ -515,7 +513,7 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
     );
   }
 
-  const visibleQueues = queues === null ? [] : filterQueues(queues, filterName);
+  const visibleQueues = queues === null ? [] : filterQueues(queues, filterName, '', monitors);
 
   return (
     <section className="phone-queues" data-testid="phone-queues">
@@ -548,12 +546,12 @@ export const PhoneQueuesView: React.FC<PhoneQueuesViewProps> = ({
           onRowClick={(q) => open(q.id)}
           phone={{
             title: (q) => q.name,
-            chip: (q) => <StatusChip {...queueChipState(q)} testId="queue-status" />,
+            chip: (q) => <StatusChip {...queueChipState(q, monitors[q.id])} testId="queue-status" />,
             meta: (q) => (
               <>
                 {buildQueueActivity(q, monitors[q.id])}
                 {listStale ? ' (old data)' : ''}
-                {q.deviceLiveness === 'not_live' && <NotLiveBadge />}
+                {q.status === 'Running' && q.deviceLiveness === 'not_live' && <NotLiveBadge />}
               </>
             ),
           }}

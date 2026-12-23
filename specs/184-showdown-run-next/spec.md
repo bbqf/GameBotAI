@@ -2,7 +2,7 @@
 
 **Feature Branch**: `184-showdown-run-next`  
 **Created**: 2026-11-09  
-**Status**: Implemented  
+**Status**: Implemented (iterated by 185, 239)
 **Input**: User description: "We need a better way to deal with the found showdown tasks. Currently the task reports a failure and stops. Reschedule is not possible without a queue restart. I want to be able to manually restart or schedule a task, once it has to run. This must work for any task that is active in the template but not scheduled to run. This must work from the mobile and the desktop UI. I can imagine a button like 'run next' next to the sequence in the template. Use icons like in the queues list for all buttons in the editor page, so that sequences do not use so many lines on the screen."
 
 ## Clarifications

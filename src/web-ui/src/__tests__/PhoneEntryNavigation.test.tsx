@@ -261,6 +261,16 @@ describe('Phone entry page navigation (feature 185, rules P-01, E-11, M-01, M-02
       expect(await screen.findByRole('dialog', { name: 'Drop your changes?' })).toBeInTheDocument();
       expect(screen.queryByTestId('monitoring-page')).toBeNull();
     });
+
+    it('opens the selected tab after "Drop changes" (feature 239)', async () => {
+      await openAndType();
+      fireEvent.click(screen.getByRole('button', { name: 'Monitor' }));
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Drop changes' }));
+
+      expect(await screen.findByTestId('monitoring-page')).toBeInTheDocument();
+      expect(window.location.search).not.toContain('entry=');
+    });
   });
 
   it('removes the entry page when the window changes to the desktop layout', async () => {

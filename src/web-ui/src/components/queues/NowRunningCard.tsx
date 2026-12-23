@@ -2,6 +2,8 @@ import React from 'react';
 import type { QueueMonitorDto, QueueMonitorItemDto } from '../../services/queues';
 import { Button } from '../ui';
 import { describeNow } from './queueActivity';
+import { hasRunningSequence } from './queueStatus';
+import { DeviceMonitorLink } from './DeviceMonitorLink';
 import './QueueMonitor.css';
 
 export type NowRunningCardProps = {
@@ -13,7 +15,14 @@ export type NowRunningCardProps = {
   onReturnToEditor?: () => void;
   /** True for the phone card: it also shows the last result. */
   phone?: boolean;
+  /** The activity text of the queue (feature 239). It names a failure-policy pause and a wait for the device. */
+  activity?: string;
+  /** Opens the monitor of the emulator that this run holds (feature 239). Without it, the Device value is text. */
+  onOpenMonitor?: (sessionId: string) => void;
 };
+
+/** The activity texts that replace the "Now" text when no sequence runs. */
+const BLOCKED_ACTIVITY = ['Paused after failures', 'Waiting for the device'];
 
 const formatDateTime = (iso: string | null): string => {
   if (!iso) return '';
@@ -42,7 +51,7 @@ const itemTiming = (item: QueueMonitorItemDto): string => {
  * The card "Now running" (feature 210). It shows the monitor snapshot of a running queue: what runs now, the start time,
  * the device, and the up next list. When the run has ended, it shows the last result and the way back to the editor.
  */
-export const NowRunningCard: React.FC<NowRunningCardProps> = ({ snapshot, error, onReturnToEditor, phone }) => {
+export const NowRunningCard: React.FC<NowRunningCardProps> = ({ snapshot, error, onReturnToEditor, phone, activity, onOpenMonitor }) => {
   if (error && !snapshot) {
     return (
       <section className="ui-card-block queue-monitor" data-testid="queue-monitor" aria-label="Now running">
@@ -82,6 +91,9 @@ export const NowRunningCard: React.FC<NowRunningCardProps> = ({ snapshot, error,
   }
 
   const waiting = !snapshot.current && snapshot.upcoming.find((i) => i.relativeLabel === 'waiting' && i.expectedAt);
+  const blocked = !hasRunningSequence(snapshot) && activity && BLOCKED_ACTIVITY.includes(activity) ? activity : null;
+  // A queue that only waits for a later time is idle, not running (feature 239).
+  const stateWord = snapshot.hasDueWork === false ? 'Idle' : 'Running';
 
   return (
     <section className="ui-card-block queue-monitor" data-testid="queue-monitor" aria-label="Now running">
@@ -100,7 +112,7 @@ export const NowRunningCard: React.FC<NowRunningCardProps> = ({ snapshot, error,
         <div className="ui-kv__row queue-monitor-now" data-testid="monitor-now">
           <dt className="ui-kv__label">Now</dt>
           <dd className="ui-kv__value queue-monitor-now__value" data-testid={phone ? 'queue-now' : undefined}>
-            {phone ? describeNow(snapshot) : (<>
+            {blocked ? <span className="monitor-current monitor-idle">{blocked}</span> : phone ? describeNow(snapshot) : (<>
             {snapshot.current ? (
               snapshot.current.scheduleKind === 'IdlePause' ? (
                 // Idle-pause (feature 073): the game is intentionally backed out. Show a paused state with the resume time.
@@ -117,9 +129,9 @@ export const NowRunningCard: React.FC<NowRunningCardProps> = ({ snapshot, error,
                 </span>
               )
             ) : waiting ? (
-              <span className="monitor-current monitor-idle">Running — waiting until {formatDateTime(waiting.expectedAt)}</span>
+              <span className="monitor-current monitor-idle">{stateWord} — waiting until {formatDateTime(waiting.expectedAt)}</span>
             ) : snapshot.nothingScheduled ? (
-              <span className="monitor-current monitor-idle">Running — nothing scheduled</span>
+              <span className="monitor-current monitor-idle">{stateWord} — nothing scheduled</span>
             ) : (
               <span className="monitor-current monitor-idle">Running</span>
             )}
@@ -136,7 +148,11 @@ export const NowRunningCard: React.FC<NowRunningCardProps> = ({ snapshot, error,
         {snapshot.deviceSerial && (
           <div className="ui-kv__row">
             <dt className="ui-kv__label">Device</dt>
-            <dd className="ui-kv__value" data-testid="monitor-device" title="Emulator this run holds">{snapshot.deviceSerial}</dd>
+            <dd className="ui-kv__value" data-testid="monitor-device" title="Emulator this run holds">
+              {snapshot.sessionId && onOpenMonitor ? (
+                <DeviceMonitorLink value={snapshot.deviceSerial} sessionId={snapshot.sessionId} queueId={snapshot.queueId} onOpen={onOpenMonitor} />
+              ) : snapshot.deviceSerial}
+            </dd>
           </div>
         )}
         {phone && snapshot.lastOutcome && (

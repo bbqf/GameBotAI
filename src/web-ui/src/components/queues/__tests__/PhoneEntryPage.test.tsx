@@ -4,7 +4,7 @@ import { PhoneEntryPage, PhoneEntryPageProps } from '../PhoneEntryPage';
 import * as sequencesApi from '../../../services/sequences';
 import * as templatesApi from '../../../services/queueTemplates';
 import { ApiError } from '../../../lib/api';
-import { setLeaveGuard, shouldBlockLeave } from '../../../lib/phoneLeaveGuard';
+import { requestLeave, shouldBlockLeave } from '../../../lib/leaveGuard';
 
 jest.mock('../../../services/sequences');
 jest.mock('../../../services/queueTemplates');
@@ -215,8 +215,6 @@ describe('PhoneEntryPage unsaved edits and the connection (rules E-08, E-09)', (
     fireEvent.change(screen.getByLabelText('Value for count'), { target: { value } });
   };
 
-  afterEach(() => setLeaveGuard(null));
-
   it('opens the dialog for Cancel with unsaved edits, and does not leave', async () => {
     const { props } = setup();
     await typeValue('9');
@@ -234,7 +232,7 @@ describe('PhoneEntryPage unsaved edits and the connection (rules E-08, E-09)', (
 
     fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
 
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Value for count')).toHaveValue('9');
     expect(props.onBack).not.toHaveBeenCalled();
     expect(shouldBlockLeave()).toBe(true);
@@ -257,7 +255,7 @@ describe('PhoneEntryPage unsaved edits and the connection (rules E-08, E-09)', (
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(props.onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -283,22 +281,40 @@ describe('PhoneEntryPage unsaved edits and the connection (rules E-08, E-09)', (
     expect(shouldBlockLeave()).toBe(false);
   });
 
-  it('opens the dialog when the leave request counter goes up and there are unsaved edits', async () => {
-    const { props, view } = setup();
+  it('opens the dialog when a navigation control asks to leave and there are unsaved edits (feature 239)', async () => {
+    setup();
     await typeValue('9');
+    const proceed = jest.fn();
 
-    view.rerender(<PhoneEntryPage {...props} leaveRequest={1} />);
+    act(() => requestLeave(proceed));
 
     expect(screen.getByRole('dialog', { name: 'Drop your changes?' })).toBeInTheDocument();
+    expect(proceed).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Drop changes' }));
+    expect(proceed).toHaveBeenCalledTimes(1);
   });
 
-  it('opens no dialog when the leave request counter goes up and nothing is typed', async () => {
-    const { props, view } = setup();
+  it('runs nothing after "Keep editing" (feature 239)', async () => {
+    setup();
+    await typeValue('9');
+    const proceed = jest.fn();
+    act(() => requestLeave(proceed));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+
+    expect(proceed).not.toHaveBeenCalled();
+    expect(shouldBlockLeave()).toBe(true);
+  });
+
+  it('runs the leave at once and opens no dialog when nothing is typed (feature 239)', async () => {
+    setup();
     await screen.findByLabelText('Parameter values');
+    const proceed = jest.fn();
 
-    view.rerender(<PhoneEntryPage {...props} leaveRequest={1} />);
+    act(() => requestLeave(proceed));
 
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(proceed).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('turns Save off while the connection is lost, and sends no save when the connection returns', async () => {

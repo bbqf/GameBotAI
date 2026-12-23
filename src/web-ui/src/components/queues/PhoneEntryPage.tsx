@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../lib/api';
 import { setTemplateEntryParameters } from '../../lib/queueEntryParameters';
-import { setLeaveGuard, shouldBlockLeave } from '../../lib/phoneLeaveGuard';
+import { requestLeave } from '../../lib/leaveGuard';
+import { useLeaveGuard } from '../../hooks/useLeaveGuard';
 import { saveQueueTemplate, QueueTemplateDetail } from '../../services/queueTemplates';
 import { getSequence } from '../../services/sequences';
 import type { QueueDetailDto } from '../../services/queues';
@@ -18,11 +19,6 @@ export type PhoneEntryPageProps = {
   template: QueueTemplateDetail | null;
   entryId: string;
   connectionState?: ConnectionState;
-  /**
-   * A counter that the app raises when the phone back step met the leave guard. A new value opens the
-   * keep-or-discard dialog (rule E-08).
-   */
-  leaveRequest?: number;
   /** Go back to the queue detail. */
   onBack: () => void;
   /** Called with the template that the server returned after a save. */
@@ -49,7 +45,6 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
   template,
   entryId,
   connectionState = 'online',
-  leaveRequest = 0,
   onBack,
   onSaved
 }) => {
@@ -67,7 +62,8 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const savingRef = useRef(false);
   const [leavePrompt, setLeavePrompt] = useState(false);
-  const lastLeaveRequest = useRef(leaveRequest);
+  // The action that met the leave guard. It runs after "Drop changes" (feature 239).
+  const pendingLeave = useRef<(() => void) | null>(null);
 
   // One read of the sequence gives the declarations.
   useEffect(() => {
@@ -89,19 +85,11 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
   // The page has unsaved edits when the draft differs from the saved values.
   const unsaved = draft !== null && !!entry && !sameBindings(draft, entry.parameterValues ?? []);
 
-  // While there are unsaved edits, the app asks this guard before it leaves the page (rule E-08).
-  useEffect(() => {
-    if (!unsaved) return undefined;
-    setLeaveGuard(() => true);
-    return () => setLeaveGuard(null);
-  }, [unsaved]);
-
-  // The phone back step met the guard. The app raised the counter, so the page asks the operator.
-  useEffect(() => {
-    if (leaveRequest === lastLeaveRequest.current) return;
-    lastLeaveRequest.current = leaveRequest;
-    if (unsaved) setLeavePrompt(true);
-  }, [leaveRequest, unsaved]);
+  // While there are unsaved edits, each leave asks the operator first (rule E-08).
+  useLeaveGuard(unsaved, (proceed) => {
+    pendingLeave.current = proceed;
+    setLeavePrompt(true);
+  });
 
   if (!entry || !template) {
     return (
@@ -125,17 +113,19 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
   };
 
   /** The on-screen Back asks the guard first, like the phone back step does. */
-  const requestBack = () => {
-    if (shouldBlockLeave()) setLeavePrompt(true);
-    else onBack();
+  const requestBack = () => requestLeave(onBack);
+
+  const keepEditing = () => {
+    pendingLeave.current = null;
+    setLeavePrompt(false);
   };
 
   const discard = () => {
-    // Clear the guard at once, so that the back step that follows is not blocked again.
-    setLeaveGuard(null);
+    const leave = pendingLeave.current;
+    pendingLeave.current = null;
     setLeavePrompt(false);
     setDraft(null);
-    onBack();
+    leave?.();
   };
 
   const save = async () => {
@@ -167,7 +157,7 @@ export const PhoneEntryPage: React.FC<PhoneEntryPageProps> = ({
         cancelText="Keep editing"
         confirmText="Drop changes"
         danger
-        onCancel={() => setLeavePrompt(false)}
+        onCancel={keepEditing}
         onConfirm={discard}
       />
 

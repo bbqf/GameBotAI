@@ -64,6 +64,8 @@ describe('Desktop-only areas', () => {
     expect(screen.getByText('Logs page')).toBeInTheDocument();
     expect(screen.queryByText('Use a larger screen for this area.')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Authoring' }));
+    // Feature 239: the Authoring tab opens the list of sequences.
+    fireEvent.click(screen.getByRole('tab', { name: 'Commands' }));
     expect(screen.getByText('Commands page')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Authoring', level: 1 })).toBeNull();
   });

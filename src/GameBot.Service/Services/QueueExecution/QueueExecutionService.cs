@@ -522,6 +522,8 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             // `executed` (FR-015) — only toward `failed` when one fails, which stays non-fatal.
             var everyStepRanThisIteration = false;
             async Task RunEveryStepPassAsync() {
+              // Feature 239: each call site marked its entry before this call, so the registers are up to date.
+              handle.CompleteFiring();
               if (plan.EveryStep.Count == 0 && handle.EveryStepInjections.IsEmpty) return;
               everyStepRanThisIteration = true;
 
@@ -630,17 +632,28 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             // One firing group without its every-step pass: the gate, the before-each-run pass (for
             // the kinds that have one) and the main sequence. Returns null when the gate held it; the
             // site then keeps the firing due and does not run its every-step pass.
-            async Task<bool?> FireGroupAsync(string sequenceId, GameBot.Domain.Parameters.ParameterScope scope, bool beforeEachRun, string? originActionId = null) {
+            async Task<bool?> FireGroupAsync(QueueFiring firing, GameBot.Domain.Parameters.ParameterScope scope, bool beforeEachRun, string? originActionId = null) {
+              // Feature 239: the marker tells the monitor which run the loop handles.
+              handle.BeginFiring(firing);
+              var sequenceId = firing.SequenceId;
               await WaitAtOperatorGateAsync().ConfigureAwait(false);
-              if (PlanChangedSinceIterationStart()) return null;
-              if (await HoldIfNotLiveAsync(sequenceId).ConfigureAwait(false)) return null;
+              if (PlanChangedSinceIterationStart()) {
+                handle.CompleteFiring();
+                return null;
+              }
+              if (await HoldIfNotLiveAsync(sequenceId).ConfigureAwait(false)) {
+                handle.CompleteFiring();
+                return null;
+              }
               if (beforeEachRun) await RunBeforeEachRunPassAsync().ConfigureAwait(false);
               ct.ThrowIfCancellationRequested();
               if (!TryEnsureSessionBound()) {
                 held = true;
                 holdReport ??= NoSessionReport;
+                handle.CompleteFiring();
                 return null;
               }
+              handle.MarkFiringRunning();
               return await RunOneSequenceAsync(sequenceId, rootId, ++index, sessionId, queue.Id, scope, ct, originActionId).ConfigureAwait(false);
             }
 
@@ -648,14 +661,14 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             // live-schedule step and after each firing group of the once-per-run pass, so an entry runs right after the
             // running sequence (FR-004). The pause gate comes first, so a request stays queued while the queue is paused.
             // A held request goes back to the front and the drain stops (feature 106 rule).
-            async Task DrainRunNextAsync() {
+            async Task DrainRunNextAsync(QueueLoopStep step) {
               while (true) {
                 await WaitAtOperatorGateAsync().ConfigureAwait(false);
                 if (!handle.TryTakeRunNext(out var request)) return;
                 QueueExecutionLog.RunNextFiring(_logger, queue.Id, request.EntryId, request.SequenceId);
                 var runNextFlight = new InFlightBooking(InFlightKind.RunNext, RunNext: request);
                 handle.AddInFlight(runNextFlight);
-                var runNextResult = await FireGroupAsync(request.SequenceId, request.Scope, beforeEachRun: true).ConfigureAwait(false);
+                var runNextResult = await FireGroupAsync(new QueueFiring(step, request.SequenceId, Booking: runNextFlight), request.Scope, beforeEachRun: true).ConfigureAwait(false);
                 handle.RemoveInFlight(runNextFlight);
                 if (runNextResult is not { } runNextOk) {
                   handle.PutBackRunNext(request);
@@ -685,7 +698,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
             for (var startPos = 0; startPos < plan.AtQueueStart.Count; startPos++) {
               var startEntry = plan.AtQueueStart[startPos];
               ct.ThrowIfCancellationRequested();
-              var startOk = await FireGroupAsync(startEntry.SequenceId, EntryScope(startEntry), beforeEachRun: false).ConfigureAwait(false);
+              var startOk = await FireGroupAsync(new QueueFiring(QueueLoopStep.AtQueueStart, startEntry.SequenceId, plan.KeyFor(startEntry)), EntryScope(startEntry), beforeEachRun: false).ConfigureAwait(false);
               if (startOk is null) {
                 // Feature 106: this pass runs one time and has no register. The held entry and the
                 // at-start entries after it move to the next-cycle-start register, in template order,
@@ -699,6 +712,8 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
               atStartRan.Add(startEntry);
               await RunEveryStepPassAsync().ConfigureAwait(false);
             }
+
+            handle.ClearFiring();
 
             async Task MoveHeldAtStartEntriesAsync(int fromPos) {
               for (var pos = fromPos; pos < plan.AtQueueStart.Count; pos++) {
@@ -795,7 +810,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                   var originActionId = nextCycleEntry.Id.StartsWith(AtQueueStartHoldIdPrefix, StringComparison.Ordinal) ? null : nextCycleEntry.Id;
                   var nextFlight = new InFlightBooking(InFlightKind.NextCycleStart, nextCycleEntry);
                   handle.AddInFlight(nextFlight);
-                  var nextOk = await FireGroupAsync(nextCycleEntry.SequenceId, BookingScope(nextCycleEntry), beforeEachRun: true, originActionId).ConfigureAwait(false);
+                  var nextOk = await FireGroupAsync(new QueueFiring(QueueLoopStep.NextCycleStart, nextCycleEntry.SequenceId, Booking: nextFlight), BookingScope(nextCycleEntry), beforeEachRun: true, originActionId).ConfigureAwait(false);
                   handle.RemoveInFlight(nextFlight);
                   if (nextOk is null) {
                     // Feature 106: hold the rest of the register too, then put all back in order and
@@ -828,7 +843,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                   var today = DateOnly.FromDateTime(localNow.DateTime);
                   var now = TimeOnly.FromDateTime(localNow.DateTime);
                   if (now >= timerEntry.TimerTimeOfDay.Value && !schedule.TimeOfDayFiredOn(timerIndex, today)) {
-                    var timerResult = await FireGroupAsync(timerEntry.SequenceId, EntryScope(timerEntry), beforeEachRun: true).ConfigureAwait(false);
+                    var timerResult = await FireGroupAsync(new QueueFiring(QueueLoopStep.TimeOfDay, timerEntry.SequenceId, plan.Keys[timerIndex]), EntryScope(timerEntry), beforeEachRun: true).ConfigureAwait(false);
                     // Feature 106: a held timer is not marked fired and arms no retry, so it stays due.
                     if (timerResult is not { } timerOk) continue;
                     if (!timerOk) failed++;
@@ -844,13 +859,24 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 // this one flaky firing silently costs the whole day's task.
                 foreach (var (retryIndex, attempt) in schedule.DueDailyRetries(_timeProvider.GetLocalNow())) {
                   var retryEntry = schedule.Entries[retryIndex];
+                  handle.BeginFiring(new QueueFiring(QueueLoopStep.DailyRetry, retryEntry.SequenceId, plan.Keys[retryIndex]));
                   await WaitAtOperatorGateAsync().ConfigureAwait(false);
-                  if (PlanChangedSinceIterationStart()) continue;
+                  if (PlanChangedSinceIterationStart()) {
+                    handle.CompleteFiring();
+                    continue;
+                  }
                   // Feature 106: a held retry stays armed with the same attempt number.
-                  if (await HoldIfNotLiveAsync(retryEntry.SequenceId).ConfigureAwait(false)) continue;
+                  if (await HoldIfNotLiveAsync(retryEntry.SequenceId).ConfigureAwait(false)) {
+                    handle.CompleteFiring();
+                    continue;
+                  }
                   await RunBeforeEachRunPassAsync().ConfigureAwait(false);
                   ct.ThrowIfCancellationRequested();
-                  if (!TryEnsureSessionBound()) continue;
+                  if (!TryEnsureSessionBound()) {
+                    handle.CompleteFiring();
+                    continue;
+                  }
+                  handle.MarkFiringRunning();
                   QueueExecutionLog.DailyRetryFiring(_logger, retryEntry.SequenceId, attempt);
                   var retryOk = await RunOneSequenceAsync(retryEntry.SequenceId, rootId, ++index, sessionId, queue.Id, EntryScope(retryEntry), ct).ConfigureAwait(false);
                   if (!retryOk) failed++;
@@ -868,7 +894,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                   if (schedule.RelativeFired(relIndex)) continue;
                   if (elapsedSinceStart < relOffset) continue;
 
-                  var relResult = await FireGroupAsync(relEntry.SequenceId, EntryScope(relEntry), beforeEachRun: true).ConfigureAwait(false);
+                  var relResult = await FireGroupAsync(new QueueFiring(QueueLoopStep.Relative, relEntry.SequenceId, plan.Keys[relIndex]), EntryScope(relEntry), beforeEachRun: true).ConfigureAwait(false);
                   // Feature 106: a held relative timer is not marked fired, so it stays due.
                   if (relResult is not { } relOk) continue;
                   executed++;
@@ -889,7 +915,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                   if (!handle.PendingLiveSchedules.TryRemove(due, out var liveDueAt)) continue;
                   var liveFlight = new InFlightBooking(InFlightKind.LiveSchedule, LiveSequenceId: due, LiveFireAt: liveDueAt);
                   handle.AddInFlight(liveFlight);
-                  var liveResult = await FireGroupAsync(due, queueScope, beforeEachRun: true).ConfigureAwait(false);
+                  var liveResult = await FireGroupAsync(new QueueFiring(QueueLoopStep.LiveSchedule, due, Booking: liveFlight), queueScope, beforeEachRun: true).ConfigureAwait(false);
                   handle.RemoveInFlight(liveFlight);
                   if (liveResult is not { } liveOk) {
                     // Feature 106: put the held schedule back with its original due time. A newer
@@ -905,7 +931,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 }
 
                 // (a3b) Run-next requests (feature 184): fire each once, right after the sequence that ran last.
-                await DrainRunNextAsync().ConfigureAwait(false);
+                await DrainRunNextAsync(QueueLoopStep.RunNext).ConfigureAwait(false);
 
                 // (a4) Self-reschedule Timer firings (feature 065, FR-005/FR-006): fire those whose
                 // resolved instant is at/before now, once each, then remove. Count toward executed; a
@@ -916,7 +942,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 foreach (var flight in dueTimerFlights) handle.AddInFlight(flight);
                 for (var timerPos = 0; timerPos < dueTimerFirings.Count; timerPos++) {
                   var timerFiring = dueTimerFirings[timerPos];
-                  var srTimerResult = await FireGroupAsync(timerFiring.SequenceId, BookingScope(timerFiring), beforeEachRun: true, timerFiring.Id).ConfigureAwait(false);
+                  var srTimerResult = await FireGroupAsync(new QueueFiring(QueueLoopStep.SelfTimer, timerFiring.SequenceId, Booking: dueTimerFlights[timerPos]), BookingScope(timerFiring), beforeEachRun: true, timerFiring.Id).ConfigureAwait(false);
                   handle.RemoveInFlight(dueTimerFlights[timerPos]);
                   if (srTimerResult is not { } srTimerOk) {
                     // Feature 106: put the held firing back with its original FireAt, so the chain
@@ -946,7 +972,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                       if (oncePerRunPassHeld && schedule.OncePerRunCompletedThisCycle(entryIndex)) continue;
                       ct.ThrowIfCancellationRequested();
                       handle.Cycles.SetCurrentEntryIndex(entryIndex);
-                      var result = await FireGroupAsync(entry.SequenceId, EntryScope(entry), beforeEachRun: false).ConfigureAwait(false);
+                      var result = await FireGroupAsync(new QueueFiring(QueueLoopStep.OncePerRun, entry.SequenceId, plan.Keys[entryIndex]), EntryScope(entry), beforeEachRun: false).ConfigureAwait(false);
                       if (result is not { } ok) {
                         // Held: no mark, so the entry runs after a recovery.
                         handle.Cycles.ClearCurrentEntryIndex();
@@ -961,7 +987,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                       await RunEveryStepPassAsync().ConfigureAwait(false);
                       handle.Cycles.ClearCurrentEntryIndex();
                       // Feature 184: a run-next request fires right after this sequence, not after the whole pass.
-                      await DrainRunNextAsync().ConfigureAwait(false);
+                      await DrainRunNextAsync(QueueLoopStep.RunNextInPass).ConfigureAwait(false);
                     }
                   }
                   else if (plan.EveryStep.Count > 0 && !everyStepRanThisIteration && !held) {
@@ -995,7 +1021,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                         handle.RemoveInFlight(oprFlights[oprPos]);
                         continue;
                       }
-                      var oprResult = await FireGroupAsync(oprFiring.SequenceId, BookingScope(oprFiring), beforeEachRun: true, oprFiring.Id).ConfigureAwait(false);
+                      var oprResult = await FireGroupAsync(new QueueFiring(QueueLoopStep.OncePerRunBooking, oprFiring.SequenceId, Booking: oprFlights[oprPos]), BookingScope(oprFiring), beforeEachRun: true, oprFiring.Id).ConfigureAwait(false);
                       handle.RemoveInFlight(oprFlights[oprPos]);
                       if (oprResult is not { } oprOk) {
                         heldReschedules.Add(oprFiring);
@@ -1026,6 +1052,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                     _failurePolicy?.OnCycleCompleted(queue, handle);
                   }
                 }
+
+                // Feature 239: the iteration ended, so no firing group is in progress.
+                handle.ClearFiring();
 
                 // Feature 171: the plan changed during this iteration. Read it at once, with no wait. The cycle is not
                 // complete, and the entries that ran stay marked as done.

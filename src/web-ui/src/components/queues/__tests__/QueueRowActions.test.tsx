@@ -190,3 +190,21 @@ describe('QueueRowActions behavior', () => {
     await waitFor(() => expect(button).toBeEnabled());
   });
 });
+
+describe('QueueRowActions with a failure-policy pause and an idle queue (feature 239)', () => {
+  it('shows Resume first and calls resume', async () => {
+    const h = renderActions(queue({ status: 'Running', operatorPause: 'none', failurePolicyPaused: true }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume Daily' }));
+
+    await waitFor(() => expect(h.onChanged).toHaveBeenCalled());
+    expect(resumeMock).toHaveBeenCalledWith('q1');
+    expect(pauseMock).not.toHaveBeenCalled();
+  });
+
+  it('gives an idle queue the same actions as a running queue', () => {
+    renderActions(queue({ status: 'Running' }));
+
+    expect(names()).toEqual(['Pause Daily', 'Stop Daily', 'Edit Daily', 'More actions for Daily']);
+  });
+});

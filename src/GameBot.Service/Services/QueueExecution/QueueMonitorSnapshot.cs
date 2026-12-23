@@ -75,7 +75,14 @@ internal sealed record QueueMonitorSnapshot(
   /// The smart scheduling settings of the stored queue (feature 189), for a running queue and for a stopped queue.
   /// Null only in a snapshot that a test builds by hand; the projection then shows off and 15.
   /// </summary>
-  QueueMonitorSmartScheduling? SmartScheduling = null);
+  QueueMonitorSmartScheduling? SmartScheduling = null,
+  /// <summary>
+  /// True when the run has work now: a running or prepared sequence, or a due item (feature 239). False for a
+  /// queue that does not run.
+  /// </summary>
+  bool HasDueWork = false,
+  /// <summary>The emulator session of the run; null when the queue does not run or has no session (feature 239).</summary>
+  string? SessionId = null);
 
 /// <summary>The smart scheduling settings of the stored queue, in the monitor (feature 189).</summary>
 /// <param name="Enabled">True when the stored queue has smart scheduling on.</param>

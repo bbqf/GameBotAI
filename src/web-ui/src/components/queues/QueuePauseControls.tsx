@@ -97,29 +97,50 @@ export const QueuePauseControls: React.FC<QueuePauseControlsProps> = ({ queueId,
     setState(result.operatorPause);
   });
 
+  // Feature 239: the failure policy holds the queue. Only "Resume" releases it, so it comes before each other state.
+  const failed = health?.pauseKind === 'failurePolicy';
+
   const onResume = () => run(async () => {
     await resumeQueue(queueId);
-    setState('none');
+    if (!failed) {
+      setState('none');
+      return;
+    }
+    // A second pause can still be in force, so the state comes from a new read.
+    apply((await getQueueHealth(queueId)) ?? null);
   });
 
   if (!health) return null;
 
   const current: OperatorPauseState = state ?? 'none';
   if (variant === 'button') {
-    const text = current === 'none' ? 'Pause' : current === 'pausing' ? 'Cancel pause' : 'Resume';
+    const text = failed ? 'Resume' : current === 'none' ? 'Pause' : current === 'pausing' ? 'Cancel pause' : 'Resume';
     return (
       <span className="queue-pause-controls queue-pause-controls--button" data-testid="queue-pause-controls">
         <Button
-          icon={current === 'paused' ? 'play' : 'pause'}
+          icon={failed || current === 'paused' ? 'play' : 'pause'}
           className={block ? 'ui-button--block' : undefined}
           disabled={busy}
           testId="queue-pause-button"
-          onClick={() => void (current === 'none' ? onPause() : onResume())}
+          onClick={() => void (!failed && current === 'none' ? onPause() : onResume())}
         >
           {text}
         </Button>
         {error && <p className="form-error queue-pause-controls__error" role="alert">{error}</p>}
       </span>
+    );
+  }
+  if (failed) {
+    return (
+      <div className="queue-pause-controls" data-testid="queue-pause-controls">
+        <p className="queue-pause-controls__state queue-pause-controls__state--paused" role="status" data-testid="queue-pause-state">
+          Paused after failures
+          {health.pausedAt ? ` — since ${formatSince(health.pausedAt)}` : ''}
+        </p>
+        <button type="button" disabled={busy} onClick={() => void onResume()}>Resume</button>
+        {children}
+        {error && <p className="form-error queue-pause-controls__error" role="alert">{error}</p>}
+      </div>
     );
   }
   return (

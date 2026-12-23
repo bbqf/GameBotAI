@@ -2,7 +2,7 @@
 
 **Feature Branch**: `210-queue-detail-shared-ui`  
 **Created**: 2026-11-28  
-**Status**: Draft  
+**Status**: Implemented (iterated by 239)
 **Input**: User description: "Move the queue detail and edit pages (desktop and phone) to the shared UI components and to docs/ui-guidelines.md, per proposal 4." The full description is in the pipeline call. On 2026-11-28 the user approved proposal 4 (`docs/ui-guidelines/4-queue-detail.png`, source `docs/ui-guidelines/mockups/4-queue-detail.html`) and chose: the settings on a separate form page; the entry edit in the side panel; a "Now running" card; desktop and phone in this PR.
 
 ## Background

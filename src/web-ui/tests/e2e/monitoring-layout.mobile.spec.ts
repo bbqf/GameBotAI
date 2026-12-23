@@ -46,3 +46,20 @@ test.describe('Monitoring layout (phone)', () => {
     await expect(page.locator('[data-testid^="session-row-"]')).toHaveCount(3);
   });
 });
+
+test.describe('Monitoring long sequence name (phone, feature 239)', () => {
+  test('does not make the row higher', async ({ page }) => {
+    await mockMonitoringApi(page);
+    await page.route('**/api/sessions/monitoring', (route) => route.fulfill({
+      json: { sessions: [{
+        id: 'a', name: 'Device A', gameId: 'pns', deviceSerial: 'emulator-5554', state: 'live', reason: null,
+        ownerQueueId: 'q1', ownerQueueName: 'Farm gold', currentSequenceName: 'Very long sequence name '.repeat(8),
+        ownerQueueDeviceLiveness: 'live', restartAvailable: true, restartUnavailableReason: null,
+        startedAtUtc: '2026-11-27T08:00:00Z'
+      }] }
+    }));
+    await page.goto('/?area=monitoring');
+    await expect(page.getByTestId('session-row-a')).toContainText('Very long sequence name');
+    near((await page.getByTestId('session-row-a').boundingBox())!.height, 64);
+  });
+});

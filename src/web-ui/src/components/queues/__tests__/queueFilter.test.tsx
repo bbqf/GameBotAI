@@ -53,6 +53,13 @@ describe('filterQueues', () => {
     expect(filterQueues(QUEUES, '', 'stopped').map((q) => q.id)).toEqual(['q1']);
   });
 
+  it('splits the running queues into Running and Idle by the monitor (feature 239)', () => {
+    const monitors = { q2: { hasDueWork: false, current: null } as unknown as queuesApi.QueueMonitorDto };
+
+    expect(filterQueues(QUEUES, '', 'idle', monitors).map((q) => q.id)).toEqual(['q2']);
+    expect(filterQueues(QUEUES, '', 'running', monitors)).toEqual([]);
+  });
+
   it('applies the name and the status together', () => {
     expect(filterQueues(QUEUES, 'arena', 'stopped')).toEqual([]);
     expect(filterQueues(QUEUES, 'arena', 'paused').map((q) => q.id)).toEqual(['q3']);
@@ -70,7 +77,7 @@ describe('QueuesPage filter bar', () => {
     expect(bar).not.toBeNull();
     expect(within(bar).getByRole('searchbox', { name: 'Filter by name' })).toHaveAttribute('placeholder', 'Filter by name');
     const status = within(bar).getByRole('combobox', { name: 'Status' });
-    expect(within(status).getAllByRole('option').map((o) => o.textContent)).toEqual(['All statuses', 'Running', 'Paused', 'Stopped']);
+    expect(within(status).getAllByRole('option').map((o) => o.textContent)).toEqual(['All statuses', 'Running', 'Idle', 'Paused', 'Stopped']);
     // The bar is before the list, not in the table headers.
     expect(bar.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rowNames(table)).toHaveLength(4);

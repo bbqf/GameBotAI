@@ -1,4 +1,5 @@
-import { deviceKind, sessionChip, startedText } from '../sessionView';
+import { queueNameLine, sessionActivity, sessionChip, startedText } from '../sessionView';
+import type { QueueDto, QueueMonitorDto } from '../../../services/queues';
 
 describe('sessionView', () => {
   it.each([
@@ -14,11 +15,24 @@ describe('sessionView', () => {
     expect(sessionChip('weird')).toEqual({ state: 'unknown', text: 'weird' });
   });
 
-  it('reads the device kind', () => {
-    expect(deviceKind('live')).toBe('live');
-    expect(deviceKind('not_live')).toBe('not_live');
-    expect(deviceKind(null)).toBe('none');
-    expect(deviceKind(undefined)).toBe('none');
+  const queue = { id: 'q1', status: 'Running' } as unknown as QueueDto;
+  const session = { currentSequenceName: null, ownerQueueId: 'q1' };
+  const monitor = (over: Record<string, unknown>) =>
+    ({ running: true, current: null, upcoming: [], nothingScheduled: true, ...over }) as unknown as QueueMonitorDto;
+
+  it('gives the text of the current work by the first rule that agrees (feature 239)', () => {
+    expect(sessionActivity({ ...session, currentSequenceName: 'Help All' }, undefined, undefined)).toBe('Help All');
+    expect(sessionActivity({ ...session, ownerQueueId: null }, queue, undefined)).toBe('No queue');
+    expect(sessionActivity(session, undefined, undefined)).toBe('—');
+    expect(sessionActivity(session, queue, monitor({ current: { sequenceName: 'Gift', sequenceId: 's', scheduleKind: 'OncePerRun' } }))).toBe('Gift');
+    expect(sessionActivity(session, queue, monitor({}))).toBe('Nothing scheduled');
+    expect(sessionActivity(session, queue, undefined)).toBe('Running');
+  });
+
+  it('gives the queue name only when the title does not contain it (feature 239)', () => {
+    expect(queueNameLine({ name: 'Emulator 1', ownerQueueName: 'Farm' })).toBe('Farm');
+    expect(queueNameLine({ name: 'Farm (emulator 1)', ownerQueueName: 'Farm' })).toBeNull();
+    expect(queueNameLine({ name: 'Emulator 1', ownerQueueName: null })).toBeNull();
   });
 
   it('formats a valid date and shows a dash for an invalid one', () => {

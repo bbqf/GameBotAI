@@ -52,6 +52,8 @@ export type QueueDto = {
   deviceRecovery?: QueueDeviceRecoveryDto | null;
   /** The device state of a running queue (feature 199). Only the list sends it. It can be up to 1 minute old. */
   deviceLiveness?: 'live' | 'not_live';
+  /** True while the failure policy holds the queue (feature 239). Only the list sends it, for a started queue. */
+  failurePolicyPaused?: boolean;
   status: QueueStatus;
   entryCount: number;
   linkedTemplateId: string | null;
@@ -346,6 +348,10 @@ export type QueueMonitorDto = {
   entryStates?: Record<string, EntryState>;
   /** The smart scheduling settings of the stored queue (feature 189). An old service does not send it. */
   smartScheduling?: { enabled: boolean; windowMinutes: number };
+  /** False when the queue only waits for a later time (feature 239). An old service does not send it. */
+  hasDueWork?: boolean;
+  /** The session of the run (feature 239). Null when the queue does not run or the session is gone. */
+  sessionId?: string | null;
 };
 
 /** The state of a template entry in a running queue (feature 184). 'idle' is the state where Run next works. */

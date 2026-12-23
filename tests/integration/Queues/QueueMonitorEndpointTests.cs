@@ -7,7 +7,9 @@ using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Threading.Tasks;
 using FluentAssertions;
+using GameBot.Emulator.Session;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace GameBot.IntegrationTests.Queues;
@@ -112,5 +114,47 @@ public sealed class QueueMonitorEndpointTests {
     Regex.IsMatch(expectedAt!, @"[+-]\d{2}:\d{2}$").Should().BeTrue($"expectedAt '{expectedAt}' should carry a numeric offset");
 
     await client.PostAsync(new Uri($"/api/queues/{id}/stop", UriKind.Relative), null).ConfigureAwait(true);
+  }
+
+  [Fact]
+  public async Task MonitorGivesDueWorkAndTheSessionOfTheRun() {
+    using var app = new WebApplicationFactory<Program>();
+    var client = NewClient(app);
+    var id = await CreateQueueAsync(client, cycle: false).ConfigureAwait(true);
+
+    var stopped = await MonitorAsync(client, id).ConfigureAwait(true);
+    stopped.GetProperty("hasDueWork").GetBoolean().Should().BeFalse();
+    stopped.GetProperty("sessionId").ValueKind.Should().Be(JsonValueKind.Null);
+
+    // A far timer keeps the run alive with no firing, so the removed session is not bound again.
+    var entries = new object[] { new { sequenceId = "seq-timer", scheduleType = "Timer", timerRelativeOffset = "01:00:00" } };
+    var created = await client.PostAsJsonAsync(new Uri("/api/queue-templates", UriKind.Relative),
+      new { name = "Tpl-" + Guid.NewGuid().ToString("N"), entries, overwrite = false }).ConfigureAwait(true);
+    var tpl = JsonDocument.Parse(await created.Content.ReadAsStringAsync().ConfigureAwait(true)).RootElement.GetProperty("id").GetString();
+    await client.PutAsJsonAsync(new Uri($"/api/queues/{id}/template", UriKind.Relative), new { templateId = tpl }).ConfigureAwait(true);
+    await client.PostAsync(new Uri($"/api/queues/{id}/start", UriKind.Relative), null).ConfigureAwait(true);
+
+    var sw = Stopwatch.StartNew();
+    var running = await MonitorAsync(client, id).ConfigureAwait(true);
+    while (sw.ElapsedMilliseconds < 5000
+      && (running.GetProperty("sessionId").ValueKind == JsonValueKind.Null || running.GetProperty("hasDueWork").GetBoolean())) {
+      await Task.Delay(25).ConfigureAwait(true);
+      running = await MonitorAsync(client, id).ConfigureAwait(true);
+    }
+    running.GetProperty("hasDueWork").GetBoolean().Should().BeFalse();
+    var sessionId = running.GetProperty("sessionId").GetString();
+    var sessions = app.Services.GetRequiredService<ISessionManager>();
+    sessions.ListSessions().Should().Contain(s => s.Id == sessionId);
+
+    sessions.StopSession(sessionId!);
+    (await MonitorAsync(client, id).ConfigureAwait(true)).GetProperty("sessionId").ValueKind.Should().Be(JsonValueKind.Null);
+
+    await client.PostAsync(new Uri($"/api/queues/{id}/stop", UriKind.Relative), null).ConfigureAwait(true);
+  }
+
+  private static async Task<JsonElement> MonitorAsync(HttpClient client, string id) {
+    var resp = await client.GetAsync(new Uri($"/api/queues/{id}/monitor", UriKind.Relative)).ConfigureAwait(true);
+    resp.StatusCode.Should().Be(HttpStatusCode.OK);
+    return JsonDocument.Parse(await resp.Content.ReadAsStringAsync().ConfigureAwait(true)).RootElement.Clone();
   }
 }

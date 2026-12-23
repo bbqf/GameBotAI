@@ -111,12 +111,35 @@ describe('QueuePauseControls', () => {
   });
 
   it('keeps the Pause button while another kind of pause is in force', async () => {
-    getHealthMock.mockResolvedValue(health({ paused: true, pauseKind: 'failurePolicy', operatorPause: 'none' }));
+    getHealthMock.mockResolvedValue(health({ paused: true, pauseKind: 'idle', operatorPause: 'none' }));
 
     render(<QueuePauseControls queueId="q1" />);
 
     expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
     expect(screen.queryByText('Paused (between sequences)')).not.toBeInTheDocument();
+  });
+
+  it('shows Resume and "Paused after failures" for a failure-policy pause (feature 239)', async () => {
+    getHealthMock.mockResolvedValueOnce(health({ paused: true, pauseKind: 'failurePolicy' })).mockResolvedValue(health());
+    resumeQueueMock.mockResolvedValue({ id: 'q1', status: 'Running', resumed: true, kind: 'failurePolicy' });
+
+    render(<QueuePauseControls queueId="q1" />);
+    expect(await screen.findByTestId('queue-pause-state')).toHaveTextContent('Paused after failures');
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+
+    expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
+    expect(resumeQueueMock).toHaveBeenCalledWith('q1');
+  });
+
+  it('keeps Resume when a second pause is in force after the first resume (feature 239)', async () => {
+    getHealthMock.mockResolvedValue(health({ paused: true, pauseKind: 'failurePolicy', operatorPause: 'paused' }));
+    resumeQueueMock.mockResolvedValue({ id: 'q1', status: 'Running', resumed: true, kind: 'failurePolicy' });
+
+    render(<QueuePauseControls queueId="q1" variant="button" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+    await flush();
+
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeInTheDocument();
   });
 
   it('tells the parent after a change', async () => {

@@ -1,4 +1,7 @@
 import { useEffect } from 'react';
+import { useLeaveGuard } from './useLeaveGuard';
+
+const LEAVE_QUESTION = 'You have unsaved changes. Leave this page?';
 
 export const useUnsavedChangesPrompt = (dirty: boolean) => {
   useEffect(() => {
@@ -14,9 +17,14 @@ export const useUnsavedChangesPrompt = (dirty: boolean) => {
     };
   }, [dirty]);
 
+  // Feature 239: a navigation control of the app asks the same question as the back arrow of the editor.
+  useLeaveGuard(dirty, (proceed) => {
+    if (window.confirm(LEAVE_QUESTION)) proceed();
+  });
+
   const confirmNavigate = () => {
     if (!dirty) return true;
-    return window.confirm('You have unsaved changes. Leave this page?');
+    return window.confirm(LEAVE_QUESTION);
   };
 
   return { confirmNavigate };

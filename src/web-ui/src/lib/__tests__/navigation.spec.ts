@@ -9,6 +9,7 @@ describe('navigation helpers', () => {
     expect(normalizeTab(null)).toBeUndefined();
     expect(normalizeTab('ACTIONS')).toBeUndefined();
     expect(normalizeTab('unknown')).toBeUndefined();
+    expect(normalizeTab('Backup & Restore')).toBe('Backup & Restore');
   });
 
   it('builds unified urls with options', () => {

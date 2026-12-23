@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -256,6 +257,34 @@ public sealed class QueueFailurePolicyApiContractTests : IDisposable {
     var root = await JsonOf(resp).ConfigureAwait(true);
     root.GetProperty("id").GetString().Should().Be(id);
     root.GetProperty("resumed").GetBoolean().Should().BeFalse();
+  }
+
+  // ── Feature 239: additive fields ──────────────────────────────────────────────────────────────
+
+  [Fact]
+  public async Task ListHasNoFailurePolicyPausedFieldForAStoppedQueue() {
+    using var app = new WebApplicationFactory<Program>();
+    var client = NewClient(app);
+    var id = await CreateWithPolicyAsync(client, new { consecutiveFailedCycles = 3, action = "pause" }).ConfigureAwait(true);
+
+    var list = await GetJsonAsync(client, "/api/queues").ConfigureAwait(true);
+
+    var queue = list.EnumerateArray().Single(q => q.GetProperty("id").GetString() == id);
+    queue.TryGetProperty("failurePolicyPaused", out _).Should().BeFalse();
+  }
+
+  [Fact]
+  public async Task SwaggerSchemaOfTheMonitorHasTheNewFields() {
+    using var app = new WebApplicationFactory<Program>();
+    var client = NewClient(app);
+
+    var swagger = await GetJsonAsync(client, "/swagger/v1/swagger.json").ConfigureAwait(true);
+
+    var schema = swagger.GetProperty("components").GetProperty("schemas").EnumerateObject()
+      .Single(s => s.Name.EndsWith("QueueMonitorResponse", StringComparison.Ordinal)).Value;
+    var properties = schema.GetProperty("properties");
+    properties.TryGetProperty("hasDueWork", out _).Should().BeTrue();
+    properties.TryGetProperty("sessionId", out _).Should().BeTrue();
   }
 
   // ── Secret never leaves the service ───────────────────────────────────────────────────────────

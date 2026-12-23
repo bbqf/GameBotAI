@@ -46,6 +46,18 @@ namespace GameBot.Service.Contracts.Queues {
     public Dictionary<string, string> EntryStates { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// True when the run has work now: a running or prepared sequence, or a due item (feature 239). False for a queue
+    /// that does not run. Always present.
+    /// </summary>
+    public bool HasDueWork { get; set; }
+
+    /// <summary>
+    /// The emulator session of the run (feature 239). Null when the queue does not run, when the run has no session, or
+    /// when the service does not know the session. Always present.
+    /// </summary>
+    public string? SessionId { get; set; }
+
+    /// <summary>
     /// The smart scheduling settings of the stored queue (feature 189). Present for a running queue and for a
     /// stopped queue.
     /// </summary>

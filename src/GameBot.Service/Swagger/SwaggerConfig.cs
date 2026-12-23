@@ -986,6 +986,8 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
       }
     },
     ["nothingScheduled"] = new OpenApiBoolean(false),
+    ["hasDueWork"] = new OpenApiBoolean(true),
+    ["sessionId"] = new OpenApiString("3f0c2b9a7d5e4c1e9a0b5d6f7a8b9c0d"),
     ["lastOutcome"] = new OpenApiNull(),
     ["entryStates"] = new OpenApiObject(),
     ["smartScheduling"] = new OpenApiObject {

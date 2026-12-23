@@ -1,5 +1,5 @@
 import { expect, test, Page } from '@playwright/test';
-import { LONG_NAME, mockQueuesApi } from './helpers/queuesMock';
+import { LONG_NAME, mockQueuesApi, type MockQueue } from './helpers/queuesMock';
 
 /**
  * Feature 202: the desktop Queues list has fixed column widths and row heights. A jsdom test cannot measure layout,
@@ -161,5 +161,32 @@ test.describe('Queues list layout (desktop)', () => {
     await page.getByRole('button', { name: 'PNS Daily', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'PNS Daily', level: 2 })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+  });
+});
+
+test.describe('Queues list status (feature 239)', () => {
+  const queues = (): MockQueue[] => [
+    { id: 'q1', name: 'Busy Queue', status: 'Running', operatorPause: 'none' },
+    { id: 'q2', name: 'Sleeping Queue', status: 'Running', operatorPause: 'none', idle: true },
+    { id: 'q3', name: 'Failed Queue', status: 'Running', operatorPause: 'none', failurePolicyPaused: true },
+    { id: 'q4', name: 'Gated Queue', status: 'Running', operatorPause: 'none', deviceLiveness: 'not_live' },
+  ];
+
+  test('shows Idle, the Idle filter, a failure-policy pause, and the Not live mark with no higher rows', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockQueuesApi(page, queues());
+    await page.goto('/?area=queues');
+    const idle = rowOf(page, 'Sleeping Queue');
+    await expect(idle.getByTestId('queue-status')).toHaveText('Idle');
+    await expect(idle.getByTestId('queue-status')).toHaveClass(/ui-chip--idle/);
+    await expect(rowOf(page, 'Busy Queue').getByTestId('queue-status')).toHaveText('Running');
+    await expect(rowOf(page, 'Failed Queue').getByTestId('queue-activity')).toHaveText('Paused after failures');
+    await expect(page.getByRole('button', { name: 'Resume Failed Queue' })).toBeVisible();
+    await expect(rowOf(page, 'Gated Queue').getByTestId('queue-activity').getByTestId('not-live-chip')).toBeVisible();
+    for (let i = 0; i < 4; i += 1) near((await page.locator('tr.queues-row').nth(i).boundingBox())!.height, 56);
+
+    await page.getByRole('combobox', { name: 'Status' }).selectOption('idle');
+    await expect(page.locator('tr.queues-row')).toHaveCount(1);
+    await expect(idle).toBeVisible();
   });
 });

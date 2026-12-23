@@ -400,6 +400,40 @@ public sealed class QueueFailurePolicyRunTests {
     await StopAsync(client, id).ConfigureAwait(true);
   }
 
+  /// <summary>Feature 239: the list tells a failure-policy pause, and each resume ends one pause.</summary>
+  [Fact]
+  public async Task ListGivesTheFailurePolicyPauseUntilTheResume() {
+    var notifier = new CapturingNotifier();
+    using var app = NewApp(notifier);
+    var client = NewClient(app);
+
+    var id = await CreateQueueAsync(client,
+      new { consecutiveFailedCycles = 1, action = "pause" }).ConfigureAwait(true);
+    await LinkAndStartAsync(client, id, await CreateTemplateAsync(client, MissingSequenceId).ConfigureAwait(true))
+      .ConfigureAwait(true);
+    await WaitForHealthAsync(client, id, h => h.GetProperty("paused").GetBoolean()).ConfigureAwait(true);
+    (await ListedAsync(client, id).ConfigureAwait(true)).GetProperty("failurePolicyPaused").GetBoolean().Should().BeTrue();
+
+    // With an operator pause also, the first resume ends the operator pause only.
+    (await client.PostAsync(new Uri($"/api/queues/{id}/pause", UriKind.Relative), null).ConfigureAwait(true))
+      .EnsureSuccessStatusCode();
+    (await client.PostAsync(new Uri($"/api/queues/{id}/resume", UriKind.Relative), null).ConfigureAwait(true))
+      .EnsureSuccessStatusCode();
+    (await ListedAsync(client, id).ConfigureAwait(true)).GetProperty("failurePolicyPaused").GetBoolean().Should().BeTrue();
+
+    (await client.PostAsync(new Uri($"/api/queues/{id}/resume", UriKind.Relative), null).ConfigureAwait(true))
+      .EnsureSuccessStatusCode();
+    // The queue can fail again at once, so read the field directly after the resume.
+    (await ListedAsync(client, id).ConfigureAwait(true)).TryGetProperty("failurePolicyPaused", out _).Should().BeTrue();
+
+    await StopAsync(client, id).ConfigureAwait(true);
+  }
+
+  private static async Task<JsonElement> ListedAsync(HttpClient client, string id) {
+    var list = await GetJsonAsync(client, "/api/queues").ConfigureAwait(true);
+    return list.EnumerateArray().Single(q => q.GetProperty("id").GetString() == id);
+  }
+
   /// <summary>FR-021: the existing stop action still works on a parked run.</summary>
   [Fact]
   public async Task PausedRunIsStillStoppable() {

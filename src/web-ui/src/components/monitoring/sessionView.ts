@@ -1,5 +1,8 @@
 import type { ChipState } from '../ui/StatusChip';
-import type { MonitoredSessionState } from '../../services/monitoringApi';
+import type { MonitoredSessionDto, MonitoredSessionState } from '../../services/monitoringApi';
+import type { QueueDto, QueueMonitorDto } from '../../services/queues';
+import { buildQueueActivity } from '../queues/queueActivity';
+import { hasRunningSequence } from '../queues/queueStatus';
 
 const chipTable: Record<MonitoredSessionState, { state: ChipState; text: string }> = {
   live: { state: 'done', text: 'Live' },
@@ -12,11 +15,28 @@ const chipTable: Record<MonitoredSessionState, { state: ChipState; text: string 
 export const sessionChip = (state: string): { state: ChipState; text: string } =>
   chipTable[state as MonitoredSessionState] ?? { state: 'unknown', text: state };
 
-export type DeviceKind = 'live' | 'not_live' | 'none';
+/**
+ * The text of the current work of an emulator (feature 239). The first rule that agrees wins: the sequence of the
+ * session, no queue, no queue data, the sequence of the monitor, the activity of the owner queue.
+ */
+export const sessionActivity = (
+  session: Pick<MonitoredSessionDto, 'currentSequenceName' | 'ownerQueueId'>,
+  queue: QueueDto | undefined,
+  monitor: QueueMonitorDto | undefined
+): string => {
+  if (session.currentSequenceName) return session.currentSequenceName;
+  if (!session.ownerQueueId) return 'No queue';
+  if (!queue) return '—';
+  const current = monitor?.current;
+  if (current && hasRunningSequence(monitor)) return current.sequenceName ?? current.sequenceId;
+  return buildQueueActivity(queue, monitor);
+};
 
-/** The device state of the owner queue as a simple kind. */
-export const deviceKind = (liveness: 'live' | 'not_live' | null | undefined): DeviceKind =>
-  liveness === 'live' || liveness === 'not_live' ? liveness : 'none';
+/** The queue name for a second line: null when there is no name, or when the title already contains it. */
+export const queueNameLine = (session: Pick<MonitoredSessionDto, 'name' | 'ownerQueueName'>): string | null => {
+  const queue = session.ownerQueueName;
+  return queue && !session.name.includes(queue) ? queue : null;
+};
 
 /** The start time as a short local date and time. A value that is not a date gives "—". */
 export const startedText = (iso: string | null | undefined, locale?: string): string => {

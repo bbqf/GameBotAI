@@ -64,6 +64,7 @@ internal static class QueuesEndpoints {
         if (TryGetLiveRun(q.Id, runtime, runs, out var handle)) {
           item.OperatorPause = OperatorPauseName(handle.OperatorPause);
           item.DeviceLiveness = handle.Liveness.Snapshot().MarkState;
+          item.FailurePolicyPaused = handle.IsPolicyPaused;
         }
         return item;
       }).ToList();
@@ -80,11 +81,14 @@ internal static class QueuesEndpoints {
     // Live monitor (feature 072): read-only snapshot of what a running queue is doing now and next.
     // Returns 200 with running:false (not 404/409) when the queue exists but is not running, so the
     // client can render the "not running / run ended" state and the last outcome. Safe to poll.
-    group.MapGet("{id}/monitor", async (string id, IQueueRepository repo, IQueueMonitorService monitor) => {
+    group.MapGet("{id}/monitor", async (string id, IQueueRepository repo, IQueueMonitorService monitor, ISessionManager sessionManager) => {
       var queue = await repo.GetAsync(id).ConfigureAwait(false);
       if (queue is null) return NotFound();
       var snapshot = await monitor.BuildAsync(id).ConfigureAwait(false);
-      return Results.Ok(ProjectMonitor(snapshot));
+      var response = ProjectMonitor(snapshot);
+      // Feature 239: a recovery removes a session before the handle gets the new one. A link to it would fail.
+      if (response.SessionId is { } sessionId && sessionManager.GetSession(sessionId) is null) response.SessionId = null;
+      return Results.Ok(response);
     }).WithName("GetQueueMonitor");
 
     // Recent completed cycles of the current run (feature 086, issue #180). Readable WHILE the queue
@@ -761,6 +765,8 @@ internal static class QueuesEndpoints {
       DeviceSerial = snapshot.DeviceSerial,
       Current = snapshot.Current is null ? null : ProjectMonitorItem(snapshot.Current),
       NothingScheduled = snapshot.NothingScheduled,
+      HasDueWork = snapshot.HasDueWork,
+      SessionId = snapshot.SessionId,
       LastOutcome = snapshot.LastOutcome is null
         ? null
         : new RunOutcomeResponse { Status = snapshot.LastOutcome.Status, Summary = snapshot.LastOutcome.Summary },

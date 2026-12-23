@@ -107,7 +107,7 @@ Status vocabulary:
 | 069 | Go To Home Screen Action | Implemented |
 | 070 | Ensure Emulator Running Action | Implemented |
 | 071 | Connect-to-Game Emulator Pre-heal | Implemented |
-| 072 | Live Queue Monitor View | Implemented |
+| 072 | Live Queue Monitor View | Implemented (iterated by 239) |
 | 073 | Idle-Pause the Game During Queue Gaps; Retire the MCP Server | Implemented |
 | 074 | Start the Emulator From a Backend-Only, Session-Less State | Implemented |
 | 075 | Deduplicate Self-Rescheduled Sequence Firings | Implemented |
@@ -121,7 +121,7 @@ Status vocabulary:
 | 084 | Execution Log Retention Default & Long-Run Rotation | Implemented |
 | 085 | Device-Scoped Image Detection | Implemented |
 | 086 | Queue Cycle Observability | Implemented |
-| 087 | Queue Failure Policy and Outbound Notification | Implemented (iterated by 096, 171) |
+| 087 | Queue Failure Policy and Outbound Notification | Implemented (iterated by 096, 171, 239) |
 | 088 | Composite Image Conditions | Implemented |
 | 089 | Reference Image Transparency Masks | Implemented (iterated by 090) |
 | 090 | Masked Match No-Information Rule | Implemented |
@@ -174,7 +174,7 @@ Status vocabulary:
 | 138 | Document the command "parameters" list in OpenAPI | Implemented |
 | 139 | Mobile-Friendly UI | Implemented (iterated by 140) |
 | 140 | Phone UI Queue Activity and Navigation | Implemented (real-phone check pending) |
-| 141 | Emulator Monitoring | Implemented (real-emulator check pending) |
+| 141 | Emulator Monitoring | Implemented (iterated by 239; real-emulator check pending) |
 | 142 | Quiz Answer Service for Sequences | Implemented (real-emulator check pending) |
 | 143 | Gamepack Install | Implemented (iterated by 230: the optional file member `games`) |
 | 145 | Export and Import Queue Settings by Name | Implemented |
@@ -198,9 +198,9 @@ Status vocabulary:
 | 168 | Friendly Sequence Parameters | Implemented |
 | 169 | Command Editor Parameter Fields | Implemented |
 | 170 | End a Run at Its Time Limit Without a Failure Status | Implemented |
-| 171 | Apply Template Changes to a Running Queue | Implemented (iterated by 173, 217) |
+| 171 | Apply Template Changes to a Running Queue | Implemented (iterated by 173, 217, 239) |
 | 172 | Split the Largest CI Test Shard | Implemented |
-| 173 | Clean Up the Queues Page on the Big Screen | Implemented (iterated by 185, 217) |
+| 173 | Clean Up the Queues Page on the Big Screen | Implemented (iterated by 185, 217, 239) |
 | 174 | Wait for Still Step | Implemented |
 | 175 | Wait Until an Image Is Gone | Implemented |
 | 176 | Use Default Label | Implemented |
@@ -211,8 +211,8 @@ Status vocabulary:
 | 181 | Report Which Image of a List Matched | Implemented (iterated by 186) |
 | 182 | Revalidate an Image After an Overwrite | Implemented |
 | 183 | Show the Queue Name in Notify Messages | Implemented |
-| 184 | Run Next for Unscheduled Tasks | Implemented (iterated by 185) |
-| 185 | Sleeker Queue Entries and Parameters on the Phone | Implemented |
+| 184 | Run Next for Unscheduled Tasks | Implemented (iterated by 185, 239) |
+| 185 | Sleeker Queue Entries and Parameters on the Phone | Implemented (iterated by 239) |
 | 186 | Resolve Parameter Placeholders in Inline WaitForImage | Implemented |
 | 187 | Single-Owner Sign-In for Internet Access | Implemented |
 | 188 | Before Each Run Before Every Firing | Implemented |
@@ -226,10 +226,10 @@ Status vocabulary:
 | 196 | Booked run uses the current entry parameter values | Implemented |
 | 197 | Do not read a stale capture frame in a step | Implemented (iterated by 223, 232, 234) |
 | 198 | Show the newest runs of a running queue in the execution log | Implemented |
-| 199 | Device Recovery Option in the Queue Form | Implemented |
+| 199 | Device Recovery Option in the Queue Form | Implemented (iterated by 239) |
 | 200 | Reschedule-Self Cancel step status in the execution log | Implemented |
 | 201 | Recovery reboot keeps the queue Running and binds a new session | Implemented |
-| 202 | Shared UI components and design tokens; Queues list | Implemented |
+| 202 | Shared UI components and design tokens; Queues list | Implemented (iterated by 239) |
 | 203 | Notifications area on the shared UI components | Implemented |
 | 213 | Execution log retention cleanup applies the current period to all entries and removes stray files | Implemented |
 | 214 | Run outcome "goal reached": a step ends the run, queue statistics, blue message, and UI | Implemented |
@@ -255,19 +255,19 @@ Status vocabulary:
 | 233 | Read a 9-character countdown by position, and N as 0, in hh:mm:ss-lenient | Implemented (iterated by 236) |
 | 232 | Discard a fully transparent emulator capture and capture again (B-052) | Implemented (iterated by 234, 238) |
 | 234 | Emulator management: list, settings, start and stop, create, copy, and delete (with an account backup), recommended settings, one provider contract for emulator types, and a grouped Settings navigation (folder `234-emulator-management`) | Implemented (manual test with a real LDPlayer open) |
-| 204 | Monitoring area on the shared UI components | Implemented |
+| 204 | Monitoring area on the shared UI components | Implemented (iterated by 239) |
 | 205 | Navigation (app bar, sub-tabs, bottom bar, More page) on the UI guidelines | Implemented |
 | 206 | Commands and Games pages on the shared UI components | Implemented |
 | 207 | Sequences list and form page on the shared UI components | Implemented |
 | 208 | New step editor (rows, blocks, side panel) for Sequences and the command form | Implemented |
 | 209 | Images and Backup & Restore pages on the shared UI components | Implemented |
-| 210 | Queue detail and edit pages on the shared UI components (desktop and phone) | Implemented |
+| 210 | Queue detail and edit pages on the shared UI components (desktop and phone) | Implemented (iterated by 239) |
 | 211 | Fields of the step side panels on the shared UI components | Implemented |
 | 212 | Settings pages (Execution logs, Configuration, Gamepacks, Update, Execution) on the shared UI components | Implemented |
 | 236 | Read O as 0 and I as 1 at a digit position in hh:mm:ss-lenient | Implemented |
 | 237 | Keep the queue resume state on a watchdog restart, and wait for the queue runs on a service stop | Implemented |
 | 238 | Make a long transparent capture a device fault that starts the queue recovery | Implemented |
-| 239 | Clearer Monitor and Queues pages, and tabs that always open their main view | Draft |
+| 239 | Clearer Monitor and Queues pages, and tabs that always open their main view | Implemented |
 
 ## Numbering notes
 
