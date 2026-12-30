@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+- Web UI: three development packages with known denial-of-service problems now use a corrected version: `minimatch` 11.0.31 (GHSA-p9q2-3w37-w9wr), `parse5` 8.1.1 (GHSA-wp8c-jm64-5g84), and `semver` 6.3.2 (GHSA-rfgr-cjwv-66j6). Only the build and test tools use these packages, so the installed application does not change. The patch version is now 1.13.18.
+
 ### Fixed
 - Queues: "Up next" now keeps each due item until it starts, in the order of the run (feature 239). Before, a due item could leave the list while it still waited.
 - Web UI: each tab, sub-tab, and Settings entry now opens its main view. Before, a tab could show the last detail page again. Also, an old item address (for example `/commands/<id>/edit`) no longer opens the item again on a reload after a tab click, and a tab click now leaves the "Not Found" page of the old Triggers address (feature 239).
