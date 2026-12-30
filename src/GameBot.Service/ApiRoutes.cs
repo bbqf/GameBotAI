@@ -65,4 +65,5 @@ internal static class ApiRoutes {
   internal const string EmulatorJobs = Emulators + "/jobs";
   internal const string EmulatorTypes = Emulators + "/types";
   internal const string EmulatorRecommended = Emulators + "/recommended";
+  internal const string EmulatorIdleClose = Emulators + "/idle-close";
 }

@@ -58,6 +58,12 @@ namespace GameBot.Service.Contracts.Queues {
     public string? SessionId { get; set; }
 
     /// <summary>
+    /// The device liveness of the run: live or not_live, with the same values as in the queue list (feature 240). Null
+    /// when the queue does not run, when the run has no report, or when the state is unknown. Always present.
+    /// </summary>
+    public string? DeviceLiveness { get; set; }
+
+    /// <summary>
     /// The smart scheduling settings of the stored queue (feature 189). Present for a running queue and for a
     /// stopped queue.
     /// </summary>

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Queues: GameBot now closes the emulator of a queue during a long idle time and starts it again for the due task (feature 240). It applies to a queue with "pause when idle" on, when the next task is more than 20 minutes away. **This is on by default after the update.** To turn it off, send `PUT /api/emulators/idle-close` with `{ "idleCloseMinutes": 0 }`. After a start, GameBot brings the game to the front and waits up to 60 seconds. When the emulator does not start, the tasks wait, GameBot tries again every 10 minutes, and sends one "recovery failed" alert. A closed emulator is not a device fault. New routes: `GET` and `PUT /api/emulators/idle-close`. New API fields: `health.emulatorClosed` of a queue and `deviceLiveness` of the queue monitor. New service log events 1180 to 1184. The version is now 1.14.0.
+
 ### Security
 - Web UI: three development packages with known denial-of-service problems now use a corrected version: `minimatch` 11.0.31 (GHSA-p9q2-3w37-w9wr), `parse5` 8.1.1 (GHSA-wp8c-jm64-5g84), and `semver` 6.3.2 (GHSA-rfgr-cjwv-66j6). Only the build and test tools use these packages, so the installed application does not change. The patch version is now 1.13.18.
 

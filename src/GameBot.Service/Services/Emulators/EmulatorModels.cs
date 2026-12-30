@@ -96,6 +96,19 @@ internal sealed record EmulatorApiError(
   public static EmulatorApiError Plain(int status, string code, string detail) => new(status, code, detail, []);
 }
 
+/// <summary>The close limit of the idle close (feature 240).</summary>
+/// <param name="IdleCloseMinutes">The close limit in minutes. 0 turns the function off.</param>
+/// <param name="DefaultMinutes">The value before the first save.</param>
+/// <param name="MinMinutes">The smallest permitted value.</param>
+/// <param name="MaxMinutes">The largest permitted value.</param>
+internal sealed record IdleCloseResult(int IdleCloseMinutes, int DefaultMinutes, int MinMinutes, int MaxMinutes);
+
+/// <summary>The request to change the close limit (feature 240).</summary>
+internal sealed record SaveIdleCloseRequest {
+  /// <summary>A JSON value, so that a text or a fraction also gets the answer with the range.</summary>
+  public System.Text.Json.JsonElement IdleCloseMinutes { get; init; }
+}
+
 /// <summary>A result or an API error.</summary>
 internal sealed record EmulatorResult<T>(T? Value, EmulatorApiError? Error) where T : class {
   public static EmulatorResult<T> Ok(T value) => new(value, null);

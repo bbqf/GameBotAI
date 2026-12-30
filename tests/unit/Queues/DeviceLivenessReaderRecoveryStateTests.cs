@@ -33,6 +33,18 @@ public sealed partial class QueueExecutionServiceTests {
       }
     }
 
+    [Fact] // Feature 240
+    public void WhileGameBotKeepsTheEmulatorClosedTheReadDoesNotEvaluate() {
+      var s = new Setup();
+      s.Liveness.SetNotLive(DeviceLivenessReasons.TransportNotReady);
+      s.Handle.EnterIdleClose(T0, TimeSpan.FromMinutes(30));
+
+      var r = s.Reader.Project(s.Handle, Reboot);
+
+      r.Should().BeNull("the episode has no report yet");
+      s.Liveness.Evaluations.Should().Be(0);
+    }
+
     [Fact]
     public void WithNoOpenEpisodeTheStateIsIdleAndTheCountersAreZero() {
       var s = new Setup();

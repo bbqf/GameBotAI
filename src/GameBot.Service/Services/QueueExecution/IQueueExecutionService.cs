@@ -103,6 +103,12 @@ internal interface IQueueExecutionService {
   /// <summary>True when the queue has a run that still tries to start its emulator.</summary>
   bool IsStartingEmulator(string queueId);
 
+  /// <summary>
+  /// True while GameBot keeps the emulator of the queue closed for a long gap, until the emulator is ready again
+  /// (feature 240). The device watchdog skips such a queue.
+  /// </summary>
+  bool IsEmulatorIdleClosed(string queueId);
+
   /// <summary>True iff a run is currently in progress for the queue.</summary>
   bool IsRunning(string queueId);
 

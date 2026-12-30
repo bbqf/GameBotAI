@@ -19,6 +19,10 @@ internal static class EmulatorRegistration {
     services.AddSingleton<IEmulatorProvider>(sp => new LdPlayerEmulatorProvider(sp.GetService<ILogger<LdPlayerEmulatorProvider>>()));
     services.AddSingleton<IEmulatorProviderRegistry>(sp => new EmulatorProviderRegistry(sp.GetServices<IEmulatorProvider>()));
     services.AddSingleton<IRecommendedSettingsStore>(sp => new FileRecommendedSettingsStore(storageRoot, sp.GetService<TimeProvider>()));
+    services.AddSingleton<IIdleCloseSettingsStore>(sp => new FileIdleCloseSettingsStore(storageRoot, sp.GetService<TimeProvider>()));
+    services.AddSingleton<IdleCloseSettingsService>();
+    // Feature 240: a queue closes its emulator during a long idle time.
+    services.AddSingleton<QueueIdleEmulatorCloser>();
     services.AddSingleton<IEmulatorJobStore>(_ => new FileEmulatorJobStore(storageRoot));
     services.AddSingleton(sp => new EmulatorUsage(
       sp.GetRequiredService<IQueueRepository>(),

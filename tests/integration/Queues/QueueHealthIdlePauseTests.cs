@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using GameBot.Domain.Queues;
+using GameBot.Domain.Sessions;
 using GameBot.Service.Services.QueueExecution;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -104,6 +105,7 @@ public sealed class QueueHealthIdlePauseTests {
       before.GetProperty("pausedAt").ValueKind.Should().Be(JsonValueKind.Null);
       before.GetProperty("pauseReason").ValueKind.Should().Be(JsonValueKind.Null);
       before.GetProperty("pauseKind").ValueKind.Should().Be(JsonValueKind.Null);
+      before.GetProperty("emulatorClosed").GetBoolean().Should().BeFalse();
       (await MonitorCurrentKindAsync(client, id).ConfigureAwait(true)).Should().NotBe("IdlePause");
 
       handle.EnterIdlePause(ResumeAt, PausedAt);
@@ -115,6 +117,7 @@ public sealed class QueueHealthIdlePauseTests {
       paused.GetProperty("pauseReason").GetString().Should().Be("idle pause: resumes at 20:59");
       paused.GetProperty("pauseKind").GetString().Should().Be("idle");
       paused.GetProperty("failurePolicyTripped").GetBoolean().Should().BeFalse();
+      paused.GetProperty("emulatorClosed").GetBoolean().Should().BeFalse("a usual idle pause keeps the emulator open");
 
       handle.ClearIdlePause();
 
@@ -125,6 +128,71 @@ public sealed class QueueHealthIdlePauseTests {
       after.GetProperty("pauseReason").ValueKind.Should().Be(JsonValueKind.Null);
       after.GetProperty("pauseKind").ValueKind.Should().Be(JsonValueKind.Null);
     }).ConfigureAwait(true);
+  }
+
+  // ---- Feature 240: the cases of contracts/api.md for a closed emulator ----
+
+  private static DeviceLivenessReport Report(string state, string? reason = null) =>
+    new(state, reason, null, null, false, null, null, false);
+
+  private static async Task<string?> MonitorLivenessAsync(HttpClient client, string id) =>
+    (await GetJsonAsync(client, $"/api/queues/{id}/monitor").ConfigureAwait(true)).GetProperty("deviceLiveness").GetString();
+
+  private static async Task AssertClosedHealthAsync(HttpClient client, string id, bool paused, string? pauseKind, string state) {
+    var health = await HealthAsync(client, id).ConfigureAwait(true);
+    health.GetProperty("paused").GetBoolean().Should().Be(paused);
+    health.GetProperty("pauseKind").GetString().Should().Be(pauseKind);
+    health.GetProperty("emulatorClosed").GetBoolean().Should().BeTrue();
+    health.GetProperty("deviceLiveness").GetProperty("state").GetString().Should().Be(state);
+  }
+
+  [Fact]
+  public async Task AnIdleCloseShowsAnIdlePauseAndAClosedEmulator() {
+    using var app = new WebApplicationFactory<Program>();
+    var client = NewClient(app);
+    var id = await CreateQueueAsync(client).ConfigureAwait(true);
+    var handle = new QueueRunHandle { QueueId = id, Cts = new CancellationTokenSource() };
+
+    await WithLiveRunAsync(app, id, handle, async () => {
+      handle.EnterIdlePause(ResumeAt, PausedAt);
+      handle.EnterIdleClose(PausedAt, TimeSpan.FromMinutes(30));
+      handle.Liveness.Observe(Report(DeviceLivenessStates.Unknown), PausedAt);
+
+      await AssertClosedHealthAsync(client, id, paused: true, pauseKind: "idle", state: "unknown").ConfigureAwait(true);
+      (await MonitorCurrentKindAsync(client, id).ConfigureAwait(true)).Should().Be("IdlePause");
+      (await MonitorLivenessAsync(client, id).ConfigureAwait(true)).Should().BeNull();
+
+      // An operator pause during the idle close.
+      handle.RequestOperatorPause(PausedAt);
+      _ = handle.WaitAtOperatorGateAsync(PausedAt, handle.Cts.Token);
+      await AssertClosedHealthAsync(client, id, paused: true, pauseKind: "operator", state: "unknown").ConfigureAwait(true);
+      handle.ClearOperatorPause();
+    }).ConfigureAwait(true);
+  }
+
+  [Fact]
+  public async Task AFailedStartShowsTheMissingDeviceUntilTheEmulatorIsReady() {
+    using var app = new WebApplicationFactory<Program>();
+    var client = NewClient(app);
+    var id = await CreateQueueAsync(client).ConfigureAwait(true);
+    var handle = new QueueRunHandle { QueueId = id, Cts = new CancellationTokenSource() };
+
+    await WithLiveRunAsync(app, id, handle, async () => {
+      handle.EnterIdleClose(PausedAt, TimeSpan.FromMinutes(30));
+      handle.Liveness.Observe(Report(DeviceLivenessStates.NotLive, DeviceLivenessReasons.TransportNotReady), PausedAt);
+
+      await AssertClosedHealthAsync(client, id, paused: false, pauseKind: null, state: "not_live").ConfigureAwait(true);
+      (await MonitorCurrentKindAsync(client, id).ConfigureAwait(true)).Should().NotBe("IdlePause");
+      (await MonitorLivenessAsync(client, id).ConfigureAwait(true)).Should().Be("not_live");
+
+      // A task runs after a later successful start.
+      handle.ClearIdleClose();
+      handle.Liveness.Observe(Report(DeviceLivenessStates.Live), PausedAt);
+      (await HealthAsync(client, id).ConfigureAwait(true)).GetProperty("emulatorClosed").GetBoolean().Should().BeFalse();
+      (await MonitorLivenessAsync(client, id).ConfigureAwait(true)).Should().Be("live");
+    }).ConfigureAwait(true);
+
+    (await MonitorLivenessAsync(client, id).ConfigureAwait(true)).Should().BeNull("the queue does not run");
   }
 
   [Fact]

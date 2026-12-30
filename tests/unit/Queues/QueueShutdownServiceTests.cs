@@ -43,6 +43,7 @@ public sealed class QueueShutdownServiceTests {
     public Task<QueueStartOutcome> StartAsync(string queueId, QueueStartMode mode, CancellationToken ct = default) => throw new NotSupportedException();
     public Task<QueueStartOutcome> RestartForWatchdogAsync(string queueId, CancellationToken ct = default) => throw new NotSupportedException();
     public bool IsStartingEmulator(string queueId) => throw new NotSupportedException();
+    public bool IsEmulatorIdleClosed(string queueId) => throw new NotSupportedException();
     public Task StopAsync(string queueId, CancellationToken ct = default) => throw new NotSupportedException();
     public bool IsRunning(string queueId) => throw new NotSupportedException();
     public LiveScheduleResult ScheduleRelative(string queueId, string sequenceId, TimeSpan offset) => throw new NotSupportedException();

@@ -82,7 +82,12 @@ internal sealed record QueueMonitorSnapshot(
   /// </summary>
   bool HasDueWork = false,
   /// <summary>The emulator session of the run; null when the queue does not run or has no session (feature 239).</summary>
-  string? SessionId = null);
+  string? SessionId = null,
+  /// <summary>
+  /// The device liveness of the run: live or not_live; null when the queue does not run or the state is not known
+  /// (feature 240).
+  /// </summary>
+  string? DeviceLiveness = null);
 
 /// <summary>The smart scheduling settings of the stored queue, in the monitor (feature 189).</summary>
 /// <param name="Enabled">True when the stored queue has smart scheduling on.</param>

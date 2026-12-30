@@ -21,6 +21,18 @@ internal sealed class FakeTimeProvider : TimeProvider {
 
   public override TimeZoneInfo LocalTimeZone => _localTimeZone;
 
+  /// <summary>
+  /// When true, each timer of this clock moves the clock by its due time and fires at once (feature 240). Thus a
+  /// test of a wait of many seconds does not take that time.
+  /// </summary>
+  public bool AutoAdvanceTimers { get; set; }
+
+  public override ITimer CreateTimer(System.Threading.TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) {
+    if (!AutoAdvanceTimers || dueTime <= TimeSpan.Zero) return base.CreateTimer(callback, state, dueTime, period);
+    Advance(dueTime);
+    return base.CreateTimer(callback, state, TimeSpan.FromMilliseconds(1), period);
+  }
+
   /// <summary>Moves the clock forward by <paramref name="delta"/>.</summary>
   public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
 

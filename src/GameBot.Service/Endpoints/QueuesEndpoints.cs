@@ -767,6 +767,7 @@ internal static class QueuesEndpoints {
       NothingScheduled = snapshot.NothingScheduled,
       HasDueWork = snapshot.HasDueWork,
       SessionId = snapshot.SessionId,
+      DeviceLiveness = snapshot.DeviceLiveness,
       LastOutcome = snapshot.LastOutcome is null
         ? null
         : new RunOutcomeResponse { Status = snapshot.LastOutcome.Status, Summary = snapshot.LastOutcome.Summary },
@@ -849,6 +850,7 @@ internal static class QueuesEndpoints {
       PauseReason = pause.Reason,
       PauseKind = pause.Kind,
       OperatorPause = OperatorPauseName(handle.OperatorPause),
+      EmulatorClosed = handle.IsEmulatorIdleClosed,
       LastNotificationAt = notification.At,
       LastNotificationSucceeded = notification.Succeeded,
       LastNotificationError = notification.Error

@@ -35,6 +35,16 @@ internal sealed class FakeEmulatorProvider : IEmulatorProvider {
 
   private Instance? Get(int? index) => Instances.FirstOrDefault(i => i.Index == index);
 
+  // The name wins when a reference has one, as for the real provider (feature 070).
+  private Instance? Get(EmulatorInstanceRef instance) => string.IsNullOrWhiteSpace(instance.Name)
+    ? Get(instance.Index)
+    : Instances.FirstOrDefault(i => string.Equals(i.Name, instance.Name, StringComparison.OrdinalIgnoreCase));
+
+  /// <summary>The references of the stop calls, in order.</summary>
+  public List<EmulatorInstanceRef> StopTargets { get; } = [];
+  /// <summary>When set, a stop throws it.</summary>
+  public Exception? StopThrows { get; set; }
+
   public Task<string?> GetVersionAsync(CancellationToken ct = default) => Task.FromResult<string?>("9.0");
 
   public Task<IReadOnlyList<EmulatorInstanceInfo>> ListInstancesAsync(CancellationToken ct = default) =>
@@ -42,18 +52,21 @@ internal sealed class FakeEmulatorProvider : IEmulatorProvider {
       .Select(i => new EmulatorInstanceInfo(new EmulatorInstanceRef(TypeId, i.Index, i.Name), i.Running ? EmulatorRunState.Running : EmulatorRunState.Stopped, SerialOf(i.Index))).ToList());
 
   public Task<EmulatorRunState> GetRunStateAsync(EmulatorInstanceRef instance, CancellationToken ct = default) =>
-    Task.FromResult(Get(instance.Index) is { } i ? (i.Running ? EmulatorRunState.Running : EmulatorRunState.Stopped) : EmulatorRunState.NotFound);
+    Task.FromResult(Get(instance) is { } i ? (i.Running ? EmulatorRunState.Running : EmulatorRunState.Stopped) : EmulatorRunState.NotFound);
 
   public Task<bool> StartAsync(EmulatorInstanceRef instance, CancellationToken ct = default) {
-    Calls.Add("start " + instance.Index);
-    if (Get(instance.Index) is { } i) i.Running = true;
+    Calls.Add("start " + (instance.Index?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? instance.Name));
+    if (Get(instance) is { } i) i.Running = true;
     return Task.FromResult(true);
   }
 
   public Task<bool> StopAsync(EmulatorInstanceRef instance, CancellationToken ct = default) {
-    Calls.Add("stop " + instance.Index);
+    Calls.Add("stop " + (instance.Index?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? instance.Name));
+    StopTargets.Add(instance);
+    if (StopThrows is not null) throw StopThrows;
+    ct.ThrowIfCancellationRequested();
     if (StopFails) return Task.FromResult(false);
-    if (Get(instance.Index) is { } i) i.Running = false;
+    if (Get(instance) is { } i) i.Running = false;
     return Task.FromResult(true);
   }
 

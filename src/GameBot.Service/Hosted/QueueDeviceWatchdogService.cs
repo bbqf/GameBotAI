@@ -101,6 +101,13 @@ internal sealed partial class QueueDeviceWatchdogService : BackgroundService {
         continue;
       }
 
+      // Feature 240: GameBot closed this emulator for a long gap. It is not a fault.
+      if (execution.IsEmulatorIdleClosed(queue.Id)) {
+        _strikes.Remove(queue.Id);
+        Log.SkippedWhileIdleClosed(_logger, queue.Id, queue.EmulatorSerial);
+        continue;
+      }
+
       // A run that still starts its emulator does the recovery already. A restart now would cancel it.
       if (execution.IsStartingEmulator(queue.Id)) {
         _strikes.Remove(queue.Id);
@@ -125,6 +132,8 @@ internal sealed partial class QueueDeviceWatchdogService : BackgroundService {
       }
 
       _strikes.Remove(queue.Id);
+      // Feature 240: the queue can close its emulator between the probe and this point.
+      if (execution.IsEmulatorIdleClosed(queue.Id)) continue;
       _lastHeal[queue.Id] = now;
       Log.Healing(_logger, queue.Id, queue.EmulatorSerial);
       try {
@@ -167,5 +176,8 @@ internal sealed partial class QueueDeviceWatchdogService : BackgroundService {
 
     [LoggerMessage(EventId = 7207, Level = LogLevel.Debug, Message = "Queue {QueueId} device {Serial}: the run still starts its emulator. The watchdog does not restart it.")]
     public static partial void SkippedWhileStarting(ILogger logger, string queueId, string serial);
+
+    [LoggerMessage(EventId = 7208, Level = LogLevel.Debug, Message = "Queue {QueueId} device {Serial}: GameBot closed the emulator for the idle time. The watchdog does not restart the run.")]
+    public static partial void SkippedWhileIdleClosed(ILogger logger, string queueId, string serial);
   }
 }

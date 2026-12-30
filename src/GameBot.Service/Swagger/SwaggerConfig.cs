@@ -202,7 +202,10 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
   };
 
   private static void ApplyEmulatorExamples(OpenApiOperation operation, string path, string method, OperationFilterContext context) {
-    if (IsMethod(method, HttpMethods.Put) && IsPath(path, ApiRoutes.EmulatorRecommended)) {
+    if (IsPath(path, ApiRoutes.EmulatorIdleClose)) {
+      ApplyIdleCloseDocs(operation, method, context);
+    }
+    else if (IsMethod(method, HttpMethods.Put) && IsPath(path, ApiRoutes.EmulatorRecommended)) {
       SetRequestExample(operation, new OpenApiObject {
         ["typeId"] = new OpenApiString("ldplayer"),
         ["settings"] = EmulatorSettingsExample()
@@ -227,6 +230,30 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
         ["applyRecommended"] = new OpenApiBoolean(true)
       }, context, typeof(GameBot.Service.Services.Emulators.CreateEmulatorRequest));
     }
+  }
+
+  // Feature 240: the close limit of the idle close.
+  private const string IdleCloseDescription =
+    "The close limit in minutes. It applies to queues with \"pause when idle\" on. When such a queue goes idle and its "
+    + "next task is more than this time away, GameBot closes its emulator. GameBot starts the emulator again when the "
+    + "task is due. The default is 20. The range is 0 to 1440. The value 0 turns the function off.";
+
+  private static void ApplyIdleCloseDocs(OpenApiOperation operation, string method, OperationFilterContext context) {
+    var isPut = IsMethod(method, HttpMethods.Put);
+    operation.Summary ??= isPut ? "Change the close limit" : "Get the close limit";
+    operation.Description ??= isPut
+      ? IdleCloseDescription + " The next idle pause of each queue uses the new value. A current idle pause does not change."
+      : IdleCloseDescription;
+    if (isPut) {
+      SetRequestExample(operation, new OpenApiObject { ["idleCloseMinutes"] = new OpenApiInteger(45) },
+        context, typeof(GameBot.Service.Services.Emulators.SaveIdleCloseRequest));
+    }
+    SetResponseExample(operation, "200", new OpenApiObject {
+      ["idleCloseMinutes"] = new OpenApiInteger(isPut ? 45 : 20),
+      ["defaultMinutes"] = new OpenApiInteger(20),
+      ["minMinutes"] = new OpenApiInteger(0),
+      ["maxMinutes"] = new OpenApiInteger(1440)
+    }, context, typeof(GameBot.Service.Services.Emulators.IdleCloseResult));
   }
 
   // Feature 230: game install in the emulator.
@@ -905,6 +932,7 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
         + "is null when it is not, never a zeroed block. 'health.paused' is true during either kind of "
         + "pause, an idle pause between firings or a failure-policy pause, and 'health.pauseKind' "
         + "('idle' | 'failurePolicy') tells them apart. "
+        + "'health.emulatorClosed' is true when GameBot closed the emulator for a long idle time and it is not ready again. "
         + "'sequenceStats' gives the run statistics of each sequence that the queue ran, keyed by sequence ID: "
         + "the last run start and end, the last run status (success | failure | cancelled | goalReached), the last success "
         + "time and the total counts. It is {} when the queue has no recorded run. The values stay after a "
@@ -988,6 +1016,7 @@ internal sealed class SwaggerExamplesOperationFilter : IOperationFilter {
     ["nothingScheduled"] = new OpenApiBoolean(false),
     ["hasDueWork"] = new OpenApiBoolean(true),
     ["sessionId"] = new OpenApiString("3f0c2b9a7d5e4c1e9a0b5d6f7a8b9c0d"),
+    ["deviceLiveness"] = new OpenApiString("live"),
     ["lastOutcome"] = new OpenApiNull(),
     ["entryStates"] = new OpenApiObject(),
     ["smartScheduling"] = new OpenApiObject {

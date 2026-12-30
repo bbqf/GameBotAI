@@ -109,8 +109,12 @@ public sealed partial class QueueExecutionServiceTests {
     private int _created;
     public int Created => Volatile.Read(ref _created);
 
+    /// <summary>Called at each new session (feature 240).</summary>
+    public Action? OnCreate { get; set; }
+
     public EmulatorSession CreateSession(string gameIdOrPath, string? preferredDeviceSerial = null) {
       if (CreateThrows is not null) throw CreateThrows;
+      OnCreate?.Invoke();
       var session = new EmulatorSession { Id = Guid.NewGuid().ToString("N"), GameId = gameIdOrPath, DeviceSerial = preferredDeviceSerial, Status = SessionStatus.Running };
       lock (_sessions) { _sessions[session.Id] = session; }
       Interlocked.Increment(ref _created);
@@ -156,14 +160,18 @@ public sealed partial class QueueExecutionServiceTests {
     public Exception? Throws { get; set; }
     public Func<int>? ExecutedCountProvider { get; set; }
     public int ExecutedCountAtFirstCall { get; private set; } = -1;
+    /// <summary>The outcome of each call (feature 240).</summary>
+    public EnsureGameRunningOutcome Outcome { get; set; } = EnsureGameRunningOutcome.GameRunning;
+    public Action? OnExecute { get; set; }
 
     public Task<EnsureGameRunningActionResult> ExecuteAsync(string sessionId, CancellationToken ct = default) {
       if (ExecutedCountAtFirstCall < 0 && ExecutedCountProvider is not null) {
         ExecutedCountAtFirstCall = ExecutedCountProvider();
       }
       Interlocked.Increment(ref _calls);
+      OnExecute?.Invoke();
       if (Throws is not null) throw Throws;
-      return Task.FromResult(new EnsureGameRunningActionResult(EnsureGameRunningOutcome.GameRunning));
+      return Task.FromResult(new EnsureGameRunningActionResult(Outcome));
     }
 
     // A queue run never restarts the game.
@@ -233,11 +241,14 @@ public sealed partial class QueueExecutionServiceTests {
     public HashSet<int> ThrowOnCalls { get; } = new();
     /// <summary>When set, each call waits for this task before it returns (issue #474).</summary>
     public TaskCompletionSource<bool>? Gate { get; set; }
+    /// <summary>Called at the start of each call (feature 240).</summary>
+    public Action? OnExecute { get; set; }
 
     public async Task<EnsureEmulatorRunningActionResult> ExecuteAsync(GameBot.Domain.Actions.EnsureEmulatorRunningArgs args, CancellationToken ct = default) {
       if (SessionCountAtCall < 0 && SessionCountProvider is not null) SessionCountAtCall = SessionCountProvider();
       Calls++;
       LastArgs = args;
+      OnExecute?.Invoke();
       if (Gate is not null) await Gate.Task.ConfigureAwait(false);
       if (ThrowOnCalls.Contains(Calls)) throw new InvalidOperationException("emulator start failed");
       var outcome = Outcomes.Count > 0 ? Outcomes.Dequeue() : Outcome;

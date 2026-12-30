@@ -494,6 +494,79 @@ internal sealed class QueueRunHandle {
     }
   }
 
+  // ── Idle close (feature 240) ─────────────────────────────────────────────────────────────────
+  // The mark that tells all parts that GameBot closed the emulator for a long gap. It lives longer than one idle
+  // hold, because a pause or a template change ends the hold while the emulator stays closed. The run loop writes it.
+  // The liveness watch, the device watchdog, and the API read it. In memory only; a restart does not keep it.
+
+  private readonly object _idleCloseLock = new();
+  private DateTimeOffset? _idleClosedAt;
+  private TimeSpan? _idleCloseGap;
+  private DateTimeOffset? _nextIdleStartAt;
+  private bool _idleStartAlertSent;
+
+  /// <summary>True while GameBot keeps the emulator closed, until the emulator is ready again.</summary>
+  public bool IsEmulatorIdleClosed {
+    get { lock (_idleCloseLock) { return _idleClosedAt is not null; } }
+  }
+
+  /// <summary>When GameBot closed the emulator (local clock); null when no idle close is active.</summary>
+  public DateTimeOffset? IdleClosedAt {
+    get { lock (_idleCloseLock) { return _idleClosedAt; } }
+  }
+
+  /// <summary>The gap at the time of the close; null when no idle close is active.</summary>
+  public TimeSpan? IdleCloseGap {
+    get { lock (_idleCloseLock) { return _idleCloseGap; } }
+  }
+
+  /// <summary>When the next group of start tries is permitted; null before the first failed group.</summary>
+  public DateTimeOffset? NextIdleStartAt {
+    get { lock (_idleCloseLock) { return _nextIdleStartAt; } }
+  }
+
+  /// <summary>True after the "recovery failed" alert went out for this idle close.</summary>
+  public bool IdleStartAlertSent {
+    get { lock (_idleCloseLock) { return _idleStartAlertSent; } }
+  }
+
+  /// <summary>Sets the mark for a new idle close.</summary>
+  /// <param name="at">The time of the close.</param>
+  /// <param name="gap">The time to the next task at the close.</param>
+  public void EnterIdleClose(DateTimeOffset at, TimeSpan gap) {
+    lock (_idleCloseLock) {
+      _idleClosedAt = at;
+      _idleCloseGap = gap;
+      _nextIdleStartAt = null;
+      _idleStartAlertSent = false;
+    }
+  }
+
+  /// <summary>Removes the mark: the emulator is ready again, the close failed, or the run ends.</summary>
+  public void ClearIdleClose() {
+    lock (_idleCloseLock) {
+      _idleClosedAt = null;
+      _idleCloseGap = null;
+      _nextIdleStartAt = null;
+      _idleStartAlertSent = false;
+    }
+  }
+
+  /// <summary>Sets the time of the next group of start tries, after a failed group.</summary>
+  /// <param name="at">The time of the next group.</param>
+  public void ScheduleNextIdleStart(DateTimeOffset at) {
+    lock (_idleCloseLock) { _nextIdleStartAt = at; }
+  }
+
+  /// <summary>Returns true one time for each idle close, so that the alert goes out one time.</summary>
+  public bool TryClaimIdleStartAlert() {
+    lock (_idleCloseLock) {
+      if (_idleStartAlertSent) return false;
+      _idleStartAlertSent = true;
+      return true;
+    }
+  }
+
   // ── Operator pause (feature 171) ─────────────────────────────────────────────────────────────
   // The operator asks for a pause so that a template change can be applied with no sequence in flight. The
   // register is separate from the failure-policy pause (087, gated at the loop top only) and from the idle

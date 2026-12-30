@@ -88,6 +88,12 @@ namespace GameBot.Service.Contracts.Queues {
     /// </summary>
     public string OperatorPause { get; set; } = "none";
 
+    /// <summary>
+    /// True when GameBot closed the emulator of this queue for a long idle time and the emulator is not ready again
+    /// (feature 240). Always present.
+    /// </summary>
+    public bool EmulatorClosed { get; set; }
+
     /// <summary>When the most recent notification attempt finished; null until one is made.</summary>
     public DateTimeOffset? LastNotificationAt { get; set; }
 

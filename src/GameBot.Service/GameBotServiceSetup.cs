@@ -162,6 +162,7 @@ internal static class GameBotServiceSetup {
       options.DocumentFilter<ConditionalFlowSchemaDocumentFilter>();
       options.SchemaFilter<SequenceTimeLimitSchemaFilter>();
       options.SchemaFilter<QueueHealthSchemaFilter>();
+      options.SchemaFilter<IdleCloseSchemaFilter>();
       options.SchemaFilter<DeviceLivenessSchemaFilter>();
       options.SchemaFilter<QueueDeviceRecoverySchemaFilter>();
       options.SchemaFilter<QueueSequenceStatsSchemaFilter>();

@@ -108,7 +108,7 @@ Status vocabulary:
 | 070 | Ensure Emulator Running Action | Implemented |
 | 071 | Connect-to-Game Emulator Pre-heal | Implemented |
 | 072 | Live Queue Monitor View | Implemented (iterated by 239) |
-| 073 | Idle-Pause the Game During Queue Gaps; Retire the MCP Server | Implemented |
+| 073 | Idle-Pause the Game During Queue Gaps; Retire the MCP Server | Implemented (iterated by 240) |
 | 074 | Start the Emulator From a Backend-Only, Session-Less State | Implemented |
 | 075 | Deduplicate Self-Rescheduled Sequence Firings | Implemented |
 | 077 | Enable/Disable Template Sequences | Implemented |
@@ -140,7 +140,7 @@ Status vocabulary:
 | 103 | Retest the condition-model ceiling and document the outcome | Implemented |
 | 104 | Queue sessions survive idle gaps between scheduled runs | Implemented |
 | 105 | Per-sequence run statistics per queue and the `lastRun` condition | Implemented |
-| 106 | Make a wedged emulator visible to the API | Implemented (iterated by 121, 197, 238) |
+| 106 | Make a wedged emulator visible to the API | Implemented (iterated by 121, 197, 238, 240) |
 | 107 | Log each command step under its own step ID | Implemented |
 | 108 | Detect does not report a time-limited measurement as an absence | Implemented |
 | 109 | A reschedule-self time of day that has passed books the next day | Implemented |
@@ -268,6 +268,7 @@ Status vocabulary:
 | 237 | Keep the queue resume state on a watchdog restart, and wait for the queue runs on a service stop | Implemented |
 | 238 | Make a long transparent capture a device fault that starts the queue recovery | Implemented |
 | 239 | Clearer Monitor and Queues pages, and tabs that always open their main view | Implemented |
+| 240 | Close the emulator during a long idle time | Implemented |
 
 ## Numbering notes
 

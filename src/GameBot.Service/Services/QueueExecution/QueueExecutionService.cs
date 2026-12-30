@@ -132,6 +132,12 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   /// </summary>
   private readonly QueueDeviceRecoveryRunner? _recoveryRunner;
 
+  /// <summary>
+  /// Closes the emulator of a queue during a long gap (feature 240). Optional, so the test harnesses keep their
+  /// constructor calls. When it is null, the queue does only the usual idle pause.
+  /// </summary>
+  private readonly QueueIdleEmulatorCloser? _idleCloser;
+
   // How often a non-cyclic run re-checks pending relative/live timers while waiting for one to become
   // due. Small enough that a firing lands within roughly an iteration interval of the offset, large
   // enough to avoid a busy-wait. (feature 059)
@@ -149,6 +155,17 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   // (feature 073); HOME leaves the game running in the background, mirroring the go-to-home-screen
   // sequence step.
   private const int AndroidKeyCodeHome = 3;
+
+  // Feature 240: the wait between two groups of start tries after a failed start (research R-006).
+  private static readonly TimeSpan IdleStartRetryInterval = TimeSpan.FromMinutes(10);
+
+  // Feature 240: the checks for the game after a start, and the longest wait for it (research R-013).
+  private static readonly TimeSpan GameFrontPollInterval = TimeSpan.FromSeconds(5);
+  private static readonly TimeSpan GameFrontMaxWait = TimeSpan.FromSeconds(60);
+
+  // Feature 240: the report that ends an open fault episode with no message, while GameBot keeps the emulator closed.
+  private static readonly DeviceLivenessReport ClosedEmulatorReport = new(
+    DeviceLivenessStates.Unknown, null, null, null, false, null, null, false);
 
   // Feature 106: the ID prefix of an at-queue-start entry that a liveness hold moved to the
   // next-cycle-start register. No self-reschedule action made such an entry.
@@ -179,7 +196,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     INotificationDispatcher? notifications = null,
     QueueDeviceRecoveryRunner? recoveryRunner = null,
     QueueAutoApplyService? autoApply = null,
-    IQueueResumeStateStore? resumeState = null) {
+    IQueueResumeStateStore? resumeState = null,
+    QueueIdleEmulatorCloser? idleCloser = null) {
+    _idleCloser = idleCloser;
     _queues = queues;
     _runtime = runtime;
     _templates = templates;
@@ -370,6 +389,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   public bool IsStartingEmulator(string queueId) =>
     _registry.TryGet(queueId, out var handle) && handle.IsStartingEmulator;
 
+  public bool IsEmulatorIdleClosed(string queueId) =>
+    _registry.TryGet(queueId, out var handle) && handle.IsEmulatorIdleClosed;
+
   public async Task StopAsync(string queueId, CancellationToken ct = default) {
     if (!_registry.TryGet(queueId, out var handle)) return; // not running → no-op (FR-022)
     await CancelAndWaitAsync(handle).ConfigureAwait(false);
@@ -499,7 +521,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 sessionId = current;
                 return true;
               }
-              if (current is not null && _sessions.GetSession(sessionId!) is not null) return true;
+              if (current is not null && sessionId is not null && _sessions.GetSession(sessionId) is not null) return true;
               var boundId = TryBindLostSession(queue, handle, out var bindError);
               if (boundId is not null) {
                 sessionId = boundId;
@@ -530,7 +552,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
               foreach (var esEntry in plan.EveryStep) {
                 ct.ThrowIfCancellationRequested();
                 if (!TryEnsureSessionBound()) return;
-                var esOk = await RunOneSequenceAsync(esEntry.SequenceId, rootId, ++index, sessionId, queue.Id, EntryScope(esEntry), ct).ConfigureAwait(false);
+                var esOk = await RunOneSequenceAsync(esEntry.SequenceId, rootId, ++index, sessionId!, queue.Id, EntryScope(esEntry), ct).ConfigureAwait(false);
                 handle.Schedule?.MarkEntryRan(esEntry);
                 if (!esOk) failed++;
                 handle.Cycles.RecordEntry(esEntry.SequenceId, esOk);
@@ -541,7 +563,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
               foreach (var injection in handle.EveryStepInjections.Values.ToList()) {
                 ct.ThrowIfCancellationRequested();
                 if (!TryEnsureSessionBound()) return;
-                var injOk = await RunOneSequenceAsync(injection.SequenceId, rootId, ++index, sessionId, queue.Id, BookingScope(injection), ct, injection.Id).ConfigureAwait(false);
+                var injOk = await RunOneSequenceAsync(injection.SequenceId, rootId, ++index, sessionId!, queue.Id, BookingScope(injection), ct, injection.Id).ConfigureAwait(false);
                 if (!injOk) failed++;
                 handle.Cycles.RecordEntry(injection.SequenceId, injOk);
               }
@@ -559,7 +581,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
               foreach (var berEntry in plan.BeforeEachRun) {
                 ct.ThrowIfCancellationRequested();
                 if (!TryEnsureSessionBound()) return;
-                var berOk = await RunOneSequenceAsync(berEntry.SequenceId, rootId, ++index, sessionId, queue.Id, EntryScope(berEntry), ct).ConfigureAwait(false);
+                var berOk = await RunOneSequenceAsync(berEntry.SequenceId, rootId, ++index, sessionId!, queue.Id, EntryScope(berEntry), ct).ConfigureAwait(false);
                 handle.Schedule?.MarkEntryRan(berEntry);
                 if (!berOk) failed++;
                 handle.Cycles.RecordEntry(berEntry.SequenceId, berOk);
@@ -588,6 +610,16 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
 
             // True when the gate holds the firing group of `sequenceId`.
             async Task<bool> HoldIfNotLiveAsync(string sequenceId) {
+              // Feature 240 (research R-005): each firing group passes here, so this is where the closed emulator starts.
+              // A held firing stays due, and the run writes no execution log entry for it.
+              if (handle.IsEmulatorIdleClosed) {
+                if (!await TryReopenEmulatorAsync(queue, handle, ct).ConfigureAwait(false)) {
+                  held = true;
+                  holdReport = NoSessionReport;
+                  return true;
+                }
+                sessionId = handle.SessionId;
+              }
               if (_liveness is null) return false;
               // Feature 201: with no bound session (a recovery reboot removed it, and the bind fails), the gate
               // holds the firing with the hard reason transport_not_ready. The run stays Running and tries a
@@ -654,7 +686,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 return null;
               }
               handle.MarkFiringRunning();
-              return await RunOneSequenceAsync(sequenceId, rootId, ++index, sessionId, queue.Id, scope, ct, originActionId).ConfigureAwait(false);
+              return await RunOneSequenceAsync(sequenceId, rootId, ++index, sessionId!, queue.Id, scope, ct, originActionId).ConfigureAwait(false);
             }
 
             // Run-next drain (feature 184). It fires the requests of the register in order. The loop calls it at the
@@ -878,7 +910,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                   }
                   handle.MarkFiringRunning();
                   QueueExecutionLog.DailyRetryFiring(_logger, retryEntry.SequenceId, attempt);
-                  var retryOk = await RunOneSequenceAsync(retryEntry.SequenceId, rootId, ++index, sessionId, queue.Id, EntryScope(retryEntry), ct).ConfigureAwait(false);
+                  var retryOk = await RunOneSequenceAsync(retryEntry.SequenceId, rootId, ++index, sessionId!, queue.Id, EntryScope(retryEntry), ct).ConfigureAwait(false);
                   if (!retryOk) failed++;
                   ArmOrClearDailyRetry(schedule, retryIndex, retryEntry.SequenceId, retryOk, attempt, _timeProvider.GetLocalNow());
                   await RunEveryStepPassAsync().ConfigureAwait(false);
@@ -1094,8 +1126,17 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                 var pollNow = _timeProvider.GetLocalNow();
                 var nextDue = schedule.ComputeNextDue(handle, pollNow);
                 var thresholdSeconds = Math.Max(1, queue.IdleThresholdSeconds);
+                // Feature 240: while GameBot keeps the emulator closed, the run waits with no new close. There is no
+                // session, so the idle threshold and the session checks of the usual pause do not apply.
+                if (handle.IsEmulatorIdleClosed
+                    && !handle.OperatorPauseRequested
+                    && !handle.AutoApplyRequested
+                    && nextDue is { } closedDueAt
+                    && closedDueAt > pollNow) {
+                  await IdleCloseHoldAsync(closedDueAt, handle, now => schedule.ComputeNextDue(handle, now), ct).ConfigureAwait(false);
+                }
                 // A pause request skips the idle hold (feature 171): the loop goes to the gate at once.
-                if (queue.PauseWhenIdle
+                else if (queue.PauseWhenIdle
                     && !handle.OperatorPauseRequested
                     && !handle.AutoApplyRequested
                     && nextDue is { } dueAt
@@ -1105,7 +1146,14 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
                     await Task.Delay(HeldIterationWait(), _timeProvider, ct).ConfigureAwait(false);
                     continue;
                   }
-                  await IdlePauseHoldAsync(dueAt, handle.SessionId ?? sessionId!, handle, now => schedule.ComputeNextDue(handle, now), ct).ConfigureAwait(false);
+                  // Feature 240: a long gap closes the emulator. Else, or when the close fails, the usual idle pause.
+                  if (await TryCloseForIdleAsync(queue, handle, handle.SessionId ?? sessionId, dueAt, dueAt - pollNow, ct).ConfigureAwait(false)) {
+                    sessionId = null;
+                    await IdleCloseHoldAsync(dueAt, handle, now => schedule.ComputeNextDue(handle, now), ct).ConfigureAwait(false);
+                  }
+                  else {
+                    await IdlePauseHoldAsync(dueAt, handle.SessionId ?? sessionId!, handle, now => schedule.ComputeNextDue(handle, now), ct).ConfigureAwait(false);
+                  }
                 }
                 else {
                   await Task.Delay(RelativeTimerPollInterval, ct).ConfigureAwait(false);
@@ -1151,13 +1199,13 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       await StopLivenessWatchAsync(watchCts, watchTask).ConfigureAwait(false);
       watchCts?.Dispose();
       // Always disconnect the session (FR-020/FR-023). A device recovery can have rebound the session.
-      if (sessionId is not null) {
-        sessionId = handle.SessionId ?? sessionId;
-        try { _captureService?.StopCapture(sessionId); }
-        catch (Exception ex) { QueueExecutionLog.DisconnectFailed(_logger, queue.Id, ex); }
-        try { _sessions.StopSession(sessionId); }
-        catch (Exception ex) { QueueExecutionLog.DisconnectFailed(_logger, queue.Id, ex); }
-      }
+      // Feature 240: the start after an idle close binds a session that the local value does not have yet when a stop
+      // comes just after the bind. Thus the session of the handle comes first.
+      var openSessionId = handle.SessionId ?? sessionId;
+      if (openSessionId is not null) StopQueueSession(queue, openSessionId);
+      // Feature 240: the idle close belongs to the run.
+      handle.ClearIdleClose();
+      handle.ClearIdlePause();
 
       var result = new QueueRunResult(reason, executed, failed, cycles, failureReason);
       var finalStatus = reason == QueueStopReason.Failure ? "failure" : "success";
@@ -1271,7 +1319,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     if (_liveness is null) return null;
     var watch = new QueueLivenessWatch(queue, handle, rootId, _sessions, _liveness, _log, _failurePolicy, _timeProvider, _logger,
       _notifications, _recoveryRunner, RebindSessionAsync, _ => _queues.GetAsync(queue.Id)!,
-      (q, h) => TryBindLostSession(q, h, out _));
+      (q, h) => TryBindForWatch(q, h));
     return Task.Run(() => watch.RunAsync(ct), CancellationToken.None);
   }
 
@@ -1355,6 +1403,22 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
         return null;
       }
     }
+  }
+
+  // Feature 240: the watch must not bind a session for an emulator that GameBot closed. The check and the bind are
+  // one step under the lock, because the close removes the session under the same lock.
+  private string? TryBindForWatch(ExecutionQueue queue, QueueRunHandle handle) {
+    lock (handle.SessionBindLock) {
+      return handle.IsEmulatorIdleClosed ? null : TryBindLostSession(queue, handle, out _);
+    }
+  }
+
+  /// <summary>Stops the capture and the session with <paramref name="sessionId"/>. Never throws.</summary>
+  private void StopQueueSession(ExecutionQueue queue, string sessionId) {
+    try { _captureService?.StopCapture(sessionId); }
+    catch (Exception ex) { QueueExecutionLog.DisconnectFailed(_logger, queue.Id, ex); }
+    try { _sessions.StopSession(sessionId); }
+    catch (Exception ex) { QueueExecutionLog.DisconnectFailed(_logger, queue.Id, ex); }
   }
 
   /// <summary>Stops the liveness watch and waits for it. Never throws.</summary>
@@ -1607,31 +1671,186 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
   }
 
   private async Task<string?> EnsureEmulatorForWatchdogAsync(ExecutionQueue queue, QueueRunHandle handle, CancellationToken ct) {
-    var maxAttempts = GameBot.Domain.Config.AppConfig.NormalizeQueueDeviceWatchdogStartAttempts(_config.QueueDeviceWatchdogStartAttempts);
-    var delayMs = GameBot.Domain.Config.AppConfig.NormalizeQueueDeviceWatchdogStartRetryDelayMs(_config.QueueDeviceWatchdogStartRetryDelayMs);
-    var target = queue.EmulatorInstanceName ?? $"#{queue.EmulatorInstanceIndex}";
-    string? failure = null;
-    var attempt = 0;
-    while (attempt < maxAttempts) {
-      attempt++;
-      var result = await TryEmulatorStartAsync(target, queue, ct).ConfigureAwait(false);
-      if (result.Failure is null) return null;
-      failure = result.Failure;
-      QueueExecutionLog.WatchdogStartAttemptFailed(_logger, queue.Id, attempt, maxAttempts, failure);
-      if (result.ReasonCode == InstanceNotFoundReasonCode || attempt >= maxAttempts) break;
-      QueueExecutionLog.WatchdogStartRetryWait(_logger, queue.Id, delayMs, attempt + 1, maxAttempts);
-      await Task.Delay(TimeSpan.FromMilliseconds(delayMs), _timeProvider, ct).ConfigureAwait(false);
-    }
+    var target = InstanceLabel(queue);
+    var (failure, attempts) = await RunEmulatorStartGroupAsync(
+      () => TryEmulatorStartAsync(target, queue, ct),
+      (attempt, max, text) => QueueExecutionLog.WatchdogStartAttemptFailed(_logger, queue.Id, attempt, max, text),
+      (delayMs, next, max) => QueueExecutionLog.WatchdogStartRetryWait(_logger, queue.Id, delayMs, next, max),
+      ct).ConfigureAwait(false);
+    if (failure is null) return null;
 
-    QueueExecutionLog.WatchdogStartGaveUp(_logger, queue.Id, attempt);
+    QueueExecutionLog.WatchdogStartGaveUp(_logger, queue.Id, attempts);
+    SendRecoveryFailedAlert(queue.Id, handle, attempts);
+    return failure;
+  }
+
+  private static string InstanceLabel(ExecutionQueue queue) =>
+    string.IsNullOrWhiteSpace(queue.EmulatorInstanceName) ? $"#{queue.EmulatorInstanceIndex}" : queue.EmulatorInstanceName;
+
+  private void SendRecoveryFailedAlert(string queueId, QueueRunHandle handle, int attempts) =>
     _notifications?.SendAlert(new QueueAlert(
-      queue.Id,
+      queueId,
       QueueAlertKind.RecoveryFailed,
       null,
       _timeProvider.GetLocalNow(),
-      attempt,
+      attempts,
       (at, ok, error) => handle.RecordNotification(at, ok, error)));
-    return failure;
+
+  /// <summary>
+  /// One group of emulator start tries, with the count and the wait of the device watchdog settings. It checks the
+  /// stop request after each try, because the start handler returns "timed out" when a stop cancels its wait. It
+  /// sends no alert; each caller does that and writes its own log messages.
+  /// </summary>
+  /// <returns>The failure of the last try (null on success) and the number of tries.</returns>
+  private async Task<(string? Failure, int Attempts)> RunEmulatorStartGroupAsync(
+      Func<Task<EmulatorStartResult>> tryOnce,
+      Action<int, int, string>? onFailedTry,
+      Action<int, int, int>? onRetryWait,
+      CancellationToken ct) {
+    var maxAttempts = GameBot.Domain.Config.AppConfig.NormalizeQueueDeviceWatchdogStartAttempts(_config.QueueDeviceWatchdogStartAttempts);
+    var delayMs = GameBot.Domain.Config.AppConfig.NormalizeQueueDeviceWatchdogStartRetryDelayMs(_config.QueueDeviceWatchdogStartRetryDelayMs);
+    var attempt = 0;
+    while (true) {
+      attempt++;
+      var result = await tryOnce().ConfigureAwait(false);
+      ct.ThrowIfCancellationRequested();
+      if (result.Failure is null) return (null, attempt);
+      onFailedTry?.Invoke(attempt, maxAttempts, result.Failure);
+      if (result.ReasonCode == InstanceNotFoundReasonCode || attempt >= maxAttempts) return (result.Failure, attempt);
+      onRetryWait?.Invoke(delayMs, attempt + 1, maxAttempts);
+      await Task.Delay(TimeSpan.FromMilliseconds(delayMs), _timeProvider, ct).ConfigureAwait(false);
+    }
+  }
+
+  /// <summary>
+  /// Closes the emulator of the queue when the gap permits it (feature 240, plan D4). It shows the idle pause and sets
+  /// the mark before the stop, so that no other part sees a fault. After the stop, it removes the session.
+  /// </summary>
+  /// <returns>True when the emulator is closed. False gives the usual idle pause.</returns>
+  private async Task<bool> TryCloseForIdleAsync(
+      ExecutionQueue queue, QueueRunHandle handle, string? sessionId, DateTimeOffset dueAt, TimeSpan gap, CancellationToken ct) {
+    if (_idleCloser is null || _idleCloser.CanClose(queue, handle, gap) is not { } target) return false;
+    var now = _timeProvider.GetLocalNow();
+    handle.EnterIdlePause(dueAt, now);
+    handle.EnterIdleClose(now, gap);
+    var gapMinutes = GapMinutes(gap);
+    var instance = InstanceLabel(queue);
+    if (!await _idleCloser.CloseAsync(target, ct).ConfigureAwait(false)) {
+      handle.ClearIdleClose();
+      QueueExecutionLog.IdleCloseFailed(_logger, queue.Id, instance, gapMinutes);
+      return false;
+    }
+    lock (handle.SessionBindLock) {
+      var openId = handle.SessionId ?? sessionId;
+      if (openId is not null) StopQueueSession(queue, openId);
+      handle.SessionId = null;
+    }
+    handle.Liveness.Observe(ClosedEmulatorReport, _timeProvider.GetLocalNow());
+    QueueExecutionLog.IdleClosed(_logger, queue.Id, gapMinutes, instance);
+    return true;
+  }
+
+  private static int GapMinutes(TimeSpan gap) => (int)Math.Round(gap.TotalMinutes);
+
+  /// <summary>
+  /// The wait of a run while GameBot keeps the emulator closed (feature 240). It sends no HOME key and does not bring
+  /// the game to the front. It ends when a task is due, on a pause request, on a waiting template change, or on a stop.
+  /// The mark stays set in all these cases.
+  /// </summary>
+  private async Task IdleCloseHoldAsync(
+      DateTimeOffset resumeAt, QueueRunHandle handle, Func<DateTimeOffset, DateTimeOffset?> computeNextDue, CancellationToken ct) {
+    var start = _timeProvider.GetLocalNow();
+    handle.EnterIdlePause(resumeAt, start);
+    handle.Liveness.Observe(ClosedEmulatorReport, start);
+    try {
+      while (true) {
+        ct.ThrowIfCancellationRequested();
+        if (handle.OperatorPauseRequested || handle.AutoApplyRequested) return;
+        var now = _timeProvider.GetLocalNow();
+        if (computeNextDue(now) is not { } due || due <= now) return;
+        handle.EnterIdlePause(due, now);
+        await Task.Delay(RelativeTimerPollInterval, ct).ConfigureAwait(false);
+      }
+    }
+    finally {
+      handle.ClearIdlePause();
+    }
+  }
+
+  /// <summary>
+  /// Starts the closed emulator for a due task (feature 240, plan D5). One group of tries starts the emulator and
+  /// binds a new session. A failed group keeps the mark, and the next group is permitted after
+  /// <see cref="IdleStartRetryInterval"/>.
+  /// </summary>
+  /// <returns>True when the emulator is ready. False holds the due firing.</returns>
+  private async Task<bool> TryReopenEmulatorAsync(ExecutionQueue queue, QueueRunHandle handle, CancellationToken ct) {
+    var now = _timeProvider.GetLocalNow();
+    if (handle.NextIdleStartAt is { } next && now < next) {
+      // The due task waits for the next group. A hold after a failed group can have recorded the unknown state, so
+      // the missing device must show again (FR-012c).
+      handle.Liveness.Observe(NoSessionReport, now);
+      return false;
+    }
+    var gapMinutes = GapMinutes(handle.IdleCloseGap ?? TimeSpan.Zero);
+    var instance = InstanceLabel(queue);
+    string? failure;
+    int attempts;
+    handle.IsStartingEmulator = true;
+    try {
+      (failure, attempts) = await RunEmulatorStartGroupAsync(
+        () => TryStartAndBindAsync(queue, handle, ct), null, null, ct).ConfigureAwait(false);
+    }
+    finally {
+      handle.IsStartingEmulator = false;
+    }
+    if (failure is not null) {
+      RecordFailedIdleStart(queue, handle, failure, attempts, gapMinutes);
+      return false;
+    }
+    // End the fault episode of a failed group, so that the watch does not act on its old start time.
+    handle.Liveness.Observe(ClosedEmulatorReport, _timeProvider.GetLocalNow());
+    handle.ClearIdleClose();
+    QueueExecutionLog.IdleStartDone(_logger, queue.Id, instance, gapMinutes);
+    if (handle.SessionId is { } sessionId) await StartGameAndWaitAsync(sessionId, handle, ct).ConfigureAwait(false);
+    return true;
+  }
+
+  // One try of the start after an idle close: the emulator start step plus the bind of a new session. A start that
+  // ADB does not list yet for a session is a failed try (research R-006).
+  private async Task<EmulatorStartResult> TryStartAndBindAsync(ExecutionQueue queue, QueueRunHandle handle, CancellationToken ct) {
+    var started = await TryEmulatorStartAsync(InstanceLabel(queue), queue, ct).ConfigureAwait(false);
+    if (started.Failure is not null) return started;
+    ct.ThrowIfCancellationRequested();
+    if (TryBindLostSession(queue, handle, out var error) is not null) return default;
+    var reason = error?.Message ?? "a device recovery runs";
+    return new EmulatorStartResult($"no session could be bound: {reason}", null);
+  }
+
+  private void RecordFailedIdleStart(ExecutionQueue queue, QueueRunHandle handle, string failure, int attempts, int gapMinutes) {
+    var now = _timeProvider.GetLocalNow();
+    handle.Liveness.Observe(NoSessionReport, now);
+    if (handle.TryClaimIdleStartAlert()) SendRecoveryFailedAlert(queue.Id, handle, attempts);
+    var next = now + IdleStartRetryInterval;
+    var instance = InstanceLabel(queue);
+    handle.ScheduleNextIdleStart(next);
+    QueueExecutionLog.IdleStartFailed(_logger, queue.Id, instance, attempts, failure, gapMinutes, next);
+  }
+
+  // Feature 240 (research R-013): each call sends the launch command when the game is not in front. Only the result
+  // GameNotRunning, or an error, continues the wait. The task runs in all cases.
+  private async Task StartGameAndWaitAsync(string sessionId, QueueRunHandle handle, CancellationToken ct) {
+    if (_ensureGameRunning is null) return;
+    var deadline = _timeProvider.GetUtcNow() + GameFrontMaxWait;
+    while (true) {
+      try {
+        var result = await _ensureGameRunning.ExecuteAsync(sessionId, ct).ConfigureAwait(false);
+        if (result.Outcome != EnsureGameRunningOutcome.GameNotRunning) return;
+      }
+      catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+      catch (Exception ex) { QueueExecutionLog.IdlePauseForegroundFailed(_logger, handle.QueueId, ex); }
+      if (_timeProvider.GetUtcNow() >= deadline) return;
+      await Task.Delay(GameFrontPollInterval, _timeProvider, ct).ConfigureAwait(false);
+    }
   }
 
   private async Task<EmulatorStartResult> TryEmulatorStartAsync(string target, ExecutionQueue queue, CancellationToken ct) {
@@ -2099,6 +2318,18 @@ internal static partial class QueueExecutionLog {
 
   [LoggerMessage(EventId = 1149, Level = LogLevel.Error, Message = "Queue {QueueId}: the watchdog restart could not start the emulator after {Attempts} attempt(s). The queue stops. The service sends the \"recovery failed\" alert.")]
   public static partial void WatchdogStartGaveUp(ILogger logger, string QueueId, int Attempts);
+
+  [LoggerMessage(EventId = 1180, Level = LogLevel.Information, Message = "Queue {QueueId} is idle. The next task is in {GapMinutes} minutes. GameBot closed emulator {Instance}.")]
+  public static partial void IdleClosed(ILogger logger, string QueueId, int GapMinutes, string Instance);
+
+  [LoggerMessage(EventId = 1181, Level = LogLevel.Warning, Message = "Queue {QueueId}: GameBot could not close emulator {Instance} for a gap of {GapMinutes} minutes. The queue does the usual idle pause.")]
+  public static partial void IdleCloseFailed(ILogger logger, string QueueId, string Instance, int GapMinutes);
+
+  [LoggerMessage(EventId = 1182, Level = LogLevel.Information, Message = "Queue {QueueId}: a task is due. GameBot started emulator {Instance}. The gap was {GapMinutes} minutes.")]
+  public static partial void IdleStartDone(ILogger logger, string QueueId, string Instance, int GapMinutes);
+
+  [LoggerMessage(EventId = 1183, Level = LogLevel.Warning, Message = "Queue {QueueId}: emulator {Instance} did not start after {Attempts} tries: {Reason}. The gap was {GapMinutes} minutes. The due tasks wait. The next try is at {NextTryAt}.")]
+  public static partial void IdleStartFailed(ILogger logger, string QueueId, string Instance, int Attempts, string Reason, int GapMinutes, DateTimeOffset NextTryAt);
 
   // Feature 226: the resume of done work after a service restart.
   [LoggerMessage(EventId = 7310, Level = LogLevel.Information, Message = "Queue {QueueId} resume ({Mode}): the saved state of {SavedAt:u} is used: {Restored} entry states and {Bookings} bookings restored.")]
