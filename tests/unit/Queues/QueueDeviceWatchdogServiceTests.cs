@@ -9,6 +9,7 @@ using GameBot.Domain.Queues;
 using GameBot.Service.Hosted;
 using GameBot.Service.Services.EnsureEmulatorRunning;
 using GameBot.Service.Services.QueueExecution;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -23,8 +24,14 @@ public sealed class QueueDeviceWatchdogServiceTests {
   private sealed class FakeProbe : IEmulatorDeviceProbe {
     public bool IsAvailable { get; set; } = true;
     public Dictionary<string, bool> Responsive { get; } = new(StringComparer.Ordinal);
-    public Task<bool> IsResponsiveAsync(string adbSerial, CancellationToken ct = default)
-      => Task.FromResult(Responsive.TryGetValue(adbSerial, out var ok) && ok);
+    public int Probes { get; private set; }
+    public Action? OnProbe { get; set; }
+
+    public Task<bool> IsResponsiveAsync(string adbSerial, CancellationToken ct = default) {
+      Probes++;
+      OnProbe?.Invoke();
+      return Task.FromResult(Responsive.TryGetValue(adbSerial, out var ok) && ok);
+    }
   }
 
   private sealed class FakeExecution : IQueueExecutionService {
@@ -57,6 +64,9 @@ public sealed class QueueDeviceWatchdogServiceTests {
     }
 
     public bool IsStartingEmulator(string queueId) => Starting.Contains(queueId);
+
+    public HashSet<string> IdleClosed { get; } = new(StringComparer.Ordinal);
+    public bool IsEmulatorIdleClosed(string queueId) => IdleClosed.Contains(queueId);
 
     public bool IsRunning(string queueId) => Running.Contains(queueId);
 
@@ -204,5 +214,94 @@ public sealed class QueueDeviceWatchdogServiceTests {
     exec.Restarted.Should().BeEmpty("one strike is below the limit");
     await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
     exec.Restarted.Should().ContainSingle();
+  }
+
+  [Theory]
+  [InlineData(0, null)]
+  [InlineData(1000, "false")]
+  public async Task TheHostedLoopDoesNothingWhenItIsOff(int intervalMs, string? useAdb) {
+    var previous = Environment.GetEnvironmentVariable("GAMEBOT_USE_ADB");
+    Environment.SetEnvironmentVariable("GAMEBOT_USE_ADB", useAdb);
+    try {
+      var config = new AppConfig { QueueDeviceWatchdogIntervalMs = intervalMs };
+      using var svc = new QueueDeviceWatchdogService(new EmptyProvider(), config, NullLogger<QueueDeviceWatchdogService>.Instance);
+
+      await svc.StartAsync(CancellationToken.None);
+
+      svc.ExecuteTask!.IsCompletedSuccessfully.Should().BeTrue();
+    }
+    finally {
+      Environment.SetEnvironmentVariable("GAMEBOT_USE_ADB", previous);
+    }
+  }
+
+  [Fact]
+  public async Task TheHostedLoopSweepsAndRestartsAQueueWithADeadDevice() {
+    var previous = Environment.GetEnvironmentVariable("GAMEBOT_USE_ADB");
+    Environment.SetEnvironmentVariable("GAMEBOT_USE_ADB", null);
+    try {
+      var (_, probe, exec, queues, clock) = Build();
+      clock.AutoAdvanceTimers = true;
+      using var provider = new ServiceCollection()
+        .AddSingleton<IEmulatorDeviceProbe>(probe)
+        .AddSingleton<IQueueExecutionService>(exec)
+        .AddSingleton<IQueueRepository>(queues)
+        .BuildServiceProvider();
+      var config = new AppConfig { QueueDeviceWatchdogIntervalMs = 1000, QueueDeviceWatchdogStrikes = 2 };
+      using var svc = new QueueDeviceWatchdogService(provider, config, NullLogger<QueueDeviceWatchdogService>.Instance, clock);
+
+      await svc.StartAsync(CancellationToken.None);
+      for (var i = 0; i < 500 && exec.Restarted.Count == 0; i++) await Task.Delay(10);
+      await svc.StopAsync(CancellationToken.None);
+
+      exec.Restarted.Should().Contain("q1");
+    }
+    finally {
+      Environment.SetEnvironmentVariable("GAMEBOT_USE_ADB", previous);
+    }
+  }
+
+  // Feature 240: a closed emulator is not a fault.
+  [Fact]
+  public async Task DoesNotProbeOrRestartAQueueInAnIdleClose() {
+    var (svc, probe, exec, queues, clock) = Build(strikes: 3);
+    probe.Responsive["emulator-5554"] = false;
+    exec.IdleClosed.Add("q1");
+
+    for (var i = 0; i < 8 * 60; i++) {
+      await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+      clock.Advance(TimeSpan.FromMinutes(1));
+    }
+
+    probe.Probes.Should().Be(0);
+    exec.Restarted.Should().BeEmpty();
+  }
+
+  [Fact]
+  public async Task StrikesFromBeforeAnIdleCloseDoNotCountAfterIt() {
+    var (svc, probe, exec, queues, _) = Build(strikes: 3);
+    probe.Responsive["emulator-5554"] = false;
+    for (var i = 0; i < 2; i++) await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+
+    exec.IdleClosed.Add("q1");
+    await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+    exec.IdleClosed.Clear();
+    for (var i = 0; i < 2; i++) await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+    exec.Restarted.Should().BeEmpty();
+
+    // After the start, 3 failed probes restart the run as before.
+    await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+    exec.Restarted.Should().ContainSingle();
+  }
+
+  [Fact]
+  public async Task DoesNotRestartAQueueThatIsClosedBetweenTheProbeAndTheRestart() {
+    var (svc, probe, exec, queues, _) = Build(strikes: 1);
+    probe.Responsive["emulator-5554"] = false;
+    probe.OnProbe = () => exec.IdleClosed.Add("q1");
+
+    await svc.SweepAsync(probe, exec, queues, CancellationToken.None);
+
+    exec.Restarted.Should().BeEmpty();
   }
 }

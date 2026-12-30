@@ -44,7 +44,10 @@ public sealed partial class QueueExecutionServiceTests {
 
       public void ResetStreaks(string queueId) { }
 
-      public void SendAlert(QueueAlert alert) { lock (_alerts) _alerts.Add(alert); }
+      /// <summary>Called at each alert (feature 240).</summary>
+      public Action? OnSend { get; set; }
+
+      public void SendAlert(QueueAlert alert) { lock (_alerts) _alerts.Add(alert); OnSend?.Invoke(); }
 
       public System.Threading.Tasks.Task<TextSendOutcome> SendText(string text, string scopeKey, string sequenceId, System.Threading.CancellationToken ct)
         => System.Threading.Tasks.Task.FromResult(TextSendOutcome.NoTarget());
@@ -495,6 +498,84 @@ public sealed partial class QueueExecutionServiceTests {
           Id = "q1", Name = "Q-q1", EmulatorSerial = "emu-1", EmulatorInstanceName = InstanceName, DeviceRecovery = Recovery
         });
       }
+    }
+
+    // ---- Feature 240: a closed emulator is not a fault ----
+
+    private static (Setup Setup, Fakes.FakeDeviceRecoveryCoordinator Coordinator, Func<int> Binds) NewIdleCloseSetup() {
+      var coordinator = new Fakes.FakeDeviceRecoveryCoordinator { Result = false };
+      var liveness = new FakeSessionLivenessService { Options = new DeviceLivenessOptions { QueueCheckIntervalMs = 10, RebootReadyTimeoutMs = 1000 } };
+      var clock = new FakeTimeProvider(T0);
+      var runner = new QueueDeviceRecoveryRunner(coordinator, new NoProbe(), new FakeSessionManager(), liveness, null, clock);
+      var binds = 0;
+      var s = new Setup(withAlerts: true, alertAfterMs: 60000, recovery: Reboot(), runner: runner, rebind: (_, _) => Task.CompletedTask,
+        clock: clock, tryBind: (_, _) => { binds++; return null; });
+      s.Liveness.SetNotLive(DeviceLivenessReasons.TransportNotReady);
+      return (s, coordinator, () => binds);
+    }
+
+    [Fact]
+    public async Task IdleCloseACheckDoesNoEvaluationNoBindNoAlertAndNoRecovery() {
+      var (s, coordinator, binds) = NewIdleCloseSetup();
+      s.Handle.SessionId = null;
+      s.Handle.EnterIdleClose(T0, TimeSpan.FromMinutes(30));
+
+      for (var i = 0; i < 5; i++) {
+        (await s.Watch.CheckOnceAsync()).Should().BeFalse();
+        s.Clock.Advance(TimeSpan.FromHours(1));
+      }
+
+      s.Liveness.Evaluations.Should().Be(0);
+      binds().Should().Be(0);
+      s.Alerts.Sent.Should().BeEmpty();
+      coordinator.Calls.Should().Be(0);
+      s.Faults().Should().BeEmpty();
+      s.Handle.Liveness.Snapshot().NotLiveSince.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task IdleCloseARecoveryDoesNotStartWhenTheMarkIsSetAfterTheEvaluation() {
+      var (s, coordinator, _) = NewIdleCloseSetup();
+      await s.Watch.CheckOnceAsync();
+      s.Clock.Advance(TimeSpan.FromMinutes(5));
+      s.Alerts.OnSend = () => s.Handle.EnterIdleClose(T0, TimeSpan.FromMinutes(30));
+
+      await s.Watch.CheckOnceAsync();
+      await s.Watch.RecoveryTask;
+
+      s.Alerts.Sent.Should().ContainSingle();
+      coordinator.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task IdleCloseACheckThatStartedBeforeTheCloseRecordsNothing() {
+      var (s, coordinator, _) = NewIdleCloseSetup();
+      s.Liveness.OnEvaluate = () => s.Handle.EnterIdleClose(T0, TimeSpan.FromMinutes(30));
+
+      (await s.Watch.CheckOnceAsync()).Should().BeFalse();
+
+      s.Handle.Liveness.Snapshot().NotLiveSince.Should().BeNull();
+      coordinator.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task IdleCloseAfterTheMarkIsClearedADeadDeviceIsAFaultFromANewStartTime() {
+      var (s, coordinator, _) = NewIdleCloseSetup();
+      s.Handle.EnterIdleClose(T0, TimeSpan.FromMinutes(30));
+      await s.Watch.CheckOnceAsync();
+      s.Clock.Advance(TimeSpan.FromHours(8));
+      s.Handle.ClearIdleClose();
+
+      await s.Watch.CheckOnceAsync();
+      s.Handle.Liveness.Snapshot().NotLiveSince.Should().Be(T0.AddHours(8));
+      s.Alerts.Sent.Should().BeEmpty();
+
+      s.Clock.Advance(TimeSpan.FromMinutes(3));
+      await s.Watch.CheckOnceAsync();
+      await s.Watch.RecoveryTask;
+
+      s.Alerts.Sent.Should().ContainSingle().Which.Kind.Should().Be(QueueAlertKind.NotLive);
+      coordinator.Calls.Should().Be(1);
     }
 
     private static QueueDeviceRecovery Reboot(int afterMs = 60000, int maxAttempts = 2, int cooldownMs = 0) =>

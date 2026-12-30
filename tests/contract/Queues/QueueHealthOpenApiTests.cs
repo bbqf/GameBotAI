@@ -65,6 +65,16 @@ public sealed class QueueHealthOpenApiTests {
   }
 
   [Fact]
+  public async Task EmulatorClosedIsDescribed() { // Feature 240
+    var document = await ReadDocumentAsync().ConfigureAwait(false);
+
+    var property = HealthProperty(document, "emulatorClosed");
+
+    property.GetProperty("type").GetString().Should().Be("boolean");
+    property.GetProperty("description").GetString().Should().Contain("closed the emulator").And.Contain("ready again");
+  }
+
+  [Fact]
   public async Task GetQueueOperationPointsAtPauseKind() {
     var document = await ReadDocumentAsync().ConfigureAwait(false);
 

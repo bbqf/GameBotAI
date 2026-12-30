@@ -10,7 +10,7 @@ namespace GameBot.Service.Swagger;
 /// <summary>
 /// Feature 096 (FR-009, issue #199): describes the pause fields on a queue's <c>health</c> block. The
 /// service does not feed XML comments to Swagger, and it was the unpublished meaning of <c>paused</c> that
-/// let an idle-paused queue be read as not paused.
+/// let an idle-paused queue be read as not paused. Feature 240 adds the text of two fields for a closed emulator.
 /// </summary>
 internal sealed class QueueHealthSchemaFilter : ISchemaFilter {
   private const string PausedDescription =
@@ -38,8 +38,19 @@ internal sealed class QueueHealthSchemaFilter : ISchemaFilter {
     + $"null when not paused. If more than one were in force at once, '{QueuePauseKinds.FailurePolicy}' is reported first, "
     + $"then '{QueuePauseKinds.Operator}', because they need an operator's resume.";
 
+  private const string EmulatorClosedDescription =
+    "True when GameBot closed the emulator of this queue for a long idle time and the emulator is not ready again.";
+
+  private const string MonitorDeviceLivenessDescription =
+    "The device liveness of the run: 'live' or 'not_live'. Null when the queue does not run, when the run has no "
+    + "report, or when the state is unknown. It has the same values as in the queue list.";
+
   public void Apply(OpenApiSchema schema, SchemaFilterContext context) {
-    if (context.Type != typeof(QueueHealthResponse) || schema.Properties is null) return;
+    if (schema.Properties is null) return;
+    // Feature 240: the monitor also shows a missing device.
+    if (context.Type == typeof(QueueMonitorResponse)) Describe(schema, "deviceLiveness", MonitorDeviceLivenessDescription);
+    if (context.Type != typeof(QueueHealthResponse)) return;
+    Describe(schema, "emulatorClosed", EmulatorClosedDescription);
 
     Describe(schema, "paused", PausedDescription);
     Describe(schema, "pausedAt", PausedAtDescription);

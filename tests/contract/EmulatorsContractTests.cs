@@ -183,6 +183,109 @@ public sealed class EmulatorsContractTests : IDisposable {
     (await Client.PutAsJsonAsync(Url("/api/emulators/recommended"), new { typeId = "ldplayer", settings = new { width = 540 } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
   }
 
+  // ---- Feature 240, contracts/api.md: the close limit ----
+
+  private const string IdleClosePath = "/api/emulators/idle-close";
+
+  private Task<HttpResponseMessage> PutRawAsync(string body) =>
+    Client.PutAsync(Url(IdleClosePath), new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+  private async Task<int> ReadLimitAsync() =>
+    (await JsonAsync(await Client.GetAsync(Url(IdleClosePath)))).GetProperty("idleCloseMinutes").GetInt32();
+
+  [Fact]
+  public async Task TheCloseLimitHasTheDefaultAndTheRange() {
+    var response = await Client.GetAsync(Url(IdleClosePath));
+
+    response.StatusCode.Should().Be(HttpStatusCode.OK);
+    var json = await JsonAsync(response);
+    json.GetProperty("idleCloseMinutes").GetInt32().Should().Be(20);
+    json.GetProperty("defaultMinutes").GetInt32().Should().Be(20);
+    json.GetProperty("minMinutes").GetInt32().Should().Be(0);
+    json.GetProperty("maxMinutes").GetInt32().Should().Be(1440);
+  }
+
+  [Theory]
+  [InlineData(0)]
+  [InlineData(1)]
+  [InlineData(20)]
+  [InlineData(1440)]
+  public async Task AValueInTheRangeIsSaved(int minutes) {
+    var response = await PutRawAsync($"{{\"idleCloseMinutes\": {minutes}}}");
+
+    response.StatusCode.Should().Be(HttpStatusCode.OK);
+    var json = await JsonAsync(response);
+    json.GetProperty("idleCloseMinutes").GetInt32().Should().Be(minutes);
+    json.GetProperty("maxMinutes").GetInt32().Should().Be(1440);
+    (await ReadLimitAsync()).Should().Be(minutes);
+  }
+
+  [Theory]
+  [InlineData("{\"idleCloseMinutes\": -5}")]
+  [InlineData("{\"idleCloseMinutes\": 1441}")]
+  [InlineData("{\"idleCloseMinutes\": 20.5}")]
+  [InlineData("{\"idleCloseMinutes\": \"20\"}")]
+  [InlineData("{\"idleCloseMinutes\": \"abc\"}")]
+  [InlineData("{\"idleCloseMinutes\": null}")]
+  [InlineData("{\"idleCloseMinutes\": true}")]
+  [InlineData("{}")]
+  [InlineData("null")]
+  [InlineData("")]
+  public async Task AWrongValueGives400AndKeepsTheStoredValue(string body) {
+    (await PutRawAsync("{\"idleCloseMinutes\": 45}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+    var response = await PutRawAsync(body);
+
+    await AssertRangeProblemAsync(response);
+    (await ReadLimitAsync()).Should().Be(45);
+  }
+
+  [Fact]
+  public async Task ARequestWithNoBodyAndNoContentTypeGivesTheRangeProblem() {
+    await AssertRangeProblemAsync(await Client.PutAsync(Url(IdleClosePath), null));
+  }
+
+  private static async Task AssertRangeProblemAsync(HttpResponseMessage response) {
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    var json = await JsonAsync(response);
+    json.GetProperty("status").GetInt32().Should().Be(400);
+    json.GetProperty("title").GetString().Should().Be("validation_error");
+    json.GetProperty("detail").GetString().Should()
+      .Be("idleCloseMinutes must be a whole number from 0 to 1440. The value 0 turns the function off.");
+    json.GetProperty("fixSteps").GetArrayLength().Should().Be(0);
+    json.GetProperty("fields").GetProperty("idleCloseMinutes").GetString().Should().Be("Use a whole number from 0 to 1440.");
+  }
+
+  [Fact]
+  public async Task ANewServiceInstanceWithTheSameDataFolderGivesTheSavedValue() {
+    (await PutRawAsync("{\"idleCloseMinutes\": 45}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+    using var second = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>();
+    var client = second.CreateClient();
+    client.DefaultRequestHeaders.Add("Authorization", "Bearer test-token");
+
+    var json = await JsonAsync(await client.GetAsync(Url(IdleClosePath)));
+    json.GetProperty("idleCloseMinutes").GetInt32().Should().Be(45);
+  }
+
+  [Fact]
+  public async Task TheSwaggerDocumentDescribesTheCloseLimit() {
+    var document = await JsonAsync(await Client.GetAsync(Url("/swagger/v1/swagger.json")));
+    var path = document.GetProperty("paths").GetProperty(IdleClosePath);
+
+    foreach (var method in new[] { "get", "put" }) {
+      var operation = path.GetProperty(method);
+      operation.GetProperty("tags")[0].GetString().Should().Be("Emulators");
+      operation.GetProperty("description").GetString().Should()
+        .Contain("minutes").And.Contain("default is 20").And.Contain("0 to 1440").And.Contain("value 0 turns the function off");
+    }
+    var member = document.GetProperty("components").GetProperty("schemas").GetProperty("SaveIdleCloseRequest")
+      .GetProperty("properties").GetProperty("idleCloseMinutes");
+    member.GetProperty("type").GetString().Should().Be("integer");
+    member.GetProperty("minimum").GetInt32().Should().Be(0);
+    member.GetProperty("maximum").GetInt32().Should().Be(1440);
+  }
+
   [Fact]
   public async Task StartOfAnUnknownInstanceGives404AndAToolErrorGivesAProblem() {
     (await Client.PostAsync(Url("/api/emulators/ldplayer:9/start"), null)).StatusCode.Should().Be(HttpStatusCode.NotFound);

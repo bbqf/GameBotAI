@@ -2,7 +2,7 @@
 
 **Feature Branch**: `240-idle-close-emulator`  
 **Created**: 2026-12-30  
-**Status**: Draft  
+**Status**: Implemented  
 **Input**: User description: "I want a feature to close the emulator automatically when the queue is switching to idle if the next scheduled task is in more than 20 minutes. Make this number configurable on the api, default 20 min, but don't expose it to the UI yet, we'll do it later when reworking emulator ui."
 
 ## Terms

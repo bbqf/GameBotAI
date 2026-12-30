@@ -285,6 +285,7 @@ public sealed class QueueFailurePolicyApiContractTests : IDisposable {
     var properties = schema.GetProperty("properties");
     properties.TryGetProperty("hasDueWork", out _).Should().BeTrue();
     properties.TryGetProperty("sessionId", out _).Should().BeTrue();
+    properties.TryGetProperty("deviceLiveness", out _).Should().BeTrue();
   }
 
   // ── Secret never leaves the service ───────────────────────────────────────────────────────────

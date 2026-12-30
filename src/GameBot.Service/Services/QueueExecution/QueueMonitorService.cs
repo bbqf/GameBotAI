@@ -107,7 +107,8 @@ internal sealed class QueueMonitorService : IQueueMonitorService {
       EntryStates: entryStates,
       SmartScheduling: smart,
       HasDueWork: hasDueWork,
-      SessionId: handle.SessionId);
+      SessionId: handle.SessionId,
+      DeviceLiveness: handle.Liveness.Snapshot().MarkState);
   }
 
   // ── Current ("now") ────────────────────────────────────────────────────────────────────────

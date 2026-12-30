@@ -28,6 +28,13 @@ internal static class EmulatorEndpoints {
       return result.Error is not null ? Problem(result.Error) : Results.Accepted(ApiRoutes.EmulatorJobs + "?batchId=" + result.Value!.BatchId, result.Value);
     }).WithName("ApplyRecommendedEmulatorSettings").WithTags(Tag);
 
+    // Feature 240: the close limit of the idle close.
+    app.MapGet(ApiRoutes.EmulatorIdleClose, (IdleCloseSettingsService idleClose) => Results.Ok(idleClose.Get()))
+      .WithName("GetEmulatorIdleClose").WithTags(Tag);
+
+    app.MapPut(ApiRoutes.EmulatorIdleClose, (SaveIdleCloseRequest? body, IdleCloseSettingsService idleClose) =>
+      Answer(idleClose.Save(body))).WithName("SaveEmulatorIdleClose").WithTags(Tag);
+
     app.MapGet(ApiRoutes.EmulatorJobs, (string? batchId, int? limit, IEmulatorManagementService service) => {
       var max = limit ?? 20;
       if (max is < 1 or > 100) return Problem(EmulatorApiError.Plain(400, EmulatorErrorCodes.ValidationError, "limit must be 1 to 100."));

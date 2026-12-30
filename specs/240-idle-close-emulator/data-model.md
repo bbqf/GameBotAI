@@ -77,6 +77,7 @@ Rules:
 | 1182 | Information | Queue {QueueId}: a task is due. GameBot started emulator {Instance}. The gap was {GapMinutes} minutes. |
 | 1183 | Warning | Queue {QueueId}: emulator {Instance} did not start after {Attempts} tries: {Reason}. The gap was {GapMinutes} minutes. The due tasks wait. The next try is at {NextTryAt}. |
 | 1184 | Information | The close limit changed from {OldMinutes} to {NewMinutes} minutes. |
+| 7208 | Debug | Queue {queueId} device {serial}: GameBot closed the emulator for the idle time. The watchdog does not restart the run. |
 
 ## 5. API fields
 

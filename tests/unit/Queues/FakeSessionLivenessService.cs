@@ -26,8 +26,12 @@ internal sealed class FakeSessionLivenessService : ISessionLivenessService {
 
   public int Evaluations => Volatile.Read(ref _evaluations);
 
+  /// <summary>Called at each evaluation (feature 240).</summary>
+  public Action? OnEvaluate { get; set; }
+
   public DeviceLivenessReport Evaluate(EmulatorSession session) {
     Interlocked.Increment(ref _evaluations);
+    OnEvaluate?.Invoke();
     if (Throws is { } ex) throw ex;
     return Report;
   }

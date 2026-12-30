@@ -33,6 +33,7 @@ namespace GameBot.Service.Services.QueueExecution;
 /// has recovery on, the check uses the hard report <c>transport_not_ready</c> in place of an evaluation. So the
 /// alerts, the next recovery attempt, the "recovery failed" alert and the fault cycle continue with no session.
 /// With recovery off, a check with no session does nothing, and the run loop ends the run as before.
+/// Feature 240: while GameBot keeps the emulator closed for a long gap, a check does nothing.
 /// The watch never stops the run. The watch repairs the device only through the recovery runner, and only
 /// when the queue asks for it. A stop policy that the operator configured acts through the evaluator, as for
 /// each other failed cycle. The watch never throws: it logs each exception and continues.
@@ -139,9 +140,12 @@ internal sealed class QueueLivenessWatch {
   /// </summary>
   public async Task<bool> CheckOnceAsync() {
     try {
+      // Feature 240: GameBot closed the emulator, so there is no fault to find and nothing to repair.
+      if (_handle.IsEmulatorIdleClosed) return false;
       await RefreshRecoverySettingsAsync().ConfigureAwait(false);
       var report = EvaluateOrNoSession();
-      if (report is null) return false;
+      // Feature 240: a close can start while this check runs. Its report must not open a fault episode.
+      if (report is null || _handle.IsEmulatorIdleClosed) return false;
       var now = _time.GetLocalNow();
       _handle.Liveness.Observe(report, now);
       SendAlerts(report, now);
@@ -226,6 +230,8 @@ internal sealed class QueueLivenessWatch {
     if (_recovery is null || _rebind is null) return;
     if (_recoverySettings is not { Reboots: true } settings) return;
     if (report.State != DeviceLivenessStates.NotLive) return;
+    // Feature 240: a check that started before the close must not start a recovery.
+    if (_handle.IsEmulatorIdleClosed) return;
     var claimed = _handle.Liveness.TryBeginRecovery(
       now,
       TimeSpan.FromMilliseconds(settings.AfterMs),
