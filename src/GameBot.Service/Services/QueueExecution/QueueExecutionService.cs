@@ -1734,9 +1734,10 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     handle.EnterIdlePause(dueAt, now);
     handle.EnterIdleClose(now, gap);
     var gapMinutes = GapMinutes(gap);
+    var instance = InstanceLabel(queue);
     if (!await _idleCloser.CloseAsync(target, ct).ConfigureAwait(false)) {
       handle.ClearIdleClose();
-      QueueExecutionLog.IdleCloseFailed(_logger, queue.Id, InstanceLabel(queue), gapMinutes);
+      QueueExecutionLog.IdleCloseFailed(_logger, queue.Id, instance, gapMinutes);
       return false;
     }
     lock (handle.SessionBindLock) {
@@ -1745,7 +1746,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       handle.SessionId = null;
     }
     handle.Liveness.Observe(ClosedEmulatorReport, _timeProvider.GetLocalNow());
-    QueueExecutionLog.IdleClosed(_logger, queue.Id, gapMinutes, InstanceLabel(queue));
+    QueueExecutionLog.IdleClosed(_logger, queue.Id, gapMinutes, instance);
     return true;
   }
 
@@ -1791,6 +1792,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
       return false;
     }
     var gapMinutes = GapMinutes(handle.IdleCloseGap ?? TimeSpan.Zero);
+    var instance = InstanceLabel(queue);
     string? failure;
     int attempts;
     handle.IsStartingEmulator = true;
@@ -1808,7 +1810,7 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     // End the fault episode of a failed group, so that the watch does not act on its old start time.
     handle.Liveness.Observe(ClosedEmulatorReport, _timeProvider.GetLocalNow());
     handle.ClearIdleClose();
-    QueueExecutionLog.IdleStartDone(_logger, queue.Id, InstanceLabel(queue), gapMinutes);
+    QueueExecutionLog.IdleStartDone(_logger, queue.Id, instance, gapMinutes);
     if (handle.SessionId is { } sessionId) await StartGameAndWaitAsync(sessionId, handle, ct).ConfigureAwait(false);
     return true;
   }
@@ -1829,8 +1831,9 @@ internal sealed class QueueExecutionService : IQueueExecutionService {
     handle.Liveness.Observe(NoSessionReport, now);
     if (handle.TryClaimIdleStartAlert()) SendRecoveryFailedAlert(queue.Id, handle, attempts);
     var next = now + IdleStartRetryInterval;
+    var instance = InstanceLabel(queue);
     handle.ScheduleNextIdleStart(next);
-    QueueExecutionLog.IdleStartFailed(_logger, queue.Id, InstanceLabel(queue), attempts, failure, gapMinutes, next);
+    QueueExecutionLog.IdleStartFailed(_logger, queue.Id, instance, attempts, failure, gapMinutes, next);
   }
 
   // Feature 240 (research R-013): each call sends the launch command when the game is not in front. Only the result
