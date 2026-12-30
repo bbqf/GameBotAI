@@ -303,7 +303,7 @@ public sealed partial class QueueExecutionServiceTests {
 
       var stop = service.StopAsync("q1");
 
-      (await Task.WhenAny(stop, Task.Delay(3000))).Should().Be(stop);
+      await stop.WaitAsync(TimeSpan.FromSeconds(3));
       Events.Should().NotContain("run:A");
       _sessions.ActiveCount.Should().Be(0);
     }
